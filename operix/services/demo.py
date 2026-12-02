@@ -14,51 +14,51 @@ from ..models import Task
 from . import auth, departments, picklists, tasks
 
 PASSWORD = "Demo1234"
-USERS = [  # username, name, role, department
+USERS = [  # username, name, role, unit
     ("admin", "Sistem Yöneticisi", "ADMIN", None),
     ("yonetim", "Deniz Aksoy", "MANAGEMENT", None),
-    ("bakim.mudur", "Ayşe Yılmaz", "DEPT_MANAGER", "Bakım"),
-    ("uretim.mudur", "Murat Demir", "DEPT_MANAGER", "Üretim"),
-    ("idari.mudur", "Elif Kaya", "DEPT_MANAGER", "İdari İşler"),
-    ("isg.uzman", "Can Öztürk", "DEPT_MANAGER", "İş Güvenliği"),
-    ("ali.k", "Ali Koç", "STAFF", "Bakım"),
-    ("zeynep.a", "Zeynep Arslan", "STAFF", "Bakım"),
-    ("emre.s", "Emre Şahin", "STAFF", "Üretim"),
-    ("selin.c", "Selin Çelik", "STAFF", "Üretim"),
-    ("burak.y", "Burak Yıldız", "STAFF", "İdari İşler"),
-    ("merve.t", "Merve Tekin", "STAFF", "İş Güvenliği"),
+    ("bakim.mudur", "Ayşe Yılmaz", "DEPT_MANAGER", "Mekanik"),
+    ("uretim.mudur", "Murat Demir", "DEPT_MANAGER", "Elektrik"),
+    ("idari.mudur", "Elif Kaya", "DEPT_MANAGER", "Otomasyon"),
+    ("isg.uzman", "Can Öztürk", "DEPT_MANAGER", "Yardımcı tesisler"),
+    ("ali.k", "Ali Koç", "STAFF", "Mekanik"),
+    ("zeynep.a", "Zeynep Arslan", "STAFF", "Mekanik"),
+    ("emre.s", "Emre Şahin", "STAFF", "Elektrik"),
+    ("selin.c", "Selin Çelik", "STAFF", "Elektrik"),
+    ("burak.y", "Burak Yıldız", "STAFF", "Otomasyon"),
+    ("merve.t", "Merve Tekin", "STAFF", "Yardımcı tesisler"),
 ]
-TASKS = {  # department → [(title, category)]
-    "Bakım": [("Pres 2 hidrolik ünite periyodik bakımı", "Periyodik bakım"),
-              ("Konveyör 3 rulman değişimi", "Arıza / onarım"),
-              ("Kompresör hava kaçağı kontrolü", "Denetim / kontrol"),
-              ("Kamera montajı — giriş kapısı", "Kurulum / montaj"),
-              ("Kaynak robotu kalibrasyonu", "Periyodik bakım"),
-              ("Pano termal kamera ölçümü", "Denetim / kontrol"),
-              ("Yedek motor stok sayımı", "Denetim / kontrol"),
-              ("Hat 1 enerji izleme sistemi kurulumu", "Proje")],
-    "Üretim": [("Hat 2 kalıp değişim süresi iyileştirme", "İyileştirme"),
-               ("Yeni ürün deneme üretimi", "Proje"),
-               ("Vardiya devir formunun düzenlenmesi", "İdari iş"),
-               ("Hat 1 5S denetimi", "Temizlik / düzen"),
-               ("Fire oranı analiz raporu", "İyileştirme"),
-               ("Operatör çapraz eğitim planı", "Eğitim")],
-    "İdari İşler": [("Depo düzenleme", "Temizlik / düzen"),
-                    ("Servis güzergâhı güncellemesi", "İdari iş"),
-                    ("Yemekhane tedarikçi değerlendirmesi", "Satın alma"),
-                    ("Toplantı salonu projeksiyon değişimi", "Satın alma"),
-                    ("Personel kartlarının yenilenmesi", "İdari iş")],
-    "İş Güvenliği": [("KKD eğitim organizasyonu", "Eğitim"),
-                     ("Yangın tüpü dolum kontrolü", "İş güvenliği"),
-                     ("Acil durum tatbikatı", "İş güvenliği"),
-                     ("Risk analizi güncellemesi", "İş güvenliği"),
-                     ("Forklift operatör belgeleri kontrolü", "Denetim / kontrol")],
+TASKS = {  # unit of the maintenance team → [(title, category)]
+    "Mekanik": [("Pres 2 hidrolik ünite periyodik bakımı", "Periyodik bakım"),
+                ("Konveyör 3 rulman değişimi", "Arıza / onarım"),
+                ("Kompresör hava kaçağı kontrolü", "Denetim / kontrol"),
+                ("Fan motoru kaplin değişimi", "Arıza / onarım"),
+                ("Kaynak robotu kalibrasyonu", "Periyodik bakım"),
+                ("Pompa salmastra kontrolü", "Denetim / kontrol"),
+                ("Yedek motor stok sayımı", "Denetim / kontrol"),
+                ("Hat 1 yağlama planının güncellenmesi", "Proje")],
+    "Elektrik": [("Pano termal kamera ölçümü", "Denetim / kontrol"),
+                 ("Hat 2 aydınlatma armatürlerinin değişimi", "İyileştirme"),
+                 ("Trafo bakım kontrolü", "Periyodik bakım"),
+                 ("Motor koruma rölelerinin testi", "Denetim / kontrol"),
+                 ("Kablo kanalı düzenleme", "Temizlik / düzen"),
+                 ("Elektrikçi çapraz eğitim planı", "Eğitim")],
+    "Otomasyon": [("PLC yedeklerinin alınması", "Periyodik bakım"),
+                  ("Sensör değişimi — Hat 1 giriş", "Arıza / onarım"),
+                  ("Operatör paneli yazılım güncellemesi", "İyileştirme"),
+                  ("Kamera montajı — Hat 2 çıkış", "Kurulum / montaj"),
+                  ("Enerji izleme sistemi kurulumu", "Proje")],
+    "Yardımcı tesisler": [("Soğutma kulesi temizliği", "Temizlik / düzen"),
+                          ("Yangın pompası testi", "İş güvenliği"),
+                          ("Kazan dairesi periyodik kontrolü", "Periyodik bakım"),
+                          ("Basınçlı hava hattı kaçak taraması", "Denetim / kontrol"),
+                          ("Jeneratör yük testi", "Denetim / kontrol")],
 }
-# department → its units / lines (invented); a unit in two departments is shared by them (maintenance and production
-# both work on the lines)
-PLACES = {"Bakım": ["Hat 1", "Hat 2", "Pres hattı", "Mekanik atölye", "Elektrik atölye", "Yardımcı tesisler"],
-          "Üretim": ["Hat 1", "Hat 2", "Pres hattı", "Montaj"],
-          "İdari İşler": ["Ofis binası", "Yemekhane"]}
+# unit → its lines / areas (invented); a line in two units is shared by them
+PLACES = {"Mekanik": ["Hat 1", "Hat 2", "Pres hattı", "Mekanik atölye"],
+          "Elektrik": ["Hat 1", "Hat 2", "Trafo merkezi"],
+          "Otomasyon": ["Hat 1", "Hat 2"],
+          "Yardımcı tesisler": ["Kazan dairesi", "Pompa istasyonu"]}
 NOTES = ["Malzeme bekleniyor, tedarikçiden termin alındı.", "Yarısı tamamlandı, kalan kısım hafta sonu yapılacak.",
          "Ekiple görüşüldü, plan uygun.", "Ek iş çıktı; süre uzayabilir.", "Fotoğraflar eklendi."]
 
@@ -135,7 +135,7 @@ def seed_demo(s: Session, seed: int = 7) -> dict:
                 if state.startswith("done"):
                     tasks.approve_task(s, mgr, tid)
     _spread_times(s, today)
-    auth.audit(s, "sistem", "DEMO_SEED", f"{len(users)} kullanıcı · {len(depts)} departman · {n} iş")
+    auth.audit(s, "sistem", "DEMO_SEED", f"{len(users)} kullanıcı · {len(depts)} birim · {n} iş")
     return {"users": len(users), "departments": len(depts), "tasks": n}
 
 

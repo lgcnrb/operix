@@ -96,14 +96,14 @@ const META = {
    "title": "Zaman çizelgesi"
   },
   {
-   "desc": "Departman bazlı iş performansı",
+   "desc": "Birim bazlı iş performansı",
    "href": "#/reports/department",
    "icon": "trend",
-   "keywords": "rapor departman performans oran",
+   "keywords": "rapor birim performans oran",
    "page": "reports",
    "perm": "reports",
    "quick": false,
-   "title": "Departman raporu"
+   "title": "Birim raporu"
   },
   {
    "desc": "Kişi bazlı iş performansı",
@@ -204,7 +204,7 @@ const META = {
  "pageWords": {
   "calendar": "takvim gantt zaman cizelgesi",
   "dashboard": "ana sayfa ozet panel gosterge yonetim",
-  "departments": "departman birim bolum",
+  "departments": "birim departman bolum ekip",
   "picklists": "liste kategori",
   "reports": "rapor performans excel",
   "settings": "ayar tema yedek",
@@ -216,7 +216,7 @@ const META = {
    "help": [
     [
      "Ne görürüm",
-     "Giriş / çıkış, kullanıcı ve yetki değişiklikleri, departman ve liste değişiklikleri, ayarlar. İşlerdeki değişiklikler her işin kendi geçmişindedir."
+     "Giriş / çıkış, kullanıcı ve yetki değişiklikleri, birim ve liste değişiklikleri, ayarlar. İşlerdeki değişiklikler her işin kendi geçmişindedir."
     ],
     [
      "Değiştirilemez",
@@ -225,7 +225,7 @@ const META = {
    ],
    "icon": "shield",
    "menu": "Denetim kaydı",
-   "subtitle": "Giriş, kullanıcı, departman, liste ve ayar değişiklikleri · silinemez, değiştirilemez",
+   "subtitle": "Giriş, kullanıcı, birim, liste ve ayar değişiklikleri · silinemez, değiştirilemez",
    "title": "Denetim kaydı"
   },
   "calendar": {
@@ -236,7 +236,7 @@ const META = {
     ],
     [
      "Aralık",
-     "Haftalık, aylık veya üç aylık görünüm; oklarla ileri geri gidin, 'Bugün' ile dönün. Departman ve sorumlu seçerek daraltın."
+     "Haftalık, aylık veya üç aylık görünüm; oklarla ileri geri gidin, 'Bugün' ile dönün. Birim ve sorumlu seçerek daraltın."
     ],
     [
      "İşi açmak",
@@ -271,22 +271,22 @@ const META = {
   "departments": {
    "help": [
     [
-     "Departman",
-     "İşlerin bağlı olduğu birim. Her departmanın bir yöneticisi olabilir: o departmanda iş açar, atar ve tamamlanan işleri onaylar."
+     "Birim",
+     "İşlerin bağlı olduğu birim. Her birimin bir yöneticisi olabilir: o birimde iş açar, atar ve tamamlanan işleri onaylar."
     ],
     [
-     "Birimler / hatlar",
-     "Departmanı seçin; sağda birimleri görünür (örn. Bakım → Hat 1, Mekanik atölye). Listeden seçip Ekle deyin ya da + ile yeni birim açın. İş formunda yalnız o departmanın birimleri ve ortak birimler çıkar. Bir birim birden çok departmanda olabilir; hiçbir departmana bağlı olmayan birim ortaktır."
+     "Hatlar / bölgeler",
+     "Birimi seçin; sağda hatları / bölgeleri görünür (örn. Hat 1, Pres hattı). Listeden seçip Ekle deyin ya da + ile yenisini açın. İş formunda yalnız o birimin hatları ve ortak olanlar çıkar. Bir hat birden çok birimde olabilir; hiçbir birime bağlı olmayan hat ortaktır."
     ],
     [
      "Kullanımdan kaldırma",
-     "İşi olan departman silinmez; açık işleri başka departmana aktarıldıktan sonra kullanımdan kaldırılır, geçmişi korunur."
+     "İşi olan birim silinmez; açık işleri başka birime aktarıldıktan sonra kullanımdan kaldırılır, geçmişi korunur."
     ]
    ],
    "icon": "layers",
-   "menu": "Departmanlar",
-   "subtitle": "İşlerin bağlı olduğu birimler ve yöneticileri",
-   "title": "Departmanlar"
+   "menu": "Birimler",
+   "subtitle": "Bakımın birimleri, yöneticileri ve hatları / bölgeleri",
+   "title": "Birimler"
   },
   "home": {
    "help": [
@@ -316,11 +316,11 @@ const META = {
    "help": [
     [
      "Neden liste",
-     "İş kategorileri ve birimler / hatlar elle yazılmaz, listeden seçilir. Böylece 'Bakım / bakim / BAKIM' raporda üç ayrı grup olmaz."
+     "İş kategorileri ve hatlar / bölgeler elle yazılmaz, listeden seçilir. Böylece 'Bakım / bakim / BAKIM' raporda üç ayrı grup olmaz."
     ],
     [
-     "Birimler / hatlar",
-     "Fabrika, birim ve hat adlarını tek tip yazın (örn. Fabrika 1 · Hat 2); iş formunda ve Excel aktarımında bu liste kullanılır."
+     "Hatlar / bölgeler",
+     "Hat ve bölge adlarını tek tip yazın (örn. Hat 2 · Pres); iş formunda ve Excel aktarımında bu liste kullanılır."
     ],
     [
      "Benzer adlar",
@@ -329,14 +329,14 @@ const META = {
    ],
    "icon": "list",
    "menu": "Listeler",
-   "subtitle": "İş kategorileri ve birimler / hatlar: iş formunda listeden seçilir, raporlar buna göre gruplanır",
+   "subtitle": "İş kategorileri ve hatlar / bölgeler: iş formunda listeden seçilir, raporlar buna göre gruplanır",
    "title": "Listeler"
   },
   "reports": {
    "help": [
     [
-     "Departman ve personel",
-     "Her departman / kişi için toplam, tamamlanan, devam eden, geciken ve iptal edilen iş sayısı; tamamlanma ve zamanında bitirme oranı, toplam gecikme günü."
+     "Birim ve personel",
+     "Her birim / kişi için toplam, tamamlanan, devam eden, geciken ve iptal edilen iş sayısı; tamamlanma ve zamanında bitirme oranı, toplam gecikme günü."
     ],
     [
      "Plan ve gerçek",
@@ -349,7 +349,7 @@ const META = {
    ],
    "icon": "trend",
    "menu": "Raporlar",
-   "subtitle": "İş ve süreç performansı: departman, personel, kategori; planlanan ve gerçekleşen süreler",
+   "subtitle": "İş ve süreç performansı: birim, personel, kategori; planlanan ve gerçekleşen süreler",
    "title": "Raporlar"
   },
   "settings": {
@@ -368,11 +368,11 @@ const META = {
    "help": [
     [
      "Görünümler",
-     "Üstteki sekmeler: Açık, Bana atanan, Geciken, Yaklaşan, Onay bekleyen, Tamamlanan, İptal, Tümü. Departman, sorumlu, öncelik ve kategori ile daraltabilir, arama kutusuna iş no veya kelime yazabilirsiniz."
+     "Üstteki sekmeler: Açık, Bana atanan, Geciken, Yaklaşan, Onay bekleyen, Tamamlanan, İptal, Tümü. Birim, sorumlu, öncelik ve kategori ile daraltabilir, arama kutusuna iş no veya kelime yazabilirsiniz."
     ],
     [
      "Yeni iş",
-     "'Yeni iş' düğmesi (yalnız yönetici ve departman yöneticisi). İş tanımı, departman, sorumlu, öncelik, kategori ve plan tarihleri girilir; plan bitiş tarihi zorunludur, gecikme ona göre hesaplanır."
+     "'Yeni iş' düğmesi (yalnız yönetici ve birim yöneticisi). İş tanımı, birim, sorumlu, öncelik, kategori ve plan tarihleri girilir; plan bitiş tarihi zorunludur, gecikme ona göre hesaplanır."
     ],
     [
      "İş kartı",
@@ -387,8 +387,8 @@ const META = {
      "Mevcut iş planı Excel'ini seçin: her satırın ne olacağı önceden gösterilir, siz 'Aktar' diyene kadar hiçbir şey kaydedilmez. Sorumlu kodlarını kullanıcılara eşleyin, plan bitişi eksik satırlara tarih verin. Aynı dosya yeniden aktarılırsa iş çoğalmaz."
     ],
     [
-     "Birim / hat",
-     "Departman içindeki fabrika, birim veya hat. Listeden seçilir; işler ve raporlar buna göre süzülür ve gruplanır."
+     "Hat / bölge",
+     "Birimin içindeki hat, bölge veya ekipman alanı. Listeden seçilir; işler ve raporlar buna göre süzülür ve gruplanır."
     ]
    ],
    "icon": "check-square",
@@ -400,11 +400,11 @@ const META = {
    "help": [
     [
      "Roller",
-     "Sistem yöneticisi her şeyi yapar. Üst yönetim tüm işleri ve raporları görür. Departman yöneticisi kendi departmanında iş açar, atar ve onaylar. Personel yalnız kendine atanan işleri görür ve günceller."
+     "Sistem yöneticisi her şeyi yapar. Üst yönetim tüm işleri ve raporları görür. Birim yöneticisi kendi biriminde iş açar, atar ve onaylar. Personel yalnız kendine atanan işleri görür ve günceller."
     ],
     [
-     "Departman ve e-posta",
-     "Kullanıcının departmanı hangi işleri göreceğini belirler; e-posta adresine iş bildirimleri gider."
+     "Birim ve e-posta",
+     "Kullanıcının birimi hangi işleri göreceğini belirler; e-posta adresine iş bildirimleri gider."
     ],
     [
      "Silme",
@@ -478,19 +478,18 @@ const META = {
   "Açıklama",
   "Bana atanan işler",
   "Başlık",
-  "Birim / hat",
+  "Birim",
+  "Birim bazlı iş performansı",
+  "Birim değiştirdi",
+  "Birim raporu",
+  "Birim yöneticisi",
+  "Birim yönetimi",
   "Biten işlerin planlanan ve gerçekleşen süreleri",
   "Bitiş tarihi yaklaşan işler",
   "Bitiş tarihi yaklaşıyor",
   "Bulunamadı",
   "Denetim / kontrol",
   "Denetim kaydı",
-  "Departman",
-  "Departman bazlı iş performansı",
-  "Departman değiştirdi",
-  "Departman raporu",
-  "Departman yöneticisi",
-  "Departman yönetimi",
   "Devam ediyor",
   "Dil dosyası",
   "Dosya eklendi",
@@ -510,14 +509,15 @@ const META = {
   "Giriş",
   "Giriş reddedildi (izin yok)",
   "Giriş yaptı",
+  "Hat / bölge",
   "Hata",
   "Hatalı giriş",
   "Hazır seçenekler değiştirilemez",
-  "Her şey: kullanıcılar, departmanlar, ayarlar, yedekleme ve tüm işler.",
+  "Her şey: kullanıcılar, birimler, ayarlar, yedekleme ve tüm işler.",
   "Hesap kilitlendi",
   "Kategori",
   "Kayıt",
-  "Kendi departmanında iş oluşturur, sorumlu atar, takip eder; tamamlanan işi onaylar veya geri gönderir.",
+  "Kendi biriminde iş oluşturur, sorumlu atar, takip eder; tamamlanan işi onaylar veya geri gönderir.",
   "Kendisine atanan işleri görür; başlatır, ilerlemesini, notunu ve dosyasını ekler, tamamlandı bildirir.",
   "Kilit açtı",
   "Kilitli",
@@ -571,8 +571,8 @@ const META = {
   "Temizlik / düzen",
   "Turkuaz",
   "Turuncu",
-  "Tüm departmanların işlerini görme",
-  "Tüm departmanların işlerini, raporları ve denetim kaydını görüntüler. İş oluşturmaz.",
+  "Tüm birimlerin işlerini görme",
+  "Tüm birimlerin işlerini, raporları ve denetim kaydını görüntüler. İş oluşturmaz.",
   "VS Açık",
   "VS Koyu",
   "Web girişi",

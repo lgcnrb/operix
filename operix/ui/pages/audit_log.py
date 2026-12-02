@@ -22,7 +22,7 @@ def _label(act: str) -> str:
 
 class AuditLogPage(Page):
     title = "Denetim kaydı"
-    subtitle = "Giriş, kullanıcı, departman, liste ve ayar değişiklikleri · silinemez, değiştirilemez"
+    subtitle = "Giriş, kullanıcı, birim, liste ve ayar değişiklikleri · silinemez, değiştirilemez"
 
     def __init__(self, ctx):
         super().__init__(ctx)

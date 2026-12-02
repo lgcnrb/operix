@@ -32,7 +32,7 @@ PLAN_DAYS = 14                     # suggested planned end: start (or today) + t
 OWNER_MAP = "import_owner_map"     # setting: the last owner-code → user mapping (JSON)
 FIELDS = {"title": "İş tanımı", "plan_start": "Başlangıç", "plan_end": "Planlanan bitiş",
           "actual_end": "Gerçekleşen bitiş", "priority": "Öncelik", "status": "Durum", "owner": "Sorumlu",
-          "notes": "Notlar", "category": "Kategori", "place": "Birim / hat"}
+          "notes": "Notlar", "category": "Kategori", "place": "Hat / bölge"}
 TARGET_LABELS = {tasks.PLANNED: "Planlandı", tasks.IN_PROGRESS: "Devam ediyor", tasks.DONE: "Tamamlandı",
                  tasks.CANCELLED: "İptal"}
 
@@ -69,8 +69,8 @@ def field_of(header) -> str | None:
         return "notes"
     if "kategori" in k or k in ("tur", "isturu"):
         return "category"
-    if "birim" in k or k in ("hat", "yer", "lokasyon", "konum") or "birimhat" in k:
-        return "place"
+    if k.startswith("hat") or "bolge" in k or k in ("yer", "lokasyon", "konum", "alan"):
+        return "place"                       # line / area ('Birim' is the unit itself: chosen once for the file)
     if "tanim" in k or "proje" in k or "baslik" in k or k in ("is", "gorev", "isadi"):
         return "title"
     return None
@@ -320,7 +320,7 @@ def apply(s: Session, who: dict, preview: Preview, owners: dict[str, int | None]
     return {"imported": done, "by_target": by_target, "errors": errors}
 
 
-TEMPLATE_HEADERS = ["No", "İş tanımı", "Birim / hat", "Kategori", "Sorumlu", "Öncelik", "Başlangıç", "Planlanan bitiş",
+TEMPLATE_HEADERS = ["No", "İş tanımı", "Hat / bölge", "Kategori", "Sorumlu", "Öncelik", "Başlangıç", "Planlanan bitiş",
                     "Gerçekleşen bitiş", "Durum", "Notlar"]
 
 

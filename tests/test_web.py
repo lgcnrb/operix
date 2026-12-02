@@ -176,9 +176,9 @@ def test_manager_creates_in_own_department_only_and_edits_plan(web):
     opt = mgr.req("/api/r/task_options")[1]
     assert [d["id"] for d in opt["form_departments"]] == [ids["d1"]] and not opt["admin"]
     end = (date.today() + timedelta(days=7)).isoformat()
-    st, body, _ = mgr.req("/api/w/task_create", {"title": "Başka departmana iş", "department_id": ids["d2"],
+    st, body, _ = mgr.req("/api/w/task_create", {"title": "Başka birime iş", "department_id": ids["d2"],
                                                   "plan_end": end})
-    assert st == 400 and "kendi departmanınıza" in body["error"]
+    assert st == 400 and "kendi biriminize" in body["error"]
     assert mgr.req("/api/w/task_create", {"title": "Bitişsiz iş"})[0] == 400       # the planned end is required
     st, body, _ = mgr.req("/api/w/task_create", {"title": "Pano termal ölçümü", "priority": "CRITICAL",
                                                   "category": "denetim / KONTROL", "plan_end": end})

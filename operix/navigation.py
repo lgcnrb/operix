@@ -10,7 +10,7 @@ NAV = [
     ("calendar", "Takvim", "calendar", None, "calendar", "CalendarPage"),
     ("reports", "Raporlar", "trend", "reports", "reports", "ReportsPage"),
     ("audit_log", "Denetim kaydı", "shield", "audit", "audit_log", "AuditLogPage"),
-    ("departments", "Departmanlar", "layers", "departments", "departments", "DepartmentsPage"),
+    ("departments", "Birimler", "layers", "departments", "departments", "DepartmentsPage"),
     ("picklists", "Listeler", "list", "lists", "picklists", "PickListsPage"),
     ("users", "Kullanıcılar", "users", "users", "users", "UsersPage"),
     ("settings", "Ayarlar", "sliders", "settings", "settings", "SettingsPage"),

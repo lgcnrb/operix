@@ -12,7 +12,7 @@ from ...services import tasks
 from ..base import Cell, Page, make_table, selected_key, set_rows
 from ..widgets import Card, KpiCard, Segmented, TileRow, button, label
 
-REPORTS = [("department", "Departman"), ("place", "Birim / hat"), ("owner", "Personel"), ("category", "Kategori"),
+REPORTS = [("department", "Birim"), ("place", "Hat / bölge"), ("owner", "Personel"), ("category", "Kategori"),
            ("variance", "Plan / gerçek süre")]
 
 
@@ -23,7 +23,7 @@ def _rate(v: float | None) -> Cell:
 
 class ReportsPage(Page):
     title = "Raporlar"
-    subtitle = "İş ve süreç performansı: departman, personel, kategori; planlanan ve gerçekleşen süreler"
+    subtitle = "İş ve süreç performansı: birim, personel, kategori; planlanan ve gerçekleşen süreler"
 
     def __init__(self, ctx):
         super().__init__(ctx)
@@ -72,7 +72,7 @@ class ReportsPage(Page):
         t = self.table
         t.setSortingEnabled(False)
         if key == "variance":
-            heads = ["No", "İş tanımı", "Departman", "Sorumlu", "Plan (gün)", "Gerçek (gün)", "Sapma (gün)",
+            heads = ["No", "İş tanımı", "Birim", "Sorumlu", "Plan (gün)", "Gerçek (gün)", "Sapma (gün)",
                      "Gecikme (gün)", "Bitiş"]
             data = [[Cell(f"#{r['id']}", num=r["id"], align="left"), r["title"], r["department"] or "—",
                      r["owner"] or "—", r["plan_days"], r["actual_days"],

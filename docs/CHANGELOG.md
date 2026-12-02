@@ -21,7 +21,10 @@ Newest first. "Schema N" means the database is upgraded to version N automatical
   time), missing planned ends get an editable suggestion, "Completed" rows without an end date come in as In
   progress, repeated rows are skipped, and importing the same file again creates no duplicates. An empty template
   with drop-down lists can be downloaded.
-- **Units of a department** (schema 3): a unit / line can be linked to the departments that work in it (one or
+- **Words for a maintenance team:** departments are called units (Birim) on screen, the department manager role
+  is the unit manager, and the place list is called lines / areas (Hat / bölge). Only the wording changed; the data
+  stays as it was. The sample data is a maintenance team with four invented units.
+- **Lines / areas of a unit** (schema 3): a unit / line can be linked to the departments that work in it (one or
   several; none = shared by all). Departments page: the selected department's units, add / new / remove. The task
   form and the Excel import offer a department only its own and the shared units; a unit a department manager adds
   or a task brings in belongs to that department.

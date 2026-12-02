@@ -61,7 +61,7 @@ class UsersPage(Page):
         bar.addWidget(self.search, 1)
         bar.addWidget(self.role_f)
         self.ucard.body.addLayout(bar)
-        self.utable = make_table(["Kullanıcı", "Ad soyad", "Rol", "Departman", "Durum", "Son giriş", "Açık iş"],
+        self.utable = make_table(["Kullanıcı", "Ad soyad", "Rol", "Birim", "Durum", "Son giriş", "Açık iş"],
                                  stretch=[1], keep=[0, 2, 4, 5])
         self.utable.horizontalHeaderItem(6).setToolTip("Sorumlusu olduğu açık iş sayısı")
         self.utable.doubleClicked.connect(lambda _: self.edit(selected_key(self.utable)))

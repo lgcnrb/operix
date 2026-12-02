@@ -328,7 +328,7 @@ def test_global_search_finds_tasks_people_and_departments(tmp_path, monkeypatch)
         titles = [h[0] for h in gs.search("kompresör")]
         assert any("Kompresör" in t for t in titles)
         assert any(h[3] == "tasks" and "owner_id" in h[4] for h in gs.search("ali koç"))
-        assert any(h[3] == "tasks" and "department_id" in h[4] for h in gs.search("idari"))
+        assert any(h[3] == "tasks" and "department_id" in h[4] for h in gs.search("otomasyon"))
         assert any(h[0] == "Yeni iş" for h in gs.search("yeni iş"))
         gs._update("")
         assert gs.popup.isVisible()

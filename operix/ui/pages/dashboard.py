@@ -57,8 +57,8 @@ class DashboardPage(Page):
         super().__init__(ctx)
         first = ctx.user["full_name"].split()[0]
         self.h1.setText(f"Merhaba, {first}")
-        scope = ("tüm departmanlar" if ctx.can("task_all") else
-                 "departmanınız" if ctx.can("task_create") else "size atanan işler")
+        scope = ("tüm birimler" if ctx.can("task_all") else
+                 "biriminiz" if ctx.can("task_create") else "size atanan işler")
         self.h_sub.setText(f"{today_tr()} · {scope}")
         if ctx.can("task_create"):
             b = button("Yeni iş", "plus", variant="primary")
@@ -131,8 +131,8 @@ class DashboardPage(Page):
         self.trend_card.body.addWidget(self.trend)
         self.grid.addWidget(self.trend_card, 2, 0, 1, 7)
 
-        self.dept_card = Card("Departmanlar", "Açık ve geciken iş sayısı")
-        self.dept_seg = Segmented([("department", "Departman"), ("place", "Birim / hat"), ("owner", "Personel")],
+        self.dept_card = Card("Birimler", "Açık ve geciken iş sayısı")
+        self.dept_seg = Segmented([("department", "Birim"), ("place", "Hat / bölge"), ("owner", "Personel")],
                                   "department")
         self.dept_seg.changed.connect(lambda _: self._fill_groups())
         self.dept_card.actions.addWidget(self.dept_seg)
@@ -219,7 +219,7 @@ class DashboardPage(Page):
 
     def _fill_groups(self):
         gs = self._groups.get(self.dept_seg.current, [])
-        self.dept_card.title.setText({"department": "Departmanlar", "place": "Birimler / hatlar"}.get(
+        self.dept_card.title.setText({"department": "Birimler", "place": "Hatlar / bölgeler"}.get(
             self.dept_seg.current, "Personel"))
         self.open_bar.set_data(sorted(((g["name"], float(g["ongoing"] + g["overdue"])) for g in gs
                                        if g["ongoing"] + g["overdue"]), key=lambda x: -x[1])[:8])

@@ -20,7 +20,7 @@ class DepartmentDialog(QDialog):
     def __init__(self, ctx, dept: dict | None, parent=None):
         super().__init__(parent)
         self.ctx, self.dept = ctx, dept
-        self.setWindowTitle("Departmanı düzenle" if dept else "Yeni departman")
+        self.setWindowTitle("Birimi düzenle" if dept else "Yeni birim")
         self.setMinimumWidth(460)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(24, 22, 24, 20)
@@ -43,8 +43,8 @@ class DepartmentDialog(QDialog):
         form.addRow("Ad", self.name)
         form.addRow("Yönetici", self.manager)
         lay.addLayout(form)
-        lay.addWidget(label("Yönetici, rolü 'Departman yöneticisi' veya 'Sistem yöneticisi' olan bir kullanıcıdır; "
-                            "departmanın tamamlanan işlerini onaylar. Yönetici yoksa onaylar sistem yöneticilerine "
+        lay.addWidget(label("Yönetici, rolü 'Birim yöneticisi' veya 'Sistem yöneticisi' olan bir kullanıcıdır; "
+                            "birimin tamamlanan işlerini onaylar. Yönetici yoksa onaylar sistem yöneticilerine "
                             "gider.", muted=True, wrap=True))
         self.err = label("", wrap=True)
         self.err.hide()
@@ -78,17 +78,17 @@ class DepartmentDialog(QDialog):
 
 
 class DepartmentsPage(Page):
-    title = "Departmanlar"
-    subtitle = "İşlerin bağlı olduğu birimler ve yöneticileri"
+    title = "Birimler"
+    subtitle = "Bakımın birimleri, yöneticileri ve hatları / bölgeleri"
 
     def __init__(self, ctx):
         super().__init__(ctx)
         self.items: dict[int, dict] = {}
-        add = button("Yeni departman", "plus", variant="primary")
+        add = button("Yeni birim", "plus", variant="primary")
         add.clicked.connect(lambda: self.edit(None))
         self.actions.addWidget(add)
         card = Card()
-        self.table = make_table(["Departman", "Yönetici", "Kişi", "Birim", "Açık iş", "Geciken", "Toplam iş"],
+        self.table = make_table(["Birim", "Yönetici", "Kişi", "Hat", "Açık iş", "Geciken", "Toplam iş"],
                                 stretch=[0])
         self.table.doubleClicked.connect(lambda _: self.edit(selected_key(self.table)))
         self.table.itemSelectionChanged.connect(self._sel)
@@ -112,23 +112,23 @@ class DepartmentsPage(Page):
 
     # ---------- units / lines of the selected department ----------
     def _units_card(self) -> Card:
-        self.u_card = Card("Birimler / hatlar", "Departman seçin")
-        self.u_table = make_table(["Birim / hat", "Açık iş", "Ortak olduğu"], stretch=[0])
+        self.u_card = Card("Hatlar / bölgeler", "Birim seçin")
+        self.u_table = make_table(["Hat / bölge", "Açık iş", "Ortak olduğu"], stretch=[0])
         self.u_card.body.addWidget(self.u_table, 1)
         add = QHBoxLayout()
-        self.u_pick = PickCombo(self.ctx, picklists.PLACE, none_text="— birim / hat seçin —")
+        self.u_pick = PickCombo(self.ctx, picklists.PLACE, none_text="— hat / bölge seçin —")
         self.u_pick.set_department(None, only=False)
         self.u_pick.added.connect(lambda _n: self._units_changed())          # a new one: already in this department
-        self.u_add = button("Ekle", "plus", variant="primary", tip="Seçilen birimi bu departmana ekle")
+        self.u_add = button("Ekle", "plus", variant="primary", tip="Seçilen hattı / bölgeyi bu birime ekle")
         self.u_add.clicked.connect(self.add_unit)
         add.addWidget(self.u_pick, 1)
         add.addWidget(self.u_add)
         self.u_card.body.addLayout(add)
-        self.u_remove = button("Departmandan çıkar", "x")
+        self.u_remove = button("Birimden çıkar", "x")
         self.u_remove.clicked.connect(self.remove_unit)
         self.u_card.body.addWidget(self.u_remove)
-        self.u_card.body.addWidget(label("Listede + ile yeni birim açabilirsiniz; bu departmana eklenir. Hiçbir "
-                                         "departmana bağlı olmayan birim tüm departmanlarda ortak kullanılır. Çıkarmak "
+        self.u_card.body.addWidget(label("Listede + ile yeni hat / bölge açabilirsiniz; bu birime eklenir. Hiçbir "
+                                         "birime bağlı olmayan hat tüm birimlerde ortak kullanılır. Çıkarmak "
                                          "işlere dokunmaz.", muted=True, wrap=True))
         self.u_table.itemSelectionChanged.connect(self._unit_sel)
         return self.u_card
@@ -140,8 +140,8 @@ class DepartmentsPage(Page):
         if d:
             with self.ctx.scope() as s:
                 rows = picklists.department_places(s, d["id"])
-        self.u_card.title.setText(f"Birimler / hatlar · {d['name']}" if d else "Birimler / hatlar")
-        self.u_card.sub.setText(f"{len(rows)} birim" if d else "Departman seçin")
+        self.u_card.title.setText(f"Hatlar / bölgeler · {d['name']}" if d else "Hatlar / bölgeler")
+        self.u_card.sub.setText(f"{len(rows)} hat / bölge" if d else "Birim seçin")
         set_rows(self.u_table, [[Cell(r["name"], bold=True), r["open"],
                                  Cell(", ".join(r["others"]) or "—", "muted")]
                                 for r in rows], [r["name"] for r in rows], preserve_selection=True)
@@ -159,13 +159,13 @@ class DepartmentsPage(Page):
         d = self.items.get(selected_key(self.table))
         name = self.u_pick.value()
         if not d or not name:
-            return self.ctx.fail("Önce listeden bir birim / hat seçin ya da + ile yenisini açın")
+            return self.ctx.fail("Önce listeden bir hat / bölge seçin ya da + ile yenisini açın")
         try:
             with self.ctx.scope() as s:
                 done = picklists.link_place(s, name, d["id"], True, self.ctx.username)
         except DomainError as e:
             return self.ctx.fail(str(e))
-        self.ctx.ok(f"{d['name']}: {name} eklendi" if done else f"{name} zaten bu departmanda")
+        self.ctx.ok(f"{d['name']}: {name} eklendi" if done else f"{name} zaten bu birimde")
         self.u_pick.set_value("")
         self._units_changed()
 
@@ -209,7 +209,7 @@ class DepartmentsPage(Page):
     def edit(self, dept_id):
         d = self.items.get(dept_id) if dept_id else None
         if DepartmentDialog(self.ctx, d, self).exec():
-            self.ctx.ok("Departman kaydedildi")
+            self.ctx.ok("Birim kaydedildi")
             self.ctx.data_changed.emit()
 
     def show_tasks(self):

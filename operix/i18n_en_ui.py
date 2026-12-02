@@ -3,8 +3,7 @@
 # SPDX-License-Identifier: MIT
 """English dictionary — user-interface texts (see i18n_en.py for the format)."""
 
-DATA = r"""
-dk || min
+DATA = r"""dk || min
 Yedek sunucudaki backups/manual klasörüne kaydedilir. || The backup is saved in the server's backups/manual folder.
 Haftalık Excel raporu || Weekly Excel report
 Gönderim günü || Delivery day
@@ -89,7 +88,6 @@ Sunucuya bağlanılıyor… || Connecting to the server…
 Kullanıcı adı ve parola girin. || Enter a username and password.
 Sayfa yüklenemedi || Could not load the page
 Giriş yapılıyor… || Signing in…
-Parolayı göster || Show password
 Parolayı gizle || Hide password
 İçeriğe geç || Skip to content
 Menüyü kapat || Close menu
@@ -625,7 +623,6 @@ Oturum kapandı || Signed out
 Dil || Language
 Dil değişti — uygulamayı yeniden başlatın || Language changed — restart the application
 Uygulamayı aç || Open the application
-Kılavuzu kaydet || Save guide
 Kontrol || Control
 Neden || Reason
 Arıza || Breakdown
@@ -646,9 +643,7 @@ Yedek alındı || Backup taken
 Yedek alınamadı || Backup failed
 Firma || Company
 Kenar çubuğunda ve pencere başlığında görünür (kurulumda girilen ad) || Shown in the sidebar and the window title (the name entered during setup)
-Firma adı || Company name
 Firma adı kaydedildi || Company name saved
-Klasör seç… || Choose folder…
 Veri klasörü: || Data folder:
 dosya || files
 Excel || Excel
@@ -682,13 +677,13 @@ Gerçek: {} → {} || Actual: {} → {}
 #{}: oluşturma kaydı geçmişte yok || #{}: no creation record in the history
 #{}: plan bitişi başlangıçtan önce || #{}: planned end before the start
 #{}: tamamlandı ama gerçek bitiş tarihi yok || #{}: completed but no actual end date
-'Yeni iş' düğmesi (yalnız yönetici ve departman yöneticisi). İş tanımı, departman, sorumlu, öncelik, kategori ve plan tarihleri girilir; plan bitiş tarihi zorunludur, gecikme ona göre hesaplanır. || The 'New task' button (administrators and department managers only). Enter the task description, department, owner, priority, category and planned dates; the planned end date is required, the delay is computed from it.
-'{}' adında bir departman zaten var || A department named '{}' already exists
+'Yeni iş' düğmesi (yalnız yönetici ve birim yöneticisi). İş tanımı, birim, sorumlu, öncelik, kategori ve plan tarihleri girilir; plan bitiş tarihi zorunludur, gecikme ona göre hesaplanır. || The 'New task' button (administrators and unit managers only). Enter the task description, unit, owner, priority, category and planned dates; the planned end date is required, the delay is computed from it.
+'{}' adında bir birim zaten var || A unit named '{}' already exists
 '{}' zaten listede — ikisini birleştirmek için Benzer adlar bölümünü kullanın || '{}' is already in the list — use Similar spellings to merge the two
 (filtre: {} içinden) || (filter: out of {})
 (kaldırıldı) || (removed)
 (kullanım dışı) || (out of use)
-1) Yönetici işi açar: tanım, departman, sorumlu, öncelik ve tarihler. 2) Sorumlu işi başlatır, ilerlemesini ve notunu girer, fotoğraf / belge ekler. 3) Bitirince 'Tamamlandı' der ve gerçek bitiş tarihini girer. 4) Departman yöneticisi onaylar ya da nedenini yazarak geri gönderir. 5) Onaylanan iş raporlara ve arşive geçer. || 1) A manager opens the task: description, department, owner, priority and dates. 2) The owner starts it, enters progress and notes, attaches photos / documents. 3) When finished, the owner marks it 'Completed' with the actual end date. 4) The department manager approves it or returns it with a reason. 5) The approved task goes to the reports and the archive.
+1) Yönetici işi açar: tanım, birim, sorumlu, öncelik ve tarihler. 2) Sorumlu işi başlatır, ilerlemesini ve notunu girer, fotoğraf / belge ekler. 3) Bitirince 'Tamamlandı' der ve gerçek bitiş tarihini girer. 4) Birim yöneticisi onaylar ya da nedenini yazarak geri gönderir. 5) Onaylanan iş raporlara ve arşive geçer. || 1) A manager opens the task: description, unit, owner, priority and dates. 2) The owner starts it, enters progress and notes, attaches photos / documents. 3) When finished, the owner marks it 'Completed' with the actual end date. 4) The unit manager approves it or returns it with a reason. 5) The approved task goes to the reports and the archive.
 OPERIX web arayüzü (yalnız yerel ağ adresleri) || OPERIX web interface (local network addresses only)
 Toplam <b>{}</b> iş · tamamlanan <b>{}</b> · geciken <b>{}</b> · iptal <b>{}</b> || Total <b>{}</b> tasks · completed <b>{}</b> · overdue <b>{}</b> · cancelled <b>{}</b>
 Toplam <b>{}</b> iş · tamamlanan <b>{}</b> · geciken <b>{}</b> · tamamlanma oranı <b>{}</b> || Total <b>{}</b> tasks · completed <b>{}</b> · overdue <b>{}</b> · completion rate <b>{}</b>
@@ -701,7 +696,7 @@ tamamlanan iş onayınızı bekliyor || completed tasks are waiting for your app
 · <b>{}</b> tanesi size atanmış || · <b>{}</b> of them are assigned to you
 tanesi size atanmış || of them are assigned to you
 Aktarılacak iş yok || There are no tasks to export
-Ara: menü, iş, kişi, departman… || Search: menu, task, person, department…
+Ara: menü, iş, kişi, birim… || Search: menu, task, person, unit…
 Ara: menü, iş, kişi… || Search: menu, task, person…
 Arayüz || Interface
 arayüz || interface
@@ -743,7 +738,7 @@ Denetim kaydı silinemez || The audit log cannot be deleted
 İlerleme yüzdesi 0 ile 100 arasında olmalı || Progress must be between 0 and 100 percent
 İptal nedeni yazılmadan iş iptal edilemez || A task cannot be cancelled without a reason
 İş silinemez; gerekirse iptal edilir || A task cannot be deleted; cancel it if needed
-İşi olan departman silinemez; kullanımdan kaldırılır || A department with tasks cannot be deleted; take it out of use
+İşi olan birim silinemez; kullanımdan kaldırılır || A unit with tasks cannot be deleted; take it out of use
 Bana atanan işler || Tasks assigned to me
 Başka açık oturum var: {}. Önce o oturumlar kapanmalı (Web sunucusu sayfasından kapatılabilir). || Other sessions are open: {}. They must be closed first (they can be ended on the Web server page).
 Başlangıç tarihi || Start date
@@ -770,7 +765,7 @@ Bitişi yaklaşan iş yok. || No task is due soon.
 Bitişi yaklaşan işler || Tasks due soon
 Bu aralıkta iş yok || No tasks in this period
 Bu bilgisayar için · yedek, yedek kopyası, iş hatırlatmaları, e-posta ve tutarlılık nöbeti pencere kapalıyken de sürer || For this computer · backup, backup copy, task reminders, email and the consistency watch go on while the window is closed
-Bu departmanın açık işleri || This department's open tasks
+Bu birimin açık işleri || This unit's open tasks
 Bu dosya OPERIX veritabanı değil || This file is not an OPERIX database
 Bu dosya türü eklenemez ({}). İzin verilenler: fotoğraf, PDF, Office, metin, zip, çizim || This file type cannot be attached ({}). Allowed: photos, PDF, Office, text, zip, drawings
 Bu durumdaki işin ilerlemesi değiştirilemez || The progress of a task in this status cannot be changed
@@ -791,15 +786,15 @@ Bu süzgeçte kayıt yok || No records for this filter
 Bugün bitmeli. || Due today.
 bugün bitmeli || due today
 Bölümler || Sections
-Departman adı en az 2 karakter olmalı || The department name must be at least 2 characters
-Departman bazlı iş performansı || Task performance by department
-Departman bulunamadı || Department not found
-Departman bulunamadı veya kullanımda değil || Department not found or out of use
-Departman değiştirdi || Changed a department
-Departman yöneticisi || Department manager
-Departman yöneticisi, rolü 'Departman yöneticisi' veya 'Sistem yöneticisi' olan biri olmalı || The department manager must have the role 'Department manager' or 'System administrator'
-Departman yönetimi || Department management
-Departmanı düzenle || Edit department
+Birim adı en az 2 karakter olmalı || The unit name must be at least 2 characters
+Birim bazlı iş performansı || Task performance by unit
+Birim bulunamadı || Unit not found
+Birim bulunamadı veya kullanımda değil || Unit not found or out of use
+Birim değiştirdi || Changed a unit
+Birim yöneticisi || Unit manager
+Birim yöneticisi, rolü 'Birim yöneticisi' veya 'Sistem yöneticisi' olan biri olmalı || The unit manager must have the role 'Unit manager' or 'System administrator'
+Birim yönetimi || Unit management
+Birimi düzenle || Edit unit
 Destek paketi: sistem bilgisi, işlem günlükleri ve hata kayıtları. Veritabanı kopyası isteğe bağlıdır; kopyada parola özetleri silinir. || Support pack: system information, operation logs and error records. A copy of the database is optional; password hashes are removed from the copy.
 Değiştirilemeyen alan: || Field that cannot be changed:
 Değiştirilemez || Cannot be changed
@@ -825,7 +820,7 @@ Geciken işler kendiliğinden görünür || Overdue tasks show up by themselves
 Geciken işler, bitişi yaklaşanlar ve onay bekleyenler. Satıra çift tıklayınca iş açılır. || Overdue tasks, tasks due soon and tasks waiting for approval. Double-click a row to open the task.
 Gecikme (gün) || Delay (days)
 Gecikme plan bitiş tarihinden hesaplanır; işin plan bitiş tarihini ve durumunu kontrol edin. || The delay is computed from the planned end date; check the task's planned end date and status.
-Genel arama (menü, iş, kişi, departman) || Global search (menu, task, person, department)
+Genel arama (menü, iş, kişi, birim) || Global search (menu, task, person, unit)
 Geri gönder || Return
 Geri gönderildi || Returned
 Geri gönderildi: || Returned:
@@ -840,8 +835,8 @@ Geç biten || Finished late
 Geçersiz görünüm || Invalid view
 Geçersiz tarih aralığı || Invalid date range
 Geçersiz öncelik || Invalid priority
-Giriş / çıkış, kullanıcı ve yetki değişiklikleri, departman ve liste değişiklikleri, ayarlar. İşlerdeki değişiklikler her işin kendi geçmişindedir. || Sign-in / sign-out, user and permission changes, department and list changes, settings. Changes to tasks are in each task's own history.
-Giriş, kullanıcı, departman, liste ve ayar değişiklikleri · silinemez, değiştirilemez || Sign-ins, user, department, list and setting changes · cannot be deleted or changed
+Giriş / çıkış, kullanıcı ve yetki değişiklikleri, birim ve liste değişiklikleri, ayarlar. İşlerdeki değişiklikler her işin kendi geçmişindedir. || Sign-in / sign-out, user and permission changes, unit and list changes, settings. Changes to tasks are in each task's own history.
+Giriş, kullanıcı, birim, liste ve ayar değişiklikleri · silinemez, değiştirilemez || Sign-ins, user, unit, list and setting changes · cannot be deleted or changed
 Görünen liste, özet sayfasıyla birlikte Excel'e aktarılır. || The visible list is exported to Excel together with a summary sheet.
 Görünüm ve dil, iş kuralları (yaklaşan iş için kaç gün önce uyarılsın), yedekleme ve geri yükleme, e-posta bildirimleri, arka planda çalışma, web sunucusu, destek. || Appearance and language, task rules (how many days before a due task is flagged), backup and restore, email notifications, running in the background, web server, support.
 Görünüm, iş kuralları, yedekleme, bildirimler ve destek || Appearance, task rules, backup, notifications and support
@@ -856,14 +851,14 @@ Haftalık akış || Weekly flow
 Haftalık rapor ekte. Toplam {} iş, tamamlanan {}, geciken {}, iptal {}. || The weekly report is attached. Total {} tasks, completed {}, overdue {}, cancelled {}.
 Haftalık rapor gönderildi || Weekly report sent
 Haftalık rapor gönderilemedi || The weekly report could not be sent
-Haftalık, aylık veya üç aylık görünüm; oklarla ileri geri gidin, 'Bugün' ile dönün. Departman ve sorumlu seçerek daraltın. || Two-week, monthly or three-month view; move back and forth with the arrows, return with 'Today'. Narrow it by department and owner.
+Haftalık, aylık veya üç aylık görünüm; oklarla ileri geri gidin, 'Bugün' ile dönün. Birim ve sorumlu seçerek daraltın. || Two-week, monthly or three-month view; move back and forth with the arrows, return with 'Today'. Narrow it by unit and owner.
 Hazır || Built-in
 Hazır kategoriler değiştirilemez, pasif yapılabilir. Pasif kategori yeni işlerde çıkmaz; kullanan işlerde kalır. || Built-in categories cannot be changed but can be made inactive. An inactive category is not offered for new tasks; the tasks using it keep it.
 Henüz iş yok. 'Yeni iş' ile ilk işi açın. || No tasks yet. Open the first one with 'New task'.
 Henüz not yok. || No notes yet.
-Her departman / kişi için toplam, tamamlanan, devam eden, geciken ve iptal edilen iş sayısı; tamamlanma ve zamanında bitirme oranı, toplam gecikme günü. || For every department / person: total, completed, ongoing, overdue and cancelled tasks; completion and on-time rates, total days of delay.
+Her birim / kişi için toplam, tamamlanan, devam eden, geciken ve iptal edilen iş sayısı; tamamlanma ve zamanında bitirme oranı, toplam gecikme günü. || For every unit / person: total, completed, ongoing, overdue and cancelled tasks; completion and on-time rates, total days of delay.
 Her iş bir satır: açık renkli çubuk planlanan, koyu çubuk gerçekleşen süredir. Kırmızı çubuk gecikmeyi, dikey çizgi bugünü gösterir. || Each task is a row: the light bar is the planned period, the dark bar the actual one. Red shows the delay, the vertical line today.
-Her şey: kullanıcılar, departmanlar, ayarlar, yedekleme ve tüm işler. || Everything: users, departments, settings, backup and every task.
+Her şey: kullanıcılar, birimler, ayarlar, yedekleme ve tüm işler. || Everything: users, units, settings, backup and every task.
 Herkese kendi iş bildirimlerini de gönder (iş atandı, yaklaşıyor, gecikti, onaylandı…) — kullanıcının e-posta adresine || Also send everyone their own task notifications (assigned, due soon, overdue, approved…) — to the user's email address
 Hiçbir şey silinmez || Nothing is deleted
 Kalacak yazımı seçip Birleştir deyin: o kategoriyi kullanan işler de güncellenir. || Select the spelling to keep and press Merge: the tasks using that category are updated too.
@@ -871,14 +866,14 @@ Kapsam, yapılacaklar, dikkat edilecekler (isteğe bağlı) || Scope, steps, poi
 Kategoriyi düzelt || Correct the category
 Kayıt bulunamadı || Record not found
 Kayıtlar silinemez ve değiştirilemez; mühür ile korunur. || Records cannot be deleted or changed; they are protected by a seal.
-Kendi departmanında iş oluşturur, sorumlu atar, takip eder; tamamlanan işi onaylar veya geri gönderir. || Creates tasks in their own department, assigns owners, follows them up; approves or returns completed tasks.
+Kendi biriminde iş oluşturur, sorumlu atar, takip eder; tamamlanan işi onaylar veya geri gönderir. || Creates tasks in their own unit, assigns owners, follows them up; approves or returns completed tasks.
 Kendi işlerini görme ve güncelleme || Seeing and updating one's own tasks
 Kendisine atanan işleri görür; başlatır, ilerlemesini, notunu ve dosyasını ekler, tamamlandı bildirir. || Sees the tasks assigned to them; starts them, adds progress, notes and files, reports them completed.
 Kim, hangi işte, ne zaman || Who, on which task, when
 Kişi bazlı iş performansı || Task performance by person
 Kopya alınamadı: {} || The copy could not be made: {}
 Kullanıcı aynı anda yalnız bir yerden girebilir. || A user can be signed in in only one place at a time.
-Kullanıcının departmanı hangi işleri göreceğini belirler; e-posta adresine iş bildirimleri gider. || The user's department decides which tasks they see; task notifications go to their email address.
+Kullanıcının birimi hangi işleri göreceğini belirler; e-posta adresine iş bildirimleri gider. || The user's unit decides which tasks they see; task notifications go to their email address.
 Kullanıcıyı sil || Delete user
 Kullanım dışı || Out of use
 Kullanıma al || Put into use
@@ -930,7 +925,7 @@ Satıra çift tıklayın: durum, tarihler, süreler, notlar, dosyalar ve değiş
 Seçili kategoriyi kullanan son işler || The latest tasks using the selected category
 Sistem bilgisi + işlem günlükleri + hata kayıtları (.zip) || System information + operation logs + error records (.zip)
 Sistem yöneticisi || System administrator
-Sistem yöneticisi her şeyi yapar. Üst yönetim tüm işleri ve raporları görür. Departman yöneticisi kendi departmanında iş açar, atar ve onaylar. Personel yalnız kendine atanan işleri görür ve günceller. || The system administrator does everything. Top management sees every task and report. A department manager opens, assigns and approves tasks in their department. Staff see and update only the tasks assigned to them.
+Sistem yöneticisi her şeyi yapar. Üst yönetim tüm işleri ve raporları görür. Birim yöneticisi kendi biriminde iş açar, atar ve onaylar. Personel yalnız kendine atanan işleri görür ve günceller. || The system administrator does everything. Top management sees every task and report. A unit manager opens, assigns and approves tasks in their unit. Staff see and update only the tasks assigned to them.
 Size atanmış iş yok. || No tasks are assigned to you.
 Size iş atandı || A task was assigned to you
 Son değişen işler || Recently changed tasks
@@ -956,10 +951,10 @@ Toplam iş || Total tasks
 Toplam, tamamlanan, devam eden, geciken, iptal edilen ve öncelikli iş sayıları. Karta tıklayınca o işlerin listesi açılır. Toplam = tamamlanan + devam eden + geciken + iptal. || Total, completed, ongoing, overdue, cancelled and priority task counts. Click a card to open the list of those tasks. Total = completed + ongoing + overdue + cancelled.
 Tutarlılık: {} || Consistency: {}
 Tutarlılığı kontrol et || Check consistency
-Tüm departmanlar || All departments
-tüm departmanlar || all departments
-Tüm departmanların işlerini görme || Seeing every department's tasks
-Tüm departmanların işlerini, raporları ve denetim kaydını görüntüler. İş oluşturmaz. || Views every department's tasks, the reports and the audit log. Does not create tasks.
+Tüm birimler || All units
+tüm birimler || all units
+Tüm birimlerin işlerini görme || Seeing every unit's tasks
+Tüm birimlerin işlerini, raporları ve denetim kaydını görüntüler. İş oluşturmaz. || Views every unit's tasks, the reports and the audit log. Does not create tasks.
 Tüm işlemler, uyarılar ve hatalar: logs/operix.log || All operations, warnings and errors: logs/operix.log
 Tüm işler || All tasks
 Tüm işlerin dağılımı || Breakdown of all tasks
@@ -983,7 +978,7 @@ Yalnız 'web erişimi' verilen kullanıcılar girebilir. Açık oturumlar ve eri
 Yalnız açık bir iş iptal edilebilir || Only an open task can be cancelled
 Yalnız bitiş günü || Only on the end day
 Yalnız kapanmış bir iş yeniden açılabilir || Only a closed task can be reopened
-Yalnız kendi departmanınıza iş açabilirsiniz || You can open tasks only in your own department
+Yalnız kendi biriminize iş açabilirsiniz || You can open tasks only in your own unit
 Yalnız onay bekleyen bir iş geri gönderilebilir || Only a task waiting for approval can be returned
 Yalnız onay bekleyen bir iş onaylanabilir || Only a task waiting for approval can be approved
 Yalnız planlanmış bir iş başlatılabilir || Only a planned task can be started
@@ -1002,8 +997,8 @@ Yeniden açıldı || Reopened
 Yeniden açıldı: || Reopened:
 Yönetici olarak seçilen kullanıcı bulunamadı veya pasif || The user chosen as manager was not found or is inactive
 Yönetici onayına gönderildi || Sent for the manager's approval
-Yönetici, departmanın tamamlanan işlerini onaylar. Yönetici yoksa onaylar sistem yöneticilerine gider. || The manager approves the department's completed tasks. Without a manager the approvals go to the system administrators.
-Yönetici, rolü 'Departman yöneticisi' veya 'Sistem yöneticisi' olan bir kullanıcıdır; departmanın tamamlanan işlerini onaylar. Yönetici yoksa onaylar sistem yöneticilerine gider. || The manager is a user with the role 'Department manager' or 'System administrator'; they approve the department's completed tasks. Without a manager the approvals go to the system administrators.
+Yönetici, birimin tamamlanan işlerini onaylar. Yönetici yoksa onaylar sistem yöneticilerine gider. || The manager approves the unit's completed tasks. Without a manager the approvals go to the system administrators.
+Yönetici, rolü 'Birim yöneticisi' veya 'Sistem yöneticisi' olan bir kullanıcıdır; birimin tamamlanan işlerini onaylar. Yönetici yoksa onaylar sistem yöneticilerine gider. || The manager is a user with the role 'Unit manager' or 'System administrator'; they approve the unit's completed tasks. Without a manager the approvals go to the system administrators.
 Yöneticilere günlük özet (geciken, yaklaşan, onay bekleyen işler) ve herkese kendi iş bildirimleri || A daily summary for managers (overdue, due soon, waiting for approval) and everyone's own task notifications
 Yönetim paneli || Management dashboard
 Zaman çizelgesi || Time line
@@ -1020,8 +1015,8 @@ açık çubuk: plan · koyu çubuk: gerçekleşen · kesikli kırmızı: gecikme
 biten işler içinde || among the finished tasks
 biten ve planı olan iş yok || no finished task with a plan
 denetim başarısız || check failed
-departman değişti || department changed
-departmanınız || your department
+birim değişti || unit changed
+biriminiz || your unit
 e-posta değişti || email changed
 geciken iş || overdue tasks
 geciken iş yok || no overdue tasks
@@ -1063,16 +1058,16 @@ yönetici değişti || manager changed
 {} iş · {} geçmiş kaydı · {} kullanıcı || {} tasks · {} history records · {} users
 {} / {} iş || {} / {} tasks
 {} birleştirildi: {} → {} ({} iş) || {} merged: {} → {} ({} tasks)
-{} departmanında {} açık iş var; önce başka departmana aktarın veya kapatın || The {} department has {} open tasks; move them to another department or close them first
+{} biriminde {} açık iş var; önce başka birime aktarın veya kapatın || The {} unit has {} open tasks; move them to another unit or close them first
 {} gün gecikti (plan {}) || {} days overdue (planned {})
 {} gün geç bitti || finished {} days late
 {} haftalık rapor · {} || {} weekly report · {}
 {} iş || {} tasks
 {} iş Excel'e aktarıldı || {} tasks exported to Excel
 {} iş kayıtlarında geçiyor; geçmiş korunsun diye silinemez. Pasife alabilirsiniz || {} appears in the task records and cannot be deleted to keep the history. You can deactivate the account
-{} iş · {} geçmiş kaydı · {} dosya · {} departman · {} kullanıcı · {} bildirim || {} tasks · {} history records · {} files · {} departments · {} users · {} notifications
+{} iş · {} geçmiş kaydı · {} dosya · {} birim · {} kullanıcı · {} bildirim || {} tasks · {} history records · {} files · {} units · {} users · {} notifications
 {} iş şu an gecikmede || {} tasks are overdue now
-{} kullanıcı · {} departman · {} iş || {} users · {} departments · {} tasks
+{} kullanıcı · {} birim · {} iş || {} users · {} units · {} tasks
 {} · ekteki Excel dosyasında || {} · in the attached Excel file
 {} · {} yeni iş bildirimi || {} · {} new task notifications
 {}. Kapsam ve yapılacaklar sorumluyla birlikte planlanmıştır. || {}. Scope and steps were planned together with the owner.
@@ -1096,7 +1091,7 @@ yönetici değişti || manager changed
 Örnek veri yalnız boş veritabanına yüklenir || Sample data is loaded only into an empty database
 Örnek veri yüklendi || Sample data loaded
 Üst yönetim || Top management
-Üstteki sekmeler: Açık, Bana atanan, Geciken, Yaklaşan, Onay bekleyen, Tamamlanan, İptal, Tümü. Departman, sorumlu, öncelik ve kategori ile daraltabilir, arama kutusuna iş no veya kelime yazabilirsiniz. || The tabs at the top: Open, Assigned to me, Overdue, Due soon, Waiting for approval, Completed, Cancelled, All. You can narrow by department, owner, priority and category, and type a task number or a word in the search box.
+Üstteki sekmeler: Açık, Bana atanan, Geciken, Yaklaşan, Onay bekleyen, Tamamlanan, İptal, Tümü. Birim, sorumlu, öncelik ve kategori ile daraltabilir, arama kutusuna iş no veya kelime yazabilirsiniz. || The tabs at the top: Open, Assigned to me, Overdue, Due soon, Waiting for approval, Completed, Cancelled, All. You can narrow by unit, owner, priority and category, and type a task number or a word in the search box.
 çalışmayan: || not running:
 örn. Bakım, Üretim, İdari İşler || e.g. Maintenance, Production, Administration
 örn. Örnek Makina A.Ş. || e.g. Sample Machinery Inc.
@@ -1142,7 +1137,7 @@ yönetici değişti || manager changed
 İş kuralları ve güvenlik || Task rules and security
 İş kuralı kaydedildi || Task rule saved
 İş no || Task no.
-İş no, tanım, kişi, departman ara… || Search task no., description, person, department…
+İş no, tanım, kişi, birim ara… || Search task no., description, person, unit…
 İş notu || Task note
 İş oluşturma ve atama || Creating and assigning tasks
 İş oluşturma yetkiniz yok || You may not create tasks
@@ -1159,9 +1154,9 @@ yönetici değişti || manager changed
 İş tamamlandı, yönetici onayına gönderildi || Task completed and sent for the manager's approval
 İş tanımı || Task description
 İş tanımı en az 3 karakter olmalı || The task description must be at least 3 characters
-İş ve süreç performansı: departman, personel, kategori; planlanan ve gerçekleşen süreler || Task and process performance: department, staff, category; planned and actual durations
+İş ve süreç performansı: birim, personel, kategori; planlanan ve gerçekleşen süreler || Task and process performance: unit, staff, category; planned and actual durations
 İş yeniden açıldı || Task reopened
-İş, departman yöneticisinin onayına gider. || The task goes to the department manager for approval.
+İş, birim yöneticisinin onayına gider. || The task goes to the unit manager for approval.
 İşe başladığınız tarih (bugün veya önce). || The day you started the task (today or earlier).
 İşi aç || Open task
 İşi açmak || Opening a task
@@ -1169,14 +1164,13 @@ yönetici değişti || manager changed
 İşi düzenle || Edit task
 İşi düzenle · #{} || Edit task · #{}
 İşi iptal et || Cancel task
-İşi olan departman silinmez; açık işleri başka departmana aktarıldıktan sonra kullanımdan kaldırılır, geçmişi korunur. || A department with tasks is never deleted; once its open tasks are moved to another department it is taken out of use, its history is kept.
+İşi olan birim silinmez; açık işleri başka birime aktarıldıktan sonra kullanımdan kaldırılır, geçmişi korunur. || A unit with tasks is never deleted; once its open tasks are moved to another unit it is taken out of use, its history is kept.
 İşi onayla || Approve task
 İşin yüzde kaçı bitti? Not eklerseniz işin notlarına yazılır. || What percentage of the task is done? A note you add goes into the task's notes.
 İşiniz geri gönderildi || Your task was returned
 İşiniz onaylandı || Your task was approved
 İşler || Tasks
-İşlerin bağlı olduğu birim. Her departmanın bir yöneticisi olabilir: o departmanda iş açar, atar ve tamamlanan işleri onaylar. || The unit tasks belong to. Each department may have a manager: they open and assign tasks in that department and approve the completed ones.
-İşlerin bağlı olduğu birimler ve yöneticileri || The units tasks belong to and their managers
+İşlerin bağlı olduğu birim. Her birimin bir yöneticisi olabilir: o birimde iş açar, atar ve tamamlanan işleri onaylar. || The unit tasks belong to. Each unit may have a manager: they open and assign tasks in that unit and approve the completed ones.
 İşlerin plan ve gerçek süreleri || Planned and actual durations of the tasks
 İşlerin planlanması, atanması ve takibi: kim, neyi, ne zamana kadar yapıyor || Planning, assigning and following up tasks: who does what by when
 İşlerin zaman çizelgesi: planlanan ve gerçekleşen süreler, gecikmeler || Time line of the tasks: planned and actual durations, delays
@@ -1190,7 +1184,7 @@ yönetici değişti || manager changed
 ⛔ Plan bitiş tarihi {} gün önce geçti; iş hâlâ bitmedi. || ⛔ The planned end date passed {} days ago; the task is still not finished.
 ✓ Geciken iş yok. || ✓ No overdue tasks.
 ✓ Tutarlı: dosya sağlam, korumalar etkin, iş kuralları sağlanıyor, {} iş geçmişi ve {} denetim kaydının mührü doğru. || ✓ Consistent: the file is intact, the guards are active, the task rules hold, the seals of {} task history and {} audit log records are valid.
-✔ Sorumlu işi tamamladı; departman yöneticisinin onayını bekliyor. || ✔ The owner completed the task; it is waiting for the department manager's approval.
+✔ Sorumlu işi tamamladı; birim yöneticisinin onayını bekliyor. || ✔ The owner completed the task; it is waiting for the unit manager's approval.
 {} / {} iş bitti || {} / {} tasks finished
 İş kartı · #{} || Task card · #{}
 açan {} || opened by {}
@@ -1203,7 +1197,6 @@ Bana atanan || Assigned to me
 Yaklaşan || Due soon
 Onay bekleyen || Waiting for approval
 tema|Açık || Light
-
 Herkese kendi iş bildirimlerini de gönder || Also send everyone their own task notifications
 İş atandı, yaklaşıyor, gecikti, onaylandı, geri gönderildi… — kullanıcının Kullanıcılar ekranındaki e-posta adresine || Assigned, due soon, overdue, approved, returned… — to the email address on the user's Users screen
 aktarılacak || to import
@@ -1223,10 +1216,9 @@ Başlangıç ({}) plan bitişinden ({}) sonra; başlangıç boş bırakıldı ||
 Boş iş planı || Empty task plan
 Boş iş planı kaydedildi || Empty task plan saved
 Boş şablon indir || Download an empty template
-Bu birimdeki işler || Tasks of this unit
 Bu satır daha önce aktarıldı || This row was imported before
 Bunları kullanan işler de güncellenir. Devam edilsin mi? || The tasks using them are updated too. Continue?
-Departman içindeki fabrika, birim veya hat. Listeden seçilir; işler ve raporlar buna göre süzülür ve gruplanır. || The plant, unit or line within the department. Picked from a list; tasks and reports are filtered and grouped by it.
+Birimin içindeki hat, bölge veya ekipman alanı. Listeden seçilir; işler ve raporlar buna göre süzülür ve gruplanır. || The line, area or equipment zone within the unit. Picked from a list; tasks and reports are filtered and grouped by it.
 Değerler || Values
 Dosya seçilmedi || No file selected
 Dosyada aktarılacak iş satırı yok || The file has no task rows to import
@@ -1243,17 +1235,16 @@ Excel'den aktarıldı || Imported from Excel
 Excel'den aktarım || Excel import
 Excel'den iş aktar || Import tasks from Excel
 Excel'den aktar || Import from Excel
-Fabrika, birim ve hat adlarını tek tip yazın (örn. Fabrika 1 · Hat 2); iş formunda ve Excel aktarımında bu liste kullanılır. || Write plant, unit and line names in one way (e.g. Fabrika 1 · Hat 2); the task form and the Excel import use this list.
+Hat ve bölge adlarını tek tip yazın (örn. Hat 2 · Pres); iş formunda ve Excel aktarımında bu liste kullanılır. || Write line and area names in one way (e.g. Hat 2 · Pres); the task form and the Excel import use this list.
 Gerçek bitiş başlangıçtan önce; başlangıç bitiş günü sayıldı || The actual end is before the start; the start is taken as the end day
 Gerçek bitiş ileri bir tarih; Devam ediyor olarak aktarılır || The actual end is a future date; imported as In progress
 Gerçekleşen bitiş || Actual end
-Hazır değerler değiştirilemez, pasif yapılabilir. Pasif değer yeni işlerde çıkmaz; kullanan işlerde kalır. Birimleri fabrika ve hatla adlandırın (örn. Fabrika 1 · Hat 2). || Built-in values cannot be changed but can be made inactive. An inactive value is not offered for new tasks; the tasks using it keep it. Name units by plant and line (e.g. Fabrika 1 · Hat 2).
 Mevcut iş planı Excel'ini seçin: her satırın ne olacağı önceden gösterilir, siz 'Aktar' diyene kadar hiçbir şey kaydedilmez. Sorumlu kodlarını kullanıcılara eşleyin, plan bitişi eksik satırlara tarih verin. Aynı dosya yeniden aktarılırsa iş çoğalmaz. || Choose your current task plan in Excel: what happens to every row is shown first, nothing is saved until you press 'Import'. Map the owner codes to users and give a date to rows without a planned end. Importing the same file again creates no duplicates.
 Plandan {} gün geç bitmiş || Finished {} days later than planned
 Planlanan bitiş || Planned end
 Seçilen değeri kullanan son işler || The latest tasks using the selected value
-Tüm birimler / hatlar || All units / lines
-Tüm satırlar bu departmana girer; birim / hat Excel'de yoksa buradaki kullanılır || Every row goes into this department; this unit / line is used where the Excel file has none
+Tüm hatlar / bölgeler || All lines / areas
+Tüm satırlar bu birime girer; hat / bölge Excel'de yoksa buradaki kullanılır || Every row goes into this unit; this line / area is used where the Excel file has none
 Yalnız uyarılı ve atlanan satırları göster || Show only rows with warnings or skipped
 Yazımı düzelt || Correct the spelling
 {} iş aktarıldı ({}) || {} tasks imported ({})
@@ -1262,16 +1253,16 @@ Yazımı düzelt || Correct the spelling
 {}: {} iş aktarıldı || {}: {} tasks imported
 {} · {}. satır || {} · row {}
 İş kategorileri || Task categories
-İş kategorileri ve birimler / hatlar elle yazılmaz, listeden seçilir. Böylece 'Bakım / bakim / BAKIM' raporda üç ayrı grup olmaz. || Task categories and units / lines are never typed, they are picked from a list. So 'Bakım / bakim / BAKIM' never become three groups in a report.
-İş kategorileri ve birimler / hatlar: iş formunda listeden seçilir, raporlar buna göre gruplanır || Task categories and units / lines: picked from a list in the task form; the reports are grouped by them
+İş kategorileri ve hatlar / bölgeler elle yazılmaz, listeden seçilir. Böylece 'Bakım / bakim / BAKIM' raporda üç ayrı grup olmaz. || Task categories and lines / areas are never typed, they are picked from a list. So 'Bakım / bakim / BAKIM' never become three groups in a report.
+İş kategorileri ve hatlar / bölgeler: iş formunda listeden seçilir, raporlar buna göre gruplanır || Task categories and lines / areas: picked from a list in the task form; the reports are grouped by them
 İş planı (Excel) || Task plan (Excel)
 — atanmasın — || — no owner —
-— birim / hat seçilmedi — || — no unit / line chosen —
-— birim / hat yok — || — no unit / line —
-Birim / hat || Unit / line
-Birimler / hatlar || Units / lines
-Yeni birim / hat || New unit / line
-Tüm satırlar bu departmana girer || Every row goes into this department
+— hat / bölge seçilmedi — || — no line / area chosen —
+— hat / bölge yok — || — no line / area —
+Hat / bölge || Line / area
+Hatlar / bölgeler || Lines / areas
+Yeni hat / bölge || New line / area
+Tüm satırlar bu birime girer || Every row goes into this unit
 Nereye || Where to
 Sorumlular || Owners
 Olacak durum || Resulting status
@@ -1283,7 +1274,6 @@ Pasif yapıldı || Deactivated
 Sorumlu yok || No owner
 Birim || Unit
 Aktarılmaya hazır || Ready to import
-
 'Tamamlandı' ama bitiş tarihi yok → Devam ediyor; sorumlusu gerçek tarihle kapatır || 'Completed' but without an end date → In progress; the owner closes it with the real date
 {} gün gecikmiş || {} days overdue
 Plan bitişi yoktu: {} önerildi, değiştirebilirsiniz || There was no planned end: {} suggested, you can change it
@@ -1332,27 +1322,32 @@ Yöneticiler için || For managers
 'Atadığım işler' başkasına verdiğiniz açık işleri ve kişinin işi görüp görmediğini gösterir; 'Onayımı bekleyenler' tamamlandı bildirilen işlerdir. || 'Tasks I assigned' shows the open tasks you gave to others and whether the person has seen them; 'Waiting for my approval' are the tasks reported as completed.
 Web'de Windows bildirimi || Windows notifications on the web
 Tarayıcıda 'Masaüstü bildirimlerini aç' derseniz, sekme arka plandayken de yeni işler Windows bildirimi olarak gelir. || If you press 'Turn on desktop notifications' in the browser, new tasks arrive as Windows notifications even while the tab is in the background.
-Listede + ile yeni birim açabilirsiniz; bu departmana eklenir. Hiçbir departmana bağlı olmayan birim tüm departmanlarda ortak kullanılır. Çıkarmak işlere dokunmaz. || With + you can open a new unit; it is added to this department. A unit linked to no department is shared by all departments. Removing it does not touch the tasks.
-Departmandan çıkar || Remove from department
+Birimden çıkar || Remove from unit
 Ortak olduğu || Shared with
-Seçilen birimi bu departmana ekle || Add the selected unit to this department
-Hazır değerler değiştirilemez, pasif yapılabilir. Pasif değer yeni işlerde çıkmaz; kullanan işlerde kalır. Birimleri fabrika ve hatla adlandırın (örn. Fabrika 1 · Hat 2). Bir birimi departmana Departmanlar sayfasından bağlayın; bağlı olmayan birim tüm departmanlarda çıkar. || Built-in values cannot be changed but can be made inactive. An inactive value is not offered for new tasks; the tasks using it keep it. Name units by plant and line (e.g. Fabrika 1 · Hat 2). Link a unit to a department on the Departments page; a unit not linked to any is offered in every department.
-Birimler / hatlar · {} || Units / lines · {}
+Hatlar / bölgeler · {} || Lines / areas · {}
 {} birim || {} units
-Departman seçin || Choose a department
-Önce listeden bir birim / hat seçin ya da + ile yenisini açın || First choose a unit / line from the list or open a new one with +
+Birim seçin || Choose a unit
+Önce listeden bir hat / bölge seçin ya da + ile yenisini açın || First choose a line / area from the list or open a new one with +
 {}: {} eklendi || {}: {} added
-{} zaten bu departmanda || {} is already in this department
+{} zaten bu birimde || {} is already in this unit
 {}: {} çıkarıldı || {}: {} removed
 {} · kullanım dışı || {} · out of use
-Ortak (tüm departmanlar) || Shared (all departments)
-— birim / hat seçin — || — choose a unit / line —
-Yeni birim bu departmana eklenir. Hiçbir departmana bağlı olmayan birim tüm departmanlarda ortak kullanılır. Çıkarmak işlere dokunmaz. || A new unit is added to this department. A unit linked to no department is shared by all departments. Removing it does not touch the tasks.
-Departmanı seçin; sağda birimleri görünür (örn. Bakım → Hat 1, Mekanik atölye). Listeden seçip Ekle deyin ya da + ile yeni birim açın. İş formunda yalnız o departmanın birimleri ve ortak birimler çıkar. Bir birim birden çok departmanda olabilir; hiçbir departmana bağlı olmayan birim ortaktır. || Choose a department; its units appear on the right (e.g. Bakım → Hat 1, Mekanik atölye). Pick one from the list and press Add, or open a new unit with +. The task form offers only that department's units and the shared ones. A unit can belong to several departments; a unit linked to none is shared.
-Birim / hat bulunamadı || Unit / line not found
-Yalnız kendi departmanınızın birimlerini değiştirebilirsiniz || You can only change the units of your own department
-Birim / hat {} departmanına eklendi: {} || Unit / line added to the {} department: {}
-Birim / hat {} departmanından çıkarıldı: {} || Unit / line removed from the {} department: {}
+Ortak (tüm birimler) || Shared (all units)
+— hat / bölge seçin — || — choose a line / area —
+Hat / bölge bulunamadı || Line / area not found
+Hat / bölge {} birimine eklendi: {} || Line / area added to the {} unit: {}
+Hat / bölge {} biriminden çıkarıldı: {} || Line / area removed from the {} unit: {}
 Çıkarıldı: {} || Removed: {}
 Değişiklik yok: {} || No change: {}
+Bakımın birimleri, yöneticileri ve hatları / bölgeleri || The maintenance units, their managers and their lines / areas
+{} hat / bölge || {} lines / areas
+Listede + ile yeni hat / bölge açabilirsiniz; bu birime eklenir. Hiçbir birime bağlı olmayan hat tüm birimlerde ortak kullanılır. Çıkarmak işlere dokunmaz. || With + in the list you can open a new line / area; it is added to this unit. A line linked to no unit is shared by all units. Removing it does not touch the tasks.
+Seçilen hattı / bölgeyi bu birime ekle || Add the selected line / area to this unit
+Hazır değerler değiştirilemez, pasif yapılabilir. Pasif değer yeni işlerde çıkmaz; kullanan işlerde kalır. Hatları / bölgeleri tek tip adlandırın (örn. Hat 2 · Pres). Bir hattı birime Birimler sayfasından bağlayın; bağlı olmayan hat tüm birimlerde çıkar. || Built-in values cannot be changed but can be made inactive. An inactive value is not offered for new tasks; the tasks using it keep it. Name lines / areas in one way (e.g. Hat 2 · Pres). Link a line to a unit on the Units page; a line linked to none is offered in every unit.
+Bu hattaki işler || Tasks on this line
+Hat / bölge ara… || Search lines / areas…
+Birimi seçin; sağda hatları / bölgeleri görünür (örn. Hat 1, Pres hattı). Listeden seçip Ekle deyin ya da + ile yenisini açın. İş formunda yalnız o birimin hatları ve ortak olanlar çıkar. Bir hat birden çok birimde olabilir; hiçbir birime bağlı olmayan hat ortaktır. || Choose a unit; its lines / areas appear on the right (e.g. Hat 1, Pres hattı). Pick one from the list and press Add, or open a new one with +. The task form offers only that unit's lines and the shared ones. A line can belong to several units; a line linked to none is shared.
+Yeni hat / bölge bu birime eklenir. Hiçbir birime bağlı olmayan hat tüm birimlerde ortak kullanılır. Çıkarmak işlere dokunmaz. || A new line / area is added to this unit. A line linked to no unit is shared by all units. Removing it does not touch the tasks.
+Yalnız kendi biriminizin hatlarını / bölgelerini değiştirebilirsiniz || You can only change the lines / areas of your own unit
+Hat - bölge || Line - area
 """

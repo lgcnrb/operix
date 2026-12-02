@@ -58,7 +58,7 @@ class TasksPage(Page):
         card = Card()
         bar = QHBoxLayout()
         bar.setSpacing(8)
-        self.search = search_edit("İş no, tanım, kişi, departman ara…")
+        self.search = search_edit("İş no, tanım, kişi, birim ara…")
         self.search.changed.connect(self._fill)
         bar.addWidget(self.search, 1)
         filters = flow_host(8)                       # a narrow window: the filters go on in the next line
@@ -78,7 +78,7 @@ class TasksPage(Page):
         filters.layout().addWidget(clear)
         card.body.addLayout(bar)
         card.body.addWidget(filters)
-        self.table = make_table(["No", "İş tanımı", "Departman", "Birim / hat", "Sorumlu", "Öncelik", "Durum",
+        self.table = make_table(["No", "İş tanımı", "Birim", "Hat / bölge", "Sorumlu", "Öncelik", "Durum",
                                  "İlerleme", "Plan bitiş", "Süre durumu"], stretch=[1], keep=[0, 6, 8, 9])
         self.table.doubleClicked.connect(lambda _: self.open_task(selected_key(self.table)))
         card.body.addWidget(self.table, 1)
@@ -102,10 +102,10 @@ class TasksPage(Page):
             users = tasks.assignable_users(s, self.ctx.user)
             cats = picklists.values(s, picklists.CATEGORY, with_inactive=True)
             places = picklists.values(s, picklists.PLACE, with_inactive=True)
-        for box, first, items in ((self.f_dept, "Tüm departmanlar", depts),
+        for box, first, items in ((self.f_dept, "Tüm birimler", depts),
                                   (self.f_owner, "Tüm sorumlular", [(u["id"], u["name"]) for u in users]),
                                   (self.f_cat, "Tüm kategoriler", [(c, c) for c in cats]),
-                                  (self.f_place, "Tüm birimler / hatlar", [(c, c) for c in places])):
+                                  (self.f_place, "Tüm hatlar / bölgeler", [(c, c) for c in places])):
             box.blockSignals(True)
             box.clear()
             box.addItem(first, None)

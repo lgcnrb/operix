@@ -23,7 +23,7 @@ FILES_DIR = DATA_DIR / paths.FILES
 ROLES = {
     "ADMIN": "Sistem yöneticisi",
     "MANAGEMENT": "Üst yönetim",
-    "DEPT_MANAGER": "Departman yöneticisi",
+    "DEPT_MANAGER": "Birim yöneticisi",
     "STAFF": "Personel",
 }
 LEGACY_ROLES: dict[str, str] = {}
@@ -42,9 +42,9 @@ PERMISSIONS = {
 }
 
 ROLE_INFO = {
-    "ADMIN": "Her şey: kullanıcılar, departmanlar, ayarlar, yedekleme ve tüm işler.",
-    "MANAGEMENT": "Tüm departmanların işlerini, raporları ve denetim kaydını görüntüler. İş oluşturmaz.",
-    "DEPT_MANAGER": "Kendi departmanında iş oluşturur, sorumlu atar, takip eder; tamamlanan işi onaylar veya geri "
+    "ADMIN": "Her şey: kullanıcılar, birimler, ayarlar, yedekleme ve tüm işler.",
+    "MANAGEMENT": "Tüm birimlerin işlerini, raporları ve denetim kaydını görüntüler. İş oluşturmaz.",
+    "DEPT_MANAGER": "Kendi biriminde iş oluşturur, sorumlu atar, takip eder; tamamlanan işi onaylar veya geri "
                     "gönderir.",
     "STAFF": "Kendisine atanan işleri görür; başlatır, ilerlemesini, notunu ve dosyasını ekler, tamamlandı bildirir.",
 }
@@ -52,10 +52,10 @@ ROLE_INFO = {
 PERMISSION_LABELS = {
     "task_create": "İş oluşturma ve atama",
     "task_approve": "İş onaylama ve iptal",
-    "task_all": "Tüm departmanların işlerini görme",
+    "task_all": "Tüm birimlerin işlerini görme",
     "reports": "Raporlar",
     "lists": "Listeler (iş kategorileri, yerler)",
-    "departments": "Departman yönetimi",
+    "departments": "Birim yönetimi",
     "audit": "Denetim kaydı",
     "users": "Kullanıcı yönetimi",
     "settings": "Ayarlar ve yedekleme",

@@ -64,7 +64,7 @@ def _check_department(s: Session, department_id: int | None) -> int | None:
     from ..models import Department
     d = s.get(Department, department_id)
     if d is None or not d.active:
-        raise AuthError("Departman bulunamadı veya kullanımda değil")
+        raise AuthError("Birim bulunamadı veya kullanımda değil")
     return d.id
 
 
@@ -235,7 +235,7 @@ def update_user(s: Session, user_id: int, full_name: str, role: str, active: boo
         changes.append("web erişimi verildi" if web_access else "web erişimi kaldırıldı")
     if department_id is not False and u.department_id != department_id:
         u.department_id = _check_department(s, department_id)
-        changes.append("departman değişti")
+        changes.append("birim değişti")
     if email is not None and (u.email or "") != _clean_email(email):
         u.email = _clean_email(email)
         changes.append("e-posta değişti")
@@ -310,7 +310,7 @@ AUDIT_LABELS = {
     "LOGIN": "Giriş yaptı", "LOGOUT": "Oturum kapandı", "LOGIN_LOCKED": "Hesap kilitlendi", "USER_CREATE": "Kullanıcı oluşturdu",
     "USER_UPDATE": "Kullanıcı güncelledi", "USER_DELETE": "Kullanıcı sildi", "USER_UNLOCK": "Kilit açtı",
     "PASSWORD_CHANGE": "Parola değişti", "PASSWORD_RESET": "Parola sıfırladı",
-    "DEPARTMENT_SAVE": "Departman değiştirdi", "PICKLIST": "Liste değiştirdi", "SETTING": "Ayar değiştirdi",
+    "DEPARTMENT_SAVE": "Birim değiştirdi", "PICKLIST": "Liste değiştirdi", "SETTING": "Ayar değiştirdi",
     "IMPORT": "Excel aktardı", "DEMO_SEED": "Örnek veri yüklendi", "BACKUP": "Yedek aldı", "RESTORE": "Yedekten döndü",
     "WEB_LOGIN": "Web girişi", "WEB_LOGIN_DENIED": "Web girişi reddedildi", "WEB_SERVER": "Web sunucusu",
     "WEB_SESSION_END": "Web oturumu kapatıldı",

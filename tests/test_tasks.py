@@ -198,7 +198,7 @@ def test_what_each_role_may_do(org):
             _new(s, u["ali"], u["ali"])
         with pytest.raises(tasks.TaskError, match="oluşturma yetkiniz"):
             _new(s, u["top"], u["ali"])
-        with pytest.raises(tasks.TaskError, match="kendi departmanınıza"):
+        with pytest.raises(tasks.TaskError, match="kendi biriminize"):
             _new(s, u["mudur"], u["emre"], department_id=d["uretim"])
         with pytest.raises(tasks.TaskError, match="planını değiştirme"):
             tasks.update_task(s, u["ali"], tid, title="Ben değiştirdim")
@@ -325,7 +325,7 @@ def test_departments(org):
     with session_scope(eng) as s:
         with pytest.raises(departments.DepartmentError, match="zaten var"):
             departments.create(s, "bakim")
-        with pytest.raises(departments.DepartmentError, match="Departman yöneticisi"):
+        with pytest.raises(departments.DepartmentError, match="Birim yöneticisi"):
             departments.update(s, d["bakim"], "Bakım", u["ali"]["id"])
         with authz.acting("DEPT_MANAGER", "mudur"), pytest.raises(departments.DepartmentError, match="Yetkiniz yok"):
             departments.create(s, "Kalite")

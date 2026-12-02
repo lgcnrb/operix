@@ -50,7 +50,7 @@ def test_exact_patterns_and_composites(en):
     assert t("Kaydet") == "Save"
     assert t("Parola en az 8 karakter olmalı") == "Password must be at least 8 characters"
     # templates: the values stay as they are (department name = data), the order may change
-    assert t("Bakım departmanında 3 açık iş var; önce başka departmana aktarın veya kapatın") ==         "The Bakım department has 3 open tasks; move them to another department or close them first"
+    assert t("Bakım biriminde 3 açık iş var; önce başka birime aktarın veya kapatın") ==         "The Bakım unit has 3 open tasks; move them to another unit or close them first"
     assert t("#12: tamamlandı ama gerçek bitiş tarihi yok") == "#12: completed but no actual end date"
     assert t("4 gün gecikti (plan 01.12.2026)") == "4 days overdue (planned 01.12.2026)"
     assert t("Yaklaşan (3)") == "Due soon (3)" and t("Açık (13)") == "Open (13)"

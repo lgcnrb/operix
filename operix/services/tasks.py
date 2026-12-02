@@ -53,8 +53,8 @@ OVERDUE_LABEL = "Gecikti"
 PRIORITY_LABELS = {"NORMAL": "Normal", "HIGH": "Öncelikli", "CRITICAL": "Kritik"}
 PRIORITY_ORDER = {"CRITICAL": 0, "HIGH": 1, "NORMAL": 2}
 FIELD_LABELS = {
-    "new": "İş oluşturuldu", "title": "Başlık", "description": "Açıklama", "category": "Kategori", "place": "Birim / hat",
-    "department": "Departman", "owner": "Sorumlu", "priority": "Öncelik", "status": "Durum", "progress": "İlerleme",
+    "new": "İş oluşturuldu", "title": "Başlık", "description": "Açıklama", "category": "Kategori", "place": "Hat / bölge",
+    "department": "Birim", "owner": "Sorumlu", "priority": "Öncelik", "status": "Durum", "progress": "İlerleme",
     "plan_start": "Plan başlangıç", "plan_end": "Plan bitiş", "actual_start": "Gerçek başlangıç",
     "actual_end": "Gerçek bitiş", "comment": "Not eklendi", "file": "Dosya eklendi", "file_removed": "Dosya kaldırıldı",
     "approved": "Onaylandı", "returned": "Geri gönderildi", "cancelled": "İptal edildi", "reopened": "Yeniden açıldı",
@@ -358,9 +358,9 @@ def _check_dept(s: Session, u: User, department_id: int | None) -> int | None:
         return None
     d = s.get(Department, department_id)
     if d is None or not d.active:
-        raise TaskError("Departman bulunamadı veya kullanımda değil")
+        raise TaskError("Birim bulunamadı veya kullanımda değil")
     if u.role != "ADMIN" and d.id != u.department_id:
-        raise TaskError("Yalnız kendi departmanınıza iş açabilirsiniz")
+        raise TaskError("Yalnız kendi biriminize iş açabilirsiniz")
     return d.id
 
 

@@ -333,7 +333,7 @@ class MainWindow(QMainWindow):
         x = min(top_left.x(), scr.right() - m.sizeHint().width() - 8)
         m.exec(QPoint(x, y))
 
-    SHORTCUTS = [("Ctrl+K", "Genel arama (menü, iş, kişi, departman)"), ("Ctrl+1 … Ctrl+9", "Menüdeki sayfalara geç"),
+    SHORTCUTS = [("Ctrl+K", "Genel arama (menü, iş, kişi, birim)"), ("Ctrl+1 … Ctrl+9", "Menüdeki sayfalara geç"),
                  ("Ctrl+B", "Kenar menüsünü daralt / genişlet"), ("Ctrl+F", "Açık sayfada ara"),
                  ("F5", "Sayfayı ve uyarıları yenile"),
                  ("F1", "Bu pencere"), ("Enter", "Okutulan / seçilen kaydı aç, formu kaydet"),

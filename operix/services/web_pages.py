@@ -353,13 +353,13 @@ def department_save(s, user, p):
         departments.update(s, _i(p, "id"), str(p.get("name", "")), _oi(p, "manager_id"), user["username"])
     else:
         departments.create(s, str(p.get("name", "")), _oi(p, "manager_id"), user["username"])
-    return {"text": "Departman kaydedildi"}
+    return {"text": "Birim kaydedildi"}
 
 
 @write("department_active", "departments")
 def department_active(s, user, p):
     departments.set_active(s, _i(p, "id"), bool(p.get("active")), user["username"])
-    return {"text": "Departman " + ("kullanıma alındı" if p.get("active") else "kullanımdan kaldırıldı")}
+    return {"text": "Birim " + ("kullanıma alındı" if p.get("active") else "kullanımdan kaldırıldı")}
 
 
 def _kind(p: dict) -> str:
@@ -545,13 +545,13 @@ def export_file(s, name: str, p: dict, user: dict | None = None) -> tuple[str, b
             key = p.get("key", "department")
             data = call(s, user, "report", "r", {"key": key})
             if key == "variance":
-                excel.write(str(f), "Plan - gerçek", ["No", "İş tanımı", "Departman", "Sorumlu", "Plan (gün)",
+                excel.write(str(f), "Plan - gerçek", ["No", "İş tanımı", "Birim", "Sorumlu", "Plan (gün)",
                                                       "Gerçek (gün)", "Sapma (gün)", "Gecikme (gün)", "Bitiş"],
                             [[r["id"], r["title"], r["department"], r["owner"], r["plan_days"], r["actual_days"],
                               r["variance_days"], r["late_days"], r["actual_end"]] for r in data["rows"]])
             else:
-                excel.write(str(f), {"department": "Departman", "owner": "Personel", "category": "Kategori",
-                                     "place": "Birim - hat"}[key],
+                excel.write(str(f), {"department": "Birim", "owner": "Personel", "category": "Kategori",
+                                     "place": "Hat - bölge"}[key],
                             ["Ad", "Toplam", "Tamamlanan", "Devam eden", "Geciken", "İptal", "Tamamlanma",
                              "Zamanında", "Gecikme (gün)"],
                             [[g["name"], g["total"], g["done"], g["ongoing"], g["overdue"], g["cancelled"],

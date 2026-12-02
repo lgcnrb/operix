@@ -71,10 +71,10 @@ def test_headers_of_the_old_plan_and_of_the_own_export_are_recognised():
                                     "status", "owner"]
     from operix.services.excel import TASK_HEADERS
     got = {f(h): h for h in TASK_HEADERS if f(h)}
-    assert got == {"title": "İş tanımı", "category": "Kategori", "place": "Birim / hat", "owner": "Sorumlu",
+    assert got == {"title": "İş tanımı", "category": "Kategori", "place": "Hat / bölge", "owner": "Sorumlu",
                    "priority": "Öncelik", "status": "Durum", "plan_start": "Plan başlangıç", "plan_end": "Plan bitiş",
                    "actual_end": "Gerçek bitiş", "notes": "Açıklama"}
-    assert f("Departman") is None and f("Gecikme (gün)") is None
+    assert f("Birim") is None and f("Gecikme (gün)") is None
 
 
 def test_preview_decides_every_row_and_writes_nothing(org):
@@ -193,7 +193,7 @@ def test_place_is_a_list_with_filters_reports_and_merge(org):
         picklists.rename(s, picklists.PLACE, "fabrika 1 · hat 2", "Fabrika 1 · Hat 2", "mudur")
         assert s.get(Task, a).place == "Fabrika 1 · Hat 2"
         changed = tasks.update_task(s, u["mgr"], a, place="Fabrika 1 · Hat 3")
-        assert changed == ["Birim / hat"]
+        assert changed == ["Hat / bölge"]
 
 
 def test_import_window(org, monkeypatch):

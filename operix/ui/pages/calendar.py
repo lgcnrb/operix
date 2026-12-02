@@ -209,7 +209,7 @@ class CalendarPage(Page):
         with self.ctx.scope() as s:
             depts = departments.names(s)
             users = tasks.assignable_users(s, self.ctx.user)
-        for box, first, items in ((self.f_dept, "Tüm departmanlar", depts),
+        for box, first, items in ((self.f_dept, "Tüm birimler", depts),
                                   (self.f_owner, "Tüm sorumlular", [(u["id"], u["name"]) for u in users])):
             box.blockSignals(True)
             box.clear()

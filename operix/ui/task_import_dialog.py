@@ -58,7 +58,7 @@ class TaskImportDialog(QDialog):
         bl.setSpacing(12)
         row = QHBoxLayout()
         row.setSpacing(14)
-        where = Card("Nereye", "Tüm satırlar bu departmana girer; birim / hat Excel'de yoksa buradaki kullanılır")
+        where = Card("Nereye", "Tüm satırlar bu birime girer; hat / bölge Excel'de yoksa buradaki kullanılır")
         form = QFormLayout()
         self.dept = QComboBox()
         self.dept.setMinimumHeight(36)
@@ -70,14 +70,14 @@ class TaskImportDialog(QDialog):
             if admin or did == ctx.user.get("department_id"):
                 self.dept.addItem(name, did)
         if not self.dept.count():
-            self.dept.addItem("— departman yok —", None)
+            self.dept.addItem("— birim yok —", None)
         own = self.dept.findData(ctx.user.get("department_id"))
         self.dept.setCurrentIndex(max(0, own))
-        self.place = PickCombo(ctx, picklists.PLACE, none_text="— birim / hat seçilmedi —")
+        self.place = PickCombo(ctx, picklists.PLACE, none_text="— hat / bölge seçilmedi —")
         self.place.set_department(self.dept.currentData())
         self.dept.currentIndexChanged.connect(lambda *_: self.place.set_department(self.dept.currentData()))
-        form.addRow("Departman", self.dept)
-        form.addRow("Birim / hat", self.place)
+        form.addRow("Birim", self.dept)
+        form.addRow("Hat / bölge", self.place)
         where.body.addLayout(form)
         row.addWidget(where, 1)
         self.owner_card = Card("Sorumlular", "Excel'deki her sorumlu kodunu bir kullanıcıya eşleyin; seçiminiz sonraki "

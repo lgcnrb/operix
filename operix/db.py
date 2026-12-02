@@ -197,7 +197,7 @@ GUARDS = {
     "trg_department_no_delete": """
         CREATE TRIGGER IF NOT EXISTS trg_department_no_delete BEFORE DELETE ON department
         WHEN EXISTS (SELECT 1 FROM task WHERE department_id = OLD.id)
-        BEGIN SELECT RAISE(ABORT, 'OPERIX: İşi olan departman silinemez; kullanımdan kaldırılır'); END""",
+        BEGIN SELECT RAISE(ABORT, 'OPERIX: İşi olan birim silinemez; kullanımdan kaldırılır'); END""",
 }
 
 

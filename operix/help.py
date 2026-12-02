@@ -14,9 +14,9 @@ INTRO = [
     ("Programın amacı", "İşletmedeki tüm işlerin, görevlerin ve projelerin tek bir yerden planlanması, sorumlusuna "
      "atanması, zamanında bitirilmesi ve yönetim tarafından anlık izlenmesi. Hiçbir iş unutulmaz, geciken iş "
      "kendiliğinden görünür."),
-    ("Temel akış", "1) Yönetici işi açar: tanım, departman, sorumlu, öncelik ve tarihler. 2) Sorumlu işi başlatır, "
+    ("Temel akış", "1) Yönetici işi açar: tanım, birim, sorumlu, öncelik ve tarihler. 2) Sorumlu işi başlatır, "
      "ilerlemesini ve notunu girer, fotoğraf / belge ekler. 3) Bitirince 'Tamamlandı' der ve gerçek bitiş tarihini "
-     "girer. 4) Departman yöneticisi onaylar ya da nedenini yazarak geri gönderir. 5) Onaylanan iş raporlara ve "
+     "girer. 4) Birim yöneticisi onaylar ya da nedenini yazarak geri gönderir. 5) Onaylanan iş raporlara ve "
      "arşive geçer."),
     ("Gecikme", "Plan bitiş tarihi geçtiği hâlde bitmemiş iş kendiliğinden 'Gecikti' olur; elle girilmez. Bitiş "
      "tarihi yaklaşan ve geciken işler için sorumluya ve yöneticiye bildirim gider."),
@@ -44,9 +44,9 @@ HELP: dict[str, tuple[str, list[tuple[str, str]]]] = {
     ]),
     "TasksPage": ("İşler", [
         ("Görünümler", "Üstteki sekmeler: Açık, Bana atanan, Geciken, Yaklaşan, Onay bekleyen, Tamamlanan, İptal, "
-         "Tümü. Departman, sorumlu, öncelik ve kategori ile daraltabilir, arama kutusuna iş no veya kelime "
+         "Tümü. Birim, sorumlu, öncelik ve kategori ile daraltabilir, arama kutusuna iş no veya kelime "
          "yazabilirsiniz."),
-        ("Yeni iş", "'Yeni iş' düğmesi (yalnız yönetici ve departman yöneticisi). İş tanımı, departman, sorumlu, "
+        ("Yeni iş", "'Yeni iş' düğmesi (yalnız yönetici ve birim yöneticisi). İş tanımı, birim, sorumlu, "
          "öncelik, kategori ve plan tarihleri girilir; plan bitiş tarihi zorunludur, gecikme ona göre hesaplanır."),
         ("İş kartı", "Satıra çift tıklayın: durum, tarihler, süreler, notlar, dosyalar ve değişiklik geçmişi. Yalnız "
          "yapabileceğiniz işlemlerin düğmeleri görünür: Başlat, İlerleme, Tamamlandı, Onayla, Geri gönder, İptal, "
@@ -55,48 +55,48 @@ HELP: dict[str, tuple[str, list[tuple[str, str]]]] = {
         ("Excel'den aktar", "Mevcut iş planı Excel'ini seçin: her satırın ne olacağı önceden gösterilir, siz 'Aktar' "
          "diyene kadar hiçbir şey kaydedilmez. Sorumlu kodlarını kullanıcılara eşleyin, plan bitişi eksik satırlara "
          "tarih verin. Aynı dosya yeniden aktarılırsa iş çoğalmaz."),
-        ("Birim / hat", "Departman içindeki fabrika, birim veya hat. Listeden seçilir; işler ve raporlar buna göre "
+        ("Hat / bölge", "Birimin içindeki hat, bölge veya ekipman alanı. Listeden seçilir; işler ve raporlar buna göre "
          "süzülür ve gruplanır."),
     ]),
     "CalendarPage": ("Takvim", [
         ("Zaman çizelgesi", "Her iş bir satır: açık renkli çubuk planlanan, koyu çubuk gerçekleşen süredir. Kırmızı "
          "çubuk gecikmeyi, dikey çizgi bugünü gösterir."),
-        ("Aralık", "Haftalık, aylık veya üç aylık görünüm; oklarla ileri geri gidin, 'Bugün' ile dönün. Departman ve "
+        ("Aralık", "Haftalık, aylık veya üç aylık görünüm; oklarla ileri geri gidin, 'Bugün' ile dönün. Birim ve "
          "sorumlu seçerek daraltın."),
         ("İşi açmak", "Çubuğa veya iş adına çift tıklayınca iş kartı açılır."),
     ]),
     "ReportsPage": ("Raporlar", [
-        ("Departman ve personel", "Her departman / kişi için toplam, tamamlanan, devam eden, geciken ve iptal edilen iş "
+        ("Birim ve personel", "Her birim / kişi için toplam, tamamlanan, devam eden, geciken ve iptal edilen iş "
          "sayısı; tamamlanma ve zamanında bitirme oranı, toplam gecikme günü."),
         ("Plan ve gerçek", "Biten her işin planlanan süresi, gerçekleşen süresi ve aradaki fark (sapma) ayrı ayrı "
          "hesaplanır."),
         ("Excel", "Rapor tabloları Excel'e aktarılabilir."),
     ]),
     "AuditLogPage": ("Denetim kaydı", [
-        ("Ne görürüm", "Giriş / çıkış, kullanıcı ve yetki değişiklikleri, departman ve liste değişiklikleri, ayarlar. "
+        ("Ne görürüm", "Giriş / çıkış, kullanıcı ve yetki değişiklikleri, birim ve liste değişiklikleri, ayarlar. "
          "İşlerdeki değişiklikler her işin kendi geçmişindedir."),
         ("Değiştirilemez", "Kayıtlar silinemez ve değiştirilemez; mühür ile korunur."),
     ]),
-    "DepartmentsPage": ("Departmanlar", [
-        ("Departman", "İşlerin bağlı olduğu birim. Her departmanın bir yöneticisi olabilir: o departmanda iş açar, "
+    "DepartmentsPage": ("Birimler", [
+        ("Birim", "İşlerin bağlı olduğu birim. Her birimin bir yöneticisi olabilir: o birimde iş açar, "
          "atar ve tamamlanan işleri onaylar."),
-        ("Birimler / hatlar", "Departmanı seçin; sağda birimleri görünür (örn. Bakım → Hat 1, Mekanik atölye). "
-         "Listeden seçip Ekle deyin ya da + ile yeni birim açın. İş formunda yalnız o departmanın birimleri ve ortak "
-         "birimler çıkar. Bir birim birden çok departmanda olabilir; hiçbir departmana bağlı olmayan birim ortaktır."),
-        ("Kullanımdan kaldırma", "İşi olan departman silinmez; açık işleri başka departmana aktarıldıktan sonra "
+        ("Hatlar / bölgeler", "Birimi seçin; sağda hatları / bölgeleri görünür (örn. Hat 1, Pres hattı). Listeden "
+         "seçip Ekle deyin ya da + ile yenisini açın. İş formunda yalnız o birimin hatları ve ortak olanlar çıkar. "
+         "Bir hat birden çok birimde olabilir; hiçbir birime bağlı olmayan hat ortaktır."),
+        ("Kullanımdan kaldırma", "İşi olan birim silinmez; açık işleri başka birime aktarıldıktan sonra "
          "kullanımdan kaldırılır, geçmişi korunur."),
     ]),
     "PickListsPage": ("Listeler", [
-        ("Neden liste", "İş kategorileri ve birimler / hatlar elle yazılmaz, listeden seçilir. Böylece 'Bakım / bakim "
+        ("Neden liste", "İş kategorileri ve hatlar / bölgeler elle yazılmaz, listeden seçilir. Böylece 'Bakım / bakim "
          "/ BAKIM' raporda üç ayrı grup olmaz."),
-        ("Birimler / hatlar", "Fabrika, birim ve hat adlarını tek tip yazın (örn. Fabrika 1 · Hat 2); iş formunda ve "
+        ("Hatlar / bölgeler", "Hat ve bölge adlarını tek tip yazın (örn. Hat 2 · Pres); iş formunda ve "
          "Excel aktarımında bu liste kullanılır."),
         ("Benzer adlar", "Aynı şeyin farklı yazılışları birleştirilir; o kategoriyi kullanan işler tek yazılışa geçer."),
     ]),
     "UsersPage": ("Kullanıcılar", [
-        ("Roller", "Sistem yöneticisi her şeyi yapar. Üst yönetim tüm işleri ve raporları görür. Departman yöneticisi "
-         "kendi departmanında iş açar, atar ve onaylar. Personel yalnız kendine atanan işleri görür ve günceller."),
-        ("Departman ve e-posta", "Kullanıcının departmanı hangi işleri göreceğini belirler; e-posta adresine iş "
+        ("Roller", "Sistem yöneticisi her şeyi yapar. Üst yönetim tüm işleri ve raporları görür. Birim yöneticisi "
+         "kendi biriminde iş açar, atar ve onaylar. Personel yalnız kendine atanan işleri görür ve günceller."),
+        ("Birim ve e-posta", "Kullanıcının birimi hangi işleri göreceğini belirler; e-posta adresine iş "
          "bildirimleri gider."),
         ("Silme", "İş kayıtlarında geçen kullanıcı silinmez, pasife alınır."),
     ]),

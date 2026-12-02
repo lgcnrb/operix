@@ -43,7 +43,7 @@ def write(path: str, title: str, headers: list[str], rows: list[list], widths: l
     return path
 
 
-TASK_HEADERS = ["No", "İş tanımı", "Kategori", "Departman", "Birim / hat", "Sorumlu", "Öncelik", "Durum", "İlerleme %",
+TASK_HEADERS = ["No", "İş tanımı", "Kategori", "Birim", "Hat / bölge", "Sorumlu", "Öncelik", "Durum", "İlerleme %",
                 "Plan başlangıç", "Plan bitiş", "Gerçek başlangıç", "Gerçek bitiş", "Plan süresi (gün)",
                 "Gerçek süre (gün)", "Sapma (gün)", "Gecikme (gün)", "Onaylayan", "Oluşturan", "Açıklama"]
 TASK_WIDTHS = [7, 40, 18, 18, 20, 20, 11, 15, 10, 13, 13, 13, 13, 11, 11, 10, 10, 14, 14, 50]

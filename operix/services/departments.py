@@ -19,7 +19,7 @@ class DepartmentError(DomainError):
 def _clean_name(name: str) -> str:
     name = " ".join((name or "").split())
     if len(name) < 2:
-        raise DepartmentError("Departman adı en az 2 karakter olmalı")
+        raise DepartmentError("Birim adı en az 2 karakter olmalı")
     return name[:80]
 
 
@@ -36,7 +36,7 @@ def _check_manager(s: Session, manager_id: int | None) -> int | None:
     if u is None or not u.active:
         raise DepartmentError("Yönetici olarak seçilen kullanıcı bulunamadı veya pasif")
     if u.role not in ("ADMIN", "DEPT_MANAGER"):
-        raise DepartmentError("Departman yöneticisi, rolü 'Departman yöneticisi' veya 'Sistem yöneticisi' olan "
+        raise DepartmentError("Birim yöneticisi, rolü 'Birim yöneticisi' veya 'Sistem yöneticisi' olan "
                               "biri olmalı")
     return u.id
 
@@ -78,7 +78,7 @@ def create(s: Session, name: str, manager_id: int | None = None, actor: str = ""
     name = _clean_name(name)
     other = _same_name(s, name)
     if other:
-        raise DepartmentError(f"'{other.name}' adında bir departman zaten var")
+        raise DepartmentError(f"'{other.name}' adında bir birim zaten var")
     d = Department(name=name, manager_id=_check_manager(s, manager_id))
     s.add(d)
     s.flush()
@@ -90,11 +90,11 @@ def create(s: Session, name: str, manager_id: int | None = None, actor: str = ""
 def update(s: Session, dept_id: int, name: str, manager_id: int | None, actor: str = ""):
     d = s.get(Department, dept_id)
     if d is None:
-        raise DepartmentError("Departman bulunamadı")
+        raise DepartmentError("Birim bulunamadı")
     name = _clean_name(name)
     other = _same_name(s, name, d.id)
     if other:
-        raise DepartmentError(f"'{other.name}' adında bir departman zaten var")
+        raise DepartmentError(f"'{other.name}' adında bir birim zaten var")
     changes = []
     if d.name != name:
         changes.append(f"ad {d.name} → {name}")
@@ -113,11 +113,11 @@ def set_active(s: Session, dept_id: int, active: bool, actor: str = ""):
     from .tasks import OPEN
     d = s.get(Department, dept_id)
     if d is None:
-        raise DepartmentError("Departman bulunamadı")
+        raise DepartmentError("Birim bulunamadı")
     if not active:
         n = s.scalar(select(func.count()).select_from(Task).where(Task.department_id == d.id,
                                                                     Task.status.in_(OPEN))) or 0
         if n:
-            raise DepartmentError(f"{d.name} departmanında {n} açık iş var; önce başka departmana aktarın veya kapatın")
+            raise DepartmentError(f"{d.name} biriminde {n} açık iş var; önce başka birime aktarın veya kapatın")
     d.active = bool(active)
     auth.audit(s, actor, "DEPARTMENT_SAVE", f"{d.name}: {'kullanıma alındı' if active else 'kullanımdan kaldırıldı'}")

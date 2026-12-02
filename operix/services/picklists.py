@@ -21,7 +21,7 @@ from ..errors import DomainError
 from ..models import PickValue
 
 CATEGORY, PLACE = "category", "place"
-KIND_LABELS = {CATEGORY: "İş kategorisi", PLACE: "Birim / hat"}
+KIND_LABELS = {CATEGORY: "İş kategorisi", PLACE: "Hat / bölge"}
 KINDS = tuple(KIND_LABELS)
 # offered from the start; more can be added on the Lists page
 CATEGORIES = ("Arıza / onarım", "Periyodik bakım", "Kurulum / montaj", "Proje", "İyileştirme", "İş güvenliği",
@@ -318,7 +318,7 @@ def _link(s: Session, name: str, department_id: int, on: bool) -> bool:
     from ..models import PlaceDepartment
     pv = s.scalar(select(PickValue).where(PickValue.kind == PLACE, PickValue.value == name))
     if pv is None:
-        raise PickListError("Birim / hat bulunamadı")
+        raise PickListError("Hat / bölge bulunamadı")
     row = s.get(PlaceDepartment, (pv.id, department_id))
     if on and row is None:
         s.add(PlaceDepartment(place_id=pv.id, department_id=department_id))
@@ -337,13 +337,13 @@ def link_place(s: Session, name: str, department_id: int, on: bool, actor: str =
     from ..models import Department
     d = s.get(Department, department_id)
     if d is None:
-        raise PickListError("Departman bulunamadı")
+        raise PickListError("Birim bulunamadı")
     own = _own_department(s, actor)
     if own is not None and own != department_id:
-        raise PickListError("Yalnız kendi departmanınızın birimlerini değiştirebilirsiniz")
+        raise PickListError("Yalnız kendi biriminizin hatlarını / bölgelerini değiştirebilirsiniz")
     if _link(s, name, department_id, on):
-        _audit(s, actor, f"Birim / hat {d.name} departmanına eklendi: {name}" if on else
-               f"Birim / hat {d.name} departmanından çıkarıldı: {name}")
+        _audit(s, actor, f"Hat / bölge {d.name} birimine eklendi: {name}" if on else
+               f"Hat / bölge {d.name} biriminden çıkarıldı: {name}")
         return True
     return False
 

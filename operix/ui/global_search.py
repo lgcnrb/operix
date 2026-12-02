@@ -31,7 +31,7 @@ def norm(text: str) -> str:
 
 # Result kinds: (label, tone) — this order is also used for sorting
 KINDS = {0: ("Menü", "muted"), 1: ("İşlem", "primary"), 2: ("Rapor", "success"), 3: ("İş", "warning"),
-         4: ("Kişi", "muted"), 5: ("Ayar", "muted"), 6: ("Departman", "muted")}
+         4: ("Kişi", "muted"), 5: ("Ayar", "muted"), 6: ("Birim", "muted")}
 
 # (title, description, icon, permission, target page, parameters, extra search words, kind)
 ACTIONS = [
@@ -48,8 +48,8 @@ ACTIONS = [
     ("Arşiv", "Tamamlanan işler", "archive", None, "tasks", {"view": "done"}, "arsiv tamamlanan biten gecmis", 1),
     ("Zaman çizelgesi", "İşlerin plan ve gerçek süreleri", "calendar", None, "calendar", {},
      "gantt takvim zaman cizelgesi plan", 1),
-    ("Departman raporu", "Departman bazlı iş performansı", "trend", "reports", "reports", {"report": "department"},
-     "rapor departman performans oran", 2),
+    ("Birim raporu", "Birim bazlı iş performansı", "trend", "reports", "reports", {"report": "department"},
+     "rapor birim performans oran", 2),
     ("Personel raporu", "Kişi bazlı iş performansı", "trend", "reports", "reports", {"report": "owner"},
      "rapor personel kisi performans", 2),
     ("Plan / gerçek süre", "Biten işlerin planlanan ve gerçekleşen süreleri", "trend", "reports", "reports",
@@ -63,7 +63,7 @@ QUICK = ["Yeni iş", "Bana atanan işler", "Geciken işler", "Onay bekleyenler"]
 PAGE_WORDS = {
     "dashboard": "ana sayfa ozet panel gosterge yonetim", "tasks": "is gorev proje liste takip",
     "calendar": "takvim gantt zaman cizelgesi", "reports": "rapor performans excel",
-    "departments": "departman birim bolum", "picklists": "liste kategori",
+    "departments": "birim departman bolum ekip", "picklists": "liste kategori",
     "users": "kullanici yetki rol personel", "settings": "ayar tema yedek",
 }
 R_TITLE, R_DESC, R_ICON, R_KIND, R_EXTRA, R_HEADER = (Qt.ItemDataRole.UserRole + i for i in range(6))
@@ -215,7 +215,7 @@ class GlobalSearch(QLineEdit):
     def __init__(self, ctx, nav: list, parent=None):
         super().__init__(parent)
         self.ctx = ctx
-        self.setPlaceholderText("Ara: menü, iş, kişi, departman…")
+        self.setPlaceholderText("Ara: menü, iş, kişi, birim…")
         self.setClearButtonEnabled(True)
         self._pages = {n[0] for n in nav}              # the pages of this user's menu
         self._static = self._build_static(nav)
@@ -295,8 +295,8 @@ class GlobalSearch(QLineEdit):
                  r["status_label"]) for r in rows]
         data += [(u["name"], "Bu kişinin açık işleri", "user", "tasks", {"view": "open", "owner_id": u["id"]},
                   norm(f"{u['name']} kisi personel sorumlu"), 4, "") for u in users]
-        data += [(name, "Bu departmanın açık işleri", "layers", "tasks", {"view": "open", "department_id": i},
-                  norm(f"{name} departman birim"), 6, "") for i, name in depts]
+        data += [(name, "Bu birimin açık işleri", "layers", "tasks", {"view": "open", "department_id": i},
+                  norm(f"{name} birim departman"), 6, "") for i, name in depts]
         self._data = data
 
     # ---- arama ----

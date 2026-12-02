@@ -13,13 +13,13 @@ from ..widgets import Card, Segmented, button, label, search_edit
 
 class PickListsPage(Page):
     title = "Listeler"
-    subtitle = "İş kategorileri ve birimler / hatlar: iş formunda listeden seçilir, raporlar buna göre gruplanır"
+    subtitle = "İş kategorileri ve hatlar / bölgeler: iş formunda listeden seçilir, raporlar buna göre gruplanır"
 
     def __init__(self, ctx):
         super().__init__(ctx)
         self.kind = picklists.CATEGORY
         self.items: dict[str, dict] = {}
-        self.kinds = Segmented([(picklists.CATEGORY, "İş kategorileri"), (picklists.PLACE, "Birimler / hatlar")],
+        self.kinds = Segmented([(picklists.CATEGORY, "İş kategorileri"), (picklists.PLACE, "Hatlar / bölgeler")],
                                picklists.CATEGORY)
         self.kinds.changed.connect(self._set_kind)
         self.seg = Segmented([("values", "Değerler"), ("similar", "Benzer yazımlar")], "values")
@@ -35,7 +35,7 @@ class PickListsPage(Page):
         self.search = search_edit("Kategori ara…")
         self.search.changed.connect(self.refresh)
         left.body.addWidget(self.search)
-        self.table = make_table(["Kategori", "İş sayısı", "Durum", "Departman"], stretch=[0])
+        self.table = make_table(["Kategori", "İş sayısı", "Durum", "Birim"], stretch=[0])
         self.table.setColumnHidden(3, True)
         self.table.itemSelectionChanged.connect(self._show_tasks)
         left.body.addWidget(self.table, 1)
@@ -67,11 +67,11 @@ class PickListsPage(Page):
     def _set_kind(self, kind: str):
         self.kind = kind
         place = kind == picklists.PLACE
-        self.b_add.setText("Yeni birim / hat" if place else "Yeni kategori")
-        self.search.setPlaceholderText("Birim / hat ara…" if place else "Kategori ara…")
+        self.b_add.setText("Yeni hat / bölge" if place else "Yeni kategori")
+        self.search.setPlaceholderText("Hat / bölge ara…" if place else "Kategori ara…")
         from ...i18n import t as _t
-        self.table.horizontalHeaderItem(0).setText(_t("Birim / hat" if place else "Kategori"))
-        self.right.title.setText("Bu birimdeki işler" if place else "Bu kategorideki işler")
+        self.table.horizontalHeaderItem(0).setText(_t("Hat / bölge" if place else "Kategori"))
+        self.right.title.setText("Bu hattaki işler" if place else "Bu kategorideki işler")
         self.table.setColumnHidden(3, not place)
         self.refresh()
 
@@ -95,7 +95,7 @@ class PickListsPage(Page):
                 from ...services import departments
                 links, depts = picklists.place_links(s), dict(departments.names(s, active_only=False))
         rows = [r for r in rows if not q or q in picklists.key(r["name"])]
-        where = lambda n: ", ".join(depts.get(d, "?") for d in links.get(n, [])) or "Ortak (tüm departmanlar)"
+        where = lambda n: ", ".join(depts.get(d, "?") for d in links.get(n, [])) or "Ortak (tüm birimler)"
         self.items = {r["name"]: r for r in rows}
         set_rows(self.table, [[Cell(r["name"], bold=not r["builtin"]), r["uses"],
                                Cell((f"Grup {r['group'] + 1}" if similar else
@@ -106,9 +106,9 @@ class PickListsPage(Page):
         self.hint.setText("Aynı şeyin farklı yazımları. Kalacak yazımı seçip Birleştir deyin: o değeri kullanan "
                           "işler de güncellenir." if similar else
                           "Hazır değerler değiştirilemez, pasif yapılabilir. Pasif değer yeni işlerde çıkmaz; "
-                          "kullanan işlerde kalır. Birimleri fabrika ve hatla adlandırın (örn. Fabrika 1 · Hat 2). "
-                          "Bir birimi departmana Departmanlar sayfasından bağlayın; bağlı olmayan birim tüm "
-                          "departmanlarda çıkar.")
+                          "kullanan işlerde kalır. Hatları / bölgeleri tek tip adlandırın (örn. Hat 2 · Pres). "
+                          "Bir hattı birime Birimler sayfasından bağlayın; bağlı olmayan hat tüm "
+                          "birimlerde çıkar.")
         if similar and not rows:
             self.hint.setText("Benzer yazım bulunmadı. ✓")
         can = self.ctx.can("lists")
@@ -146,7 +146,7 @@ class PickListsPage(Page):
         return True
 
     def add(self):
-        title = "Yeni birim / hat" if self.kind == picklists.PLACE else "Yeni kategori"
+        title = "Yeni hat / bölge" if self.kind == picklists.PLACE else "Yeni kategori"
         text, ok = QInputDialog.getText(self, title, "Ad:")
         if not ok or not text.strip():
             return

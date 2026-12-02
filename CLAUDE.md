@@ -31,6 +31,9 @@ No installer yet (planned: own AppId, own signing keys — never the warehouse a
   a division error). Planned and actual durations are separate.
 - **Who may do what:** role permissions in `config.PERMISSIONS` + row-level rules in `tasks.py` (`sees` / `manages` /
   `works`). Services re-read the user from the database (`tasks.actor`); the UI only hides buttons.
+- **Words on screen:** the app serves one maintenance department, so a `Department` in code is a **Birim** (unit:
+  Mekanik, Elektrik…) on screen, `DEPT_MANAGER` is "Birim yöneticisi", and the place list is **Hat / bölge** (line /
+  area, linked to units in `place_department`). Never show "Departman" in the UI.
 - **Lists, not free text, for names:** categories (`services/picklists.py`, `PickCombo`, `picklists.canonical`),
   departments and people are picked. Task title, description, notes and reasons are free text.
 - **Code, comments, file names, log messages: English. UI strings: Turkish** with the English in

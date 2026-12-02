@@ -67,7 +67,7 @@ class UserDialog(QDialog):
             self.role.addItem(v, k)
         self.role.setCurrentIndex(self.role.findData("STAFF"))
         self.dept = QComboBox()
-        self.dept.addItem("— departman yok —", None)
+        self.dept.addItem("— birim yok —", None)
         from ..services import departments
         with ctx.scope() as s:
             for did, name in departments.names(s):
@@ -88,7 +88,7 @@ class UserDialog(QDialog):
         form.addRow("Ad soyad", self.full)
         form.addRow("Rol", self.role)
         form.addRow("", self.role_desc)
-        form.addRow("Departman", self.dept)
+        form.addRow("Birim", self.dept)
         form.addRow("E-posta", self.email)
         self_edit = bool(user) and user["username"] == ctx.username
         if user:

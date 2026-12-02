@@ -92,7 +92,7 @@ class TaskFormDialog(QDialog):
         for k, v in tasks.PRIORITY_LABELS.items():
             self.priority.addItem(v, k)
         self.category = PickCombo(ctx, picklists.CATEGORY, none_text="— kategori yok —")
-        self.place = PickCombo(ctx, picklists.PLACE, none_text="— birim / hat yok —")
+        self.place = PickCombo(ctx, picklists.PLACE, none_text="— hat / bölge yok —")
         self.start_on = QCheckBox("Başlangıç tarihi")
         self.start = date_edit()
         self.end = date_edit()
@@ -104,12 +104,12 @@ class TaskFormDialog(QDialog):
             self._users = tasks.assignable_users(s, ctx.user)
         all_dept = ctx.user["role"] == "ADMIN"
         if all_dept:
-            self.dept.addItem("— departman yok —", None)
+            self.dept.addItem("— birim yok —", None)
         for did, name in depts:
             if all_dept or did == ctx.user.get("department_id"):
                 self.dept.addItem(name, did)
         if not self.dept.count():
-            self.dept.addItem("— departman yok —", None)
+            self.dept.addItem("— birim yok —", None)
         self.dept.currentIndexChanged.connect(self._fill_owners)
         self.dept.currentIndexChanged.connect(lambda *_: self.place.set_department(self.dept.currentData()))
         self.place.set_department(self.dept.currentData())
@@ -122,10 +122,10 @@ class TaskFormDialog(QDialog):
         dates.addStretch(1)
         form.addRow("İş tanımı", self.title)
         form.addRow("Açıklama", self.desc)
-        form.addRow("Departman", self.dept)
+        form.addRow("Birim", self.dept)
         form.addRow("Sorumlu", self.owner)
         form.addRow("Öncelik", self.priority)
-        form.addRow("Birim / hat", self.place)
+        form.addRow("Hat / bölge", self.place)
         form.addRow("Kategori", self.category)
         form.addRow("Plan", dates)
         lay.addLayout(form)
@@ -405,7 +405,7 @@ class TaskDialog(QDialog):
             if w:
                 w.setParent(None)
         dash = "—"
-        cells = [("Sorumlu", t["owner"] or "atanmadı"), ("Departman", t["department"] or dash),
+        cells = [("Sorumlu", t["owner"] or "atanmadı"), ("Birim", t["department"] or dash),
                  ("Plan başlangıç", fmt.day(t["plan_start"]) or dash), ("Plan bitiş", fmt.day(t["plan_end"]) or dash),
                  ("Gerçek başlangıç", fmt.day(t["actual_start"]) or dash),
                  ("Gerçek bitiş", fmt.day(t["actual_end"]) or dash),
@@ -433,7 +433,7 @@ class TaskDialog(QDialog):
         if t["overdue"]:
             msg, tone = f"⛔ Plan bitiş tarihi {t['late_days']} gün önce geçti; iş hâlâ bitmedi.", "danger"
         elif t["status"] == tasks.WAITING:
-            msg, tone = "✔ Sorumlu işi tamamladı; departman yöneticisinin onayını bekliyor.", "warning"
+            msg, tone = "✔ Sorumlu işi tamamladı; birim yöneticisinin onayını bekliyor.", "warning"
         elif t["status"] == tasks.CANCELLED:
             msg, tone = f"İptal nedeni: {t['cancel_reason']}", "muted"
         elif t["due_soon"]:
@@ -504,7 +504,7 @@ class TaskDialog(QDialog):
     def complete(self):
         approve = self.t["can"]["approve"] or (self.ctx.can("task_approve") and self.t["can"]["edit"])
         text = ("İş doğrudan kapanır (onay yetkiniz var)." if approve else
-                "İş, departman yöneticisinin onayına gider.") + " Gerçek bitiş tarihi zorunludur."
+                "İş, birim yöneticisinin onayına gider.") + " Gerçek bitiş tarihi zorunludur."
         d = AskDialog(self, "İş tamamlandı", text, ok_text="Tamamlandı", date_label="Bitiş tarihi",
                       default_date=date.today(), min_date=self.t["actual_start"], note="Yapılan iş, sonuç (isteğe bağlı)")
         if d.exec():
