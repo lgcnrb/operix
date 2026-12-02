@@ -112,6 +112,7 @@ def _add_missing_columns(engine, *, backup: bool = True):
         c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_dept_status ON task(department_id, status)")
         c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_owner_status ON task(owner_id, status)")
         c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_notification_user_read ON notification(user_id, read_at)")
+        c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_notification_task ON notification(task_id, read_at)")
         if any(r[1] == "import_ref" for r in c.exec_driver_sql("PRAGMA table_info(task)")):
             c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_import_ref ON task(import_ref)")
 

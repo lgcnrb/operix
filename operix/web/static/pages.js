@@ -77,6 +77,18 @@ Object.assign(L, {
   created: "oluşturma", recentAct: "Son etkinlik", noAct: "Henüz etkinlik yok", resetPw: "Parola sıfırla", unlock: "Kilidi aç",
   passiveAct: "Pasife al / aktifleştir", delete: "Sil", auditSearch: "Kullanıcı, işlem veya ayrıntı ara…", d7: "7 gün",
   d30: "30 gün", year: "1 yıl", op: "İşlem", detail: "Ayrıntı", system: "sistem", markRead: "Tümünü okundu say",
+  hSub: "size özel: yeni işleriniz, bildirimleriniz ve takip ettikleriniz", kNew: "Yeni atanan", kMyLate: "Geciken işlerim",
+  kWeek: "Bu hafta bitecek", kApprove: "Onayımı bekleyen", kAssigned: "Atadığım işler", notOpened: "henüz açmadınız",
+  noNew: "yeni iş yok", noMyLate: "geciken işiniz yok", weekIncl: "pazar {d} dahil", nOpenMine: "{n} açık işiniz var",
+  waitsYou: "onayınızı bekliyor", noneWaiting: "bekleyen yok", nUnseen: "{n} kişi henüz görmedi", nLateA: "{n} gecikmede",
+  allSeen: "hepsi görüldü", myTasks: "İşlerim", myTasksSub: "Size atanan açık işler · geciken önce · satıra tıklayınca iş açılır",
+  myNotes: "Bildirimlerim", myNotesSub: "Okunmamış · tıklayınca iş açılır ve okundu sayılır",
+  assignedSub: "Başkasına verdiğiniz açık işler · görmeyenler önce", approveCard: "Onayımı bekleyenler",
+  approveSub: "Tamamlandı bildirilen işler", noMine: "Size atanmış açık iş yok. ✓", noNotesH: "Yeni bildirim yok. ✓",
+  noAssignedH: "Başkasına verdiğiniz açık iş yok.", noApprove: "Onayınızı bekleyen iş yok. ✓", newB: "Yeni",
+  atApproval: "onayda", unseen: "Henüz görmedi", seenAgo: "Gördü · {x}", finishedOn: "bitti {d}",
+  justNow: "az önce", minAgo: "{n} dk önce", hourAgo: "{n} sa önce", dayAgo: "{n} gün önce",
+  pushOn: "Masaüstü bildirimlerini aç", pushTip: "Tarayıcı açıkken yeni iş atandığında Windows bildirimi de çıkar",
 });
 
 // ---------------------------------------------------------------- shared helpers
@@ -151,6 +163,74 @@ function taskLine(r) {                                   // a clickable task row
     h("div", { class: "main" }, h("b", { text: `#${r.id}  ${r.title}` }), h("div", { class: "muted small", text: `${who} · ${t("iPlanEnd").toLowerCase()} ${day(r.plan_end)}` })),
     r.priority !== "NORMAL" ? pill(r.priority_label, PRIO_TONE[r.priority]) : null, pill(whenText(r), tn));
 }
+
+function agoText(ts) {                                  // '5 dk önce', '3 sa önce', '2 gün önce', or the date
+  if (!ts) return "";
+  const m = Math.floor((Date.now() - new Date(ts).getTime()) / 60000);
+  if (m < 1) return t("justNow");
+  if (m < 60) return fill("minAgo", { n: m });
+  if (m < 1440) return fill("hourAgo", { n: Math.floor(m / 60) });
+  return m < 10080 ? fill("dayAgo", { n: Math.floor(m / 1440) }) : day(ts);
+}
+const NOTE_TONE = { OVERDUE: "danger", RETURNED: "warning", DUE_SOON: "warning", APPROVAL: "warning", CANCELLED: "warning", APPROVED: "success", ASSIGNED: "primary" };
+
+// ================================================================ Panelim: the user's own home page (= desktop HomePage)
+ROUTES.home = async root => {
+  live(() => load());
+  const first = (ME.full_name || ME.username || "").split(/\s+/)[0];
+  const today = new Date().toLocaleDateString(loc(), { day: "numeric", month: "long", year: "numeric", weekday: "long" });
+  const push = "Notification" in window && window.isSecureContext && Notification.permission === "default"
+    ? btn(t("pushOn"), "bell", "", async () => { try { await Notification.requestPermission(); } catch (e) { /* refused */ } push.remove(); }, t("pushTip")) : null;
+  header(root, "home", [can("task_create") ? btn(t("newTask"), "plus", "primary", () => taskForm(null)) : null, push,
+    btn("", "refresh", "ghost", () => load(), t("refresh"))], `${t("hello")} ${first}`, `${today} · ${t("hSub")}`);
+  const spec = [["new", "kNew", "inbox", "primary", "#/tasks/mine"], ["overdue", "kMyLate", "alert", "danger", "#/tasks/mine"],
+    ["week", "kWeek", "calendar", "warning", "#/tasks/mine"], ["ongoing", "kOngoing", "activity", "primary", "#/tasks/mine"],
+    ...(can("task_approve") ? [["approve", "kApprove", "check", "warning", "#/tasks/waiting"]] : []),
+    ...(can("task_create") ? [["assigned", "kAssigned", "user-check", "primary", null]] : [])];
+  const K = {};
+  for (const [key, title, icon, tone, to] of spec) {
+    K[key] = kpi(t(title), icon, tone);
+    if (to) { K[key].classList.add("click"); K[key].tabIndex = 0; K[key].onclick = () => go(to); K[key].onkeydown = e => { if (e.key === "Enter") go(to); }; }
+  }
+  const mine = h("div", { class: "list" }), notes = h("div", { class: "list" }), assigned = h("div", { class: "list" }), approve = h("div", { class: "list" });
+  const readAll = h("button", { type: "button", class: "btn link", text: t("markRead"), onclick: async () => {
+    try { await act("notifications_read", {}); await load(); refreshShell(); } catch (e) { fail(e); } } });
+  const lower = [can("task_create") ? h("div", { class: can("task_approve") ? "w3" : "grow" }, card(t("kAssigned"), t("assignedSub"), [], assigned)) : null,
+    can("task_approve") ? h("div", { class: can("task_create") ? "w2" : "grow" }, card(t("approveCard"), t("approveSub"),
+      [linkBtn(t("all"), null, "#/tasks/waiting", "link")], approve)) : null].filter(Boolean);
+  root.append(h("div", { class: "kpis" }, Object.values(K)),
+    h("div", { class: "row" }, h("div", { class: "w3" }, card(t("myTasks"), t("myTasksSub"), [linkBtn(t("all"), null, "#/tasks/mine", "link")], mine)),
+      h("div", { class: "w2" }, card(t("myNotes"), t("myNotesSub"), [readAll], notes))),
+    ...(lower.length ? [h("div", { class: "row" }, ...lower)] : []));
+  const when = r => pill(whenText(r), r.overdue ? "danger" : r.due_soon ? "warning" : "muted");
+  const line = (id, title, sub, pills, onclick) => h("a", { class: "li", href: "#/tasks/open", onclick: e => { e.preventDefault(); onclick ? onclick() : taskCard(id); } },
+    h("div", { class: "main" }, h("b", { text: title }), h("div", { class: "muted small", text: sub })), ...pills);
+  const list = (box, rows, make, empty, more) => box.replaceChildren(...(rows.length ? rows.slice(0, 8).map(make) : [h("div", { class: "muted", text: t(empty) })]),
+    ...(rows.length > 8 && more ? [linkBtn(`${t("showAll")} (${rows.length})`, null, more, "link")] : []));
+  async function load() {
+    const d = await rd("home"), c = d.counts;
+    K.new.set(fmt(c.new), t(c.new ? "notOpened" : "noNew"), c.new ? "primary" : "");
+    K.overdue.set(fmt(c.overdue), t(c.overdue ? "pastPlan" : "noMyLate"), c.overdue ? "danger" : "success");
+    K.week.set(fmt(c.week), fill("weekIncl", { d: day(d.week_end) }));
+    K.ongoing.set(fmt(c.ongoing), fill("nOpenMine", { n: c.open }));
+    K.approve?.set(fmt(c.approve), t(c.approve ? "waitsYou" : "noneWaiting"), c.approve ? "warning" : "");
+    K.assigned?.set(fmt(c.assigned), c.unseen ? fill("nUnseen", { n: c.unseen }) : c.assigned_late ? fill("nLateA", { n: c.assigned_late }) : t("allSeen"),
+      c.unseen ? "warning" : c.assigned_late ? "danger" : "");
+    list(mine, d.mine, r => line(r.id, `#${r.id}  ${r.title}`, [[r.place, r.department].filter(Boolean).join(" · "), tr(r.status_label), `%${r.progress}`].filter(Boolean).join(" · "),
+      [r.new ? pill(t("newB"), "primary") : null, r.priority !== "NORMAL" ? pill(r.priority_label, PRIO_TONE[r.priority]) : null,
+        r.status === "WAITING_APPROVAL" ? pill(t("atApproval"), "warning") : when(r)]), "noMine", "#/tasks/mine");
+    list(notes, d.notices, n => line(n.task_id, tr(n.text), agoText(n.ts), [pill(n.title, NOTE_TONE[n.kind] || "primary")], async () => {
+      try { await act("notifications_read", { ids: [n.id] }); } catch (e) { /* opened anyway */ }
+      refreshShell(); if (n.task_id) taskCard(n.task_id); else load();
+    }), "noNotesH");
+    readAll.hidden = !d.notices.length;
+    list(assigned, d.assigned, r => line(r.id, `#${r.id}  ${r.title}`, [r.owner, r.place || r.department, tr(r.status_label), `%${r.progress}`].filter(Boolean).join(" · "),
+      [r.seen === false ? pill(t("unseen"), "warning") : r.seen ? pill(fill("seenAgo", { x: agoText(r.seen_at) }), "success") : null, when(r)]), "noAssignedH", "#/tasks/open");
+    list(approve, d.approve, r => line(r.id, `#${r.id}  ${r.title}`, `${r.owner || t("noOwner")} · ${fill("finishedOn", { d: day(r.actual_end) })}`, [when(r)]),
+      "noApprove", "#/tasks/waiting");
+  }
+  await load();
+};
 
 // ================================================================ Management dashboard
 ROUTES.dashboard = async root => {

@@ -89,6 +89,11 @@ def nav(user: dict) -> list[dict]:
             if (perm is None or can(user["role"], perm)) and k in mine and k not in inside]
 
 
+def start_page(user: dict) -> str:
+    from ..navigation import start_page as sp
+    return sp(user)
+
+
 def hosted(user: dict) -> dict[str, str]:
     """Pages this user finds inside another page: page → its web address."""
     from ..navigation import hosted_for
@@ -118,7 +123,17 @@ def notifications_read(s, user, p):
 
 
 # ================================================================ dashboard / calendar / reports
-@read("dashboard")
+@read("home")
+def home(s, user, p):
+    """The user's own panel (same data as the desktop's Panelim)."""
+    d = tasks.my_panel(s, user)
+    return {"notices": d["notices"], "counts": d["counts"], "week_end": d["week_end"],
+            "mine": [_row(r) | {"new": r["new"]} for r in d["mine"]],
+            "approve": [_row(r) for r in d["approve"]],
+            "assigned": [_row(r) | {"seen": r["seen"], "seen_at": r["seen_at"]} for r in d["assigned"]]}
+
+
+@read("dashboard", "reports")
 def dashboard(s, user, p):
     rows = tasks.list_tasks(s, user, view="all", limit=10 ** 6)
     trend = tasks.trend(s, user)

@@ -72,7 +72,8 @@ class MainWindow(QMainWindow):
         ctx.navigate.connect(self.go)
         T.changed.connect(self._restyle_icons)
         T.changed.connect(self._update_badges_layout)
-        self.go("dashboard")
+        from ..navigation import start_page
+        self.go(start_page(ctx.user))
         if ctx.can("settings"):                  # administrator: data consistency check at start-up
             from PyQt6.QtCore import QTimer
             self._audit_timer = QTimer(self, singleShot=True)     # tied to the window: does not run once the window is closed

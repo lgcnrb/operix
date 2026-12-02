@@ -652,7 +652,7 @@ class _Handler(BaseHTTPRequestHandler):
                 "role_label": i18n.t(u["role_label"]), "lang": i18n.LANG,
                 "can": {p: can(u["role"], p) for p in PERMISSIONS},
                 "nav": [{**n, "title": i18n.t(n["title"]), "group": i18n.t(n["group"])} for n in web_pages.nav(u)],
-                "hosted": web_pages.hosted(u), "id": u["id"], "department_id": u.get("department_id"),
+                "hosted": web_pages.hosted(u), "home": web_pages.start_page(u), "id": u["id"], "department_id": u.get("department_id"),
                 "company": company}
 
     def api_post_i18n(self, _q):

@@ -4,7 +4,8 @@
 """Page definitions shared by the desktop and web clients."""
 # (key, title, icon, required permission | None = everyone, module, class)
 NAV = [
-    ("dashboard", "Yönetim paneli", "home", None, "dashboard", "DashboardPage"),
+    ("home", "Panelim", "home", None, "home", "HomePage"),
+    ("dashboard", "Yönetim paneli", "activity", "reports", "dashboard", "DashboardPage"),
     ("tasks", "İşler", "check-square", None, "tasks", "TasksPage"),
     ("calendar", "Takvim", "calendar", None, "calendar", "CalendarPage"),
     ("reports", "Raporlar", "trend", "reports", "reports", "ReportsPage"),
@@ -17,7 +18,7 @@ NAV = [
 ]
 # Sidebar sections (same order as NAV); the title also appears in the top bar as "Section › Page"
 SECTIONS = [
-    ("Genel", ["dashboard", "tasks", "calendar"]),
+    ("Genel", ["home", "dashboard", "tasks", "calendar"]),
     ("Kayıtlar", ["reports", "audit_log"]),
     ("Tanımlar", ["departments", "picklists"]),
     ("Sistem", ["users", "settings"]),
@@ -31,7 +32,7 @@ SECTION_OF = {k: title for title, keys in SECTIONS for k in keys} | {"web_admin"
 
 # Pages a role sees when the administrator has not chosen a user's pages (None = every page the role may open).
 DEFAULT_PAGES: dict[str, tuple] = {}
-ALWAYS = ("dashboard",)                                   # the home page: always open (the app starts there)
+ALWAYS = ("home",)                                        # the user's own panel: always open
 
 
 def permitted(role: str) -> list[str]:
@@ -59,3 +60,9 @@ def pages_for(user: dict) -> list[str]:
     if chosen is None:
         return allowed
     return [k for k in allowed if k in set(chosen) | set(ALWAYS)]
+
+
+def start_page(user: dict) -> str:
+    """Where the app opens: the user's own panel; top management, who is given no tasks, the management dashboard."""
+    mine = pages_for(user)
+    return "dashboard" if user.get("role") == "MANAGEMENT" and "dashboard" in mine else "home"

@@ -402,7 +402,7 @@ def test_web_menu_matches_desktop_for_every_role():
 def test_every_web_action_is_permission_checked():
     """Writes and reads either carry a page permission or go through a service that checks the user itself."""
     from operix.services import web_pages
-    open_reads = {"shell", "notifications", "dashboard", "calendar", "tasks", "task_options", "task"}
+    open_reads = {"shell", "notifications", "home", "calendar", "tasks", "task_options", "task"}
     open_writes = {"notifications_read", "task_update", "task_start", "task_progress", "task_complete", "task_approve",
                    "task_return", "task_cancel", "task_reopen", "task_comment", "task_file", "task_file_remove"}
     for name, (_fn, mode, perm) in web_pages.REG.items():

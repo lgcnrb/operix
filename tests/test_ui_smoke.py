@@ -100,8 +100,8 @@ def test_all_pages_open(tmp_path, theme, monkeypatch):
 
 
 @pytest.mark.parametrize("username, visible, hidden", [
-    ("ali.k", {"dashboard", "tasks", "calendar"}, {"reports", "departments", "picklists", "users", "settings"}),
-    ("bakim.mudur", {"dashboard", "tasks", "calendar", "reports", "picklists"}, {"departments", "users", "settings"}),
+    ("ali.k", {"home", "tasks", "calendar"}, {"dashboard", "reports", "departments", "picklists", "users", "settings"}),
+    ("bakim.mudur", {"home", "dashboard", "tasks", "calendar", "reports", "picklists"}, {"departments", "users", "settings"}),
     ("yonetim", {"dashboard", "tasks", "calendar", "reports", "audit_log"}, {"departments", "picklists", "users"}),
     ("admin", {"departments", "users", "settings", "picklists"}, set()),
 ])
@@ -120,6 +120,8 @@ def test_dashboard_numbers_and_navigation(tmp_path, monkeypatch):
     eng = _demo(tmp_path)
     try:
         w = _window(eng, monkeypatch=monkeypatch)
+        assert w.current == "home"                                  # the app opens on the user's own panel
+        w.go("dashboard")
         page = w.pages["dashboard"]
         sm = page._sum
         assert page.kpis["total"].value.text() == str(sm["total"])
@@ -455,3 +457,44 @@ def test_dates_in_forms_round_trip():
     from operix.ui.task_dialogs import _pydate, _qdate
     d = date.today() + timedelta(days=17)
     assert _pydate(_qdate(d)) == d
+
+
+def test_home_panel_shows_a_new_task_and_opens_it(tmp_path, monkeypatch):
+    """Panelim: a task the manager gives Ali appears on Ali's panel as new with its notification; a click on the
+    notification marks it read and opens the task; the manager's panel shows whether Ali has seen it."""
+    from datetime import date, timedelta
+    from PyQt6.QtWidgets import QApplication
+    from operix.services import tasks
+    from operix.ui import task_dialogs
+    eng = _demo(tmp_path)
+    try:
+        mgr, ali = _user(eng, "bakim.mudur"), _user(eng, "ali.k")
+        with session_scope(eng) as s:
+            tid = tasks.create_task(s, mgr, title="Yeni pano kontrolü", owner_id=ali["id"],
+                                    plan_end=date.today() + timedelta(days=5))
+        opened = []
+        monkeypatch.setattr(task_dialogs.TaskDialog, "exec", lambda self: opened.append(self.task_id) or 0)
+        w = _window(eng, "ali.k", monkeypatch)
+        app = QApplication.instance()
+        page = w.pages["home"]
+        assert w.current == "home"
+        mine = {r["id"]: r for r in page.data["mine"]}
+        assert mine[tid]["new"] and page.kpis["new"].value.text() == str(page.data["counts"]["new"])
+        note = next(n for n in page.data["notices"] if n["task_id"] == tid)
+        i = page.data["notices"].index(note)                      # the newest: first in the card
+        assert i == 0
+        page.note_list.itemAt(i).widget().mousePressEvent(None)
+        app.processEvents()
+        assert opened == [tid]
+        with session_scope(eng) as s:
+            p = tasks.my_panel(s, ali)
+        assert [r["new"] for r in p["mine"] if r["id"] == tid] == [False]
+        assert all(n["task_id"] != tid for n in p["notices"])
+        w.close()
+        m = _window(eng, "bakim.mudur", monkeypatch)
+        hp = m.pages["home"]
+        assert {r["id"]: r["seen"] for r in hp.data["assigned"]}[tid] is True
+        assert hp.assigned_card is not None and hp.approve_card is not None
+        m.close()
+    finally:
+        eng.dispose()

@@ -1,0 +1,207 @@
+# Copyright (c) 2026 Selim Birincioğlu. MIT License.
+# OPERIX — Digital Operations Management Platform. See LICENSE.
+# SPDX-License-Identifier: MIT
+"""Panelim: the user's own home page. What is new for me (notifications: a task given to me appears here at once), my
+open tasks (overdue first, new ones marked), the tasks waiting for my approval and the tasks I gave to others — with
+whether the owner has seen them yet. The same data as the web page (services.tasks.my_panel)."""
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
+
+from ... import fmt
+from ...services import tasks
+from ..base import Page
+from ..main_window import today_tr
+from ..widgets import Badge, Card, ElideLabel, KpiCard, TileRow, button, clear_layout, label
+from .dashboard import PRIORITY_TONE, ago, when_text
+
+NOTICE_TONE = {"OVERDUE": "danger", "RETURNED": "warning", "DUE_SOON": "warning", "APPROVAL": "warning",
+               "CANCELLED": "warning", "APPROVED": "success", "ASSIGNED": "primary"}
+SHOWN = 8                                        # rows per card; the rest behind "Tümünü göster"
+
+
+class HomePage(Page):
+    title = "Panelim"
+
+    def __init__(self, ctx):
+        super().__init__(ctx)
+        u = ctx.user
+        self.h1.setText(f"Merhaba, {u['full_name'].split()[0] if u['full_name'] else u['username']}")
+        self.h_sub.setText(f"{today_tr()} · size özel: yeni işleriniz, bildirimleriniz ve takip ettikleriniz")
+        if ctx.can("task_create"):
+            b = button("Yeni iş", "plus", variant="primary")
+            b.clicked.connect(lambda: ctx.navigate.emit("tasks", {"new": True}))
+            self.actions.addWidget(b)
+        rf = button("", "refresh", variant="ghost", tip="Yenile")
+        rf.clicked.connect(self.refresh)
+        self.actions.addWidget(rf)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        host = QWidget()
+        host.setObjectName("scrollBody")
+        scroll.setWidget(host)
+        self.body.addWidget(scroll)
+        self.grid = QGridLayout(host)
+        self.grid.setContentsMargins(0, 0, 8, 0)
+        self.grid.setSpacing(14)
+        for c in range(12):
+            self.grid.setColumnStretch(c, 1)
+
+        # (key, title, icon, tone, where it leads)
+        spec = [("new", "Yeni atanan", "inbox", "primary", ("tasks", {"view": "mine"})),
+                ("overdue", "Geciken işlerim", "alert", "danger", ("tasks", {"view": "mine"})),
+                ("week", "Bu hafta bitecek", "calendar", "warning", ("tasks", {"view": "mine"})),
+                ("ongoing", "Devam eden", "activity", "primary", ("tasks", {"view": "mine"}))]
+        if ctx.can("task_approve"):
+            spec.append(("approve", "Onayımı bekleyen", "check", "warning", ("tasks", {"view": "waiting"})))
+        if ctx.can("task_create"):
+            spec.append(("assigned", "Atadığım işler", "user-check", "primary", None))
+        self.kpis = {}
+        for key, title, ic, tone, target in spec:
+            k = KpiCard(title, ic, tone)
+            if target:
+                k.setCursor(Qt.CursorShape.PointingHandCursor)
+                k.mousePressEvent = lambda _e, t=target: self.ctx.navigate.emit(t[0], dict(t[1]))
+            self.kpis[key] = k
+        self.grid.addWidget(TileRow(self.kpis.values(), min_w=150), 0, 0, 1, 12)
+
+        self.mine_card = Card("İşlerim", "Size atanan açık işler · geciken önce · satıra tıklayınca iş açılır")
+        more = button("Tümü", variant="link")
+        more.clicked.connect(lambda: ctx.navigate.emit("tasks", {"view": "mine"}))
+        self.mine_card.actions.addWidget(more)
+        self.mine_list = self._list(self.mine_card)
+        self.grid.addWidget(self.mine_card, 1, 0, 1, 7)
+
+        self.note_card = Card("Bildirimlerim", "Okunmamış · tıklayınca iş açılır ve okundu sayılır")
+        self.read_all = button("Tümünü okundu say", variant="link")
+        self.read_all.clicked.connect(self._read_all)
+        self.note_card.actions.addWidget(self.read_all)
+        self.note_list = self._list(self.note_card)
+        self.grid.addWidget(self.note_card, 1, 7, 1, 5)
+
+        self.assigned_card = self.approve_card = None
+        if ctx.can("task_create"):
+            self.assigned_card = Card("Atadığım işler", "Başkasına verdiğiniz açık işler · görmeyenler önce")
+            self.assigned_list = self._list(self.assigned_card)
+            self.grid.addWidget(self.assigned_card, 2, 0, 1, 7 if ctx.can("task_approve") else 12)
+        if ctx.can("task_approve"):
+            self.approve_card = Card("Onayımı bekleyenler", "Tamamlandı bildirilen işler")
+            b = button("Tümü", variant="link")
+            b.clicked.connect(lambda: ctx.navigate.emit("tasks", {"view": "waiting"}))
+            self.approve_card.actions.addWidget(b)
+            self.approve_list = self._list(self.approve_card)
+            self.grid.addWidget(self.approve_card, 2, 7 if ctx.can("task_create") else 0, 1,
+                                5 if ctx.can("task_create") else 12)
+        for w in host.findChildren(Card) + list(self.kpis.values()):
+            w.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.grid.setRowStretch(3, 1)
+        self.data: dict = {}
+
+    @staticmethod
+    def _list(card: Card) -> QVBoxLayout:
+        lay = QVBoxLayout()
+        lay.setSpacing(10)
+        card.body.addLayout(lay)
+        card.body.addStretch(1)
+        return lay
+
+    # ---------- data ----------
+    def refresh(self):
+        super().refresh()
+        with self.ctx.scope() as s:
+            self.data = d = tasks.my_panel(s, self.ctx.user)
+        c = d["counts"]
+        self.kpis["new"].set(fmt.num(c["new"]), "henüz açmadınız" if c["new"] else "yeni iş yok",
+                             "primary" if c["new"] else "muted")
+        self.kpis["overdue"].set(fmt.num(c["overdue"]), "plan tarihi geçti" if c["overdue"] else "geciken işiniz yok",
+                                 "danger" if c["overdue"] else "success")
+        self.kpis["week"].set(fmt.num(c["week"]), f"pazar {fmt.day(d['week_end'])} dahil", "muted")
+        self.kpis["ongoing"].set(fmt.num(c["ongoing"]), f"{c['open']} açık işiniz var", "muted")
+        if "approve" in self.kpis:
+            self.kpis["approve"].set(fmt.num(c["approve"]), "onayınızı bekliyor" if c["approve"] else "bekleyen yok",
+                                     "warning" if c["approve"] else "muted")
+        if "assigned" in self.kpis:
+            sub = (f"{c['unseen']} kişi henüz görmedi" if c["unseen"] else
+                   f"{c['assigned_late']} gecikmede" if c["assigned_late"] else "hepsi görüldü")
+            self.kpis["assigned"].set(fmt.num(c["assigned"]), sub,
+                                      "warning" if c["unseen"] else "danger" if c["assigned_late"] else "muted")
+        self._fill(self.mine_list, d["mine"], self._mine_row, "Size atanmış açık iş yok. ✓", ("tasks", {"view": "mine"}))
+        self._fill(self.note_list, d["notices"], self._notice_row, "Yeni bildirim yok. ✓", None)
+        self.read_all.setVisible(bool(d["notices"]))
+        if self.assigned_card:
+            self._fill(self.assigned_list, d["assigned"], self._assigned_row,
+                       "Başkasına verdiğiniz açık iş yok.", ("tasks", {"view": "open"}))
+        if self.approve_card:
+            self._fill(self.approve_list, d["approve"], self._approve_row, "Onayınızı bekleyen iş yok. ✓",
+                       ("tasks", {"view": "waiting"}))
+
+    def _fill(self, lay: QVBoxLayout, rows: list, make, empty: str, more_target):
+        clear_layout(lay)
+        if not rows:
+            lay.addWidget(label(empty, muted=True))
+        for r in rows[:SHOWN]:
+            lay.addWidget(make(r))
+        if len(rows) > SHOWN and more_target:
+            b = button(f"Tümünü göster ({len(rows)})", variant="link")
+            b.clicked.connect(lambda: self.ctx.navigate.emit(more_target[0], dict(more_target[1])))
+            lay.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
+
+    def _row(self, task_id: int | None, title: str, sub: str, badges: list[tuple[str, str]], on_click=None) -> QWidget:
+        w = QWidget()
+        w.setCursor(Qt.CursorShape.PointingHandCursor)
+        w.mousePressEvent = lambda _e: (on_click or (lambda: self._open(task_id)))()
+        row = QHBoxLayout(w)
+        row.setContentsMargins(0, 0, 0, 0)
+        col = QVBoxLayout()
+        col.setSpacing(0)
+        col.addWidget(ElideLabel(title))
+        s = label(sub, muted=True)
+        s.setWordWrap(True)
+        col.addWidget(s)
+        row.addLayout(col, 1)
+        for text, tone in badges:
+            row.addWidget(Badge(text, tone), 0, Qt.AlignmentFlag.AlignTop)
+        return w
+
+    def _open(self, task_id: int | None):
+        if task_id:
+            self.ctx.navigate.emit("tasks", {"task_id": task_id})
+
+    @staticmethod
+    def _when(r: dict) -> tuple[str, str]:
+        return when_text(r), "danger" if r["overdue"] else "warning" if r["due_soon"] else "muted"
+
+    def _mine_row(self, r: dict) -> QWidget:
+        where = " · ".join(x for x in (r["place"], r["department"]) if x)
+        sub = " · ".join(x for x in (where, r["status_label"], f"%{r['progress']}") if x)
+        badges = [("Yeni", "primary")] if r["new"] else []
+        if r["priority"] != "NORMAL":
+            badges.append((r["priority_label"], PRIORITY_TONE[r["priority"]]))
+        badges.append(self._when(r) if r["status"] != tasks.WAITING else ("onayda", "warning"))
+        return self._row(r["id"], f"#{r['id']}  {r['title']}", sub, badges)
+
+    def _notice_row(self, n: dict) -> QWidget:
+        def go():
+            with self.ctx.scope() as s:
+                tasks.mark_read(s, self.ctx.user, [n["id"]])
+            self.ctx.data_changed.emit()
+            self._open(n["task_id"])
+        return self._row(n["task_id"], n["text"], ago(n["ts"]), [(n["title"], NOTICE_TONE.get(n["kind"], "primary"))],
+                         go)
+
+    def _assigned_row(self, r: dict) -> QWidget:
+        seen = (("Henüz görmedi", "warning") if r["seen"] is False else
+                (f"Gördü · {ago(r['seen_at'])}", "success") if r["seen"] else None)
+        sub = " · ".join(x for x in (r["owner"], r["place"] or r["department"], r["status_label"], f"%{r['progress']}")
+                         if x)
+        return self._row(r["id"], f"#{r['id']}  {r['title']}", sub, [b for b in (seen, self._when(r)) if b])
+
+    def _approve_row(self, r: dict) -> QWidget:
+        sub = f"{r['owner'] or 'sorumlu yok'} · bitti {fmt.day(r['actual_end'])}"
+        return self._row(r["id"], f"#{r['id']}  {r['title']}", sub, [self._when(r)])
+
+    def _read_all(self):
+        with self.ctx.scope() as s:
+            tasks.mark_read(s, self.ctx.user)
+        self.ctx.data_changed.emit()

@@ -675,6 +675,7 @@ Yedek doğrulandı || Backup verified
 Plan: {} → {} || Plan: {} → {}
 Gerçek: {} → {} || Actual: {} → {}
 #{} {} · bitiş {} || #{} {} · due {}
+#{} {} · {} atadı · bitiş {} || #{} {} · assigned by {} · due {}
 #{} {} · {} tamamladı || #{} {} · completed by {}
 #{}: gerçek bitiş başlangıçtan önce || #{}: actual end before the start
 #{}: kapalı ama onaylayan yok || #{}: closed but nobody approved it
@@ -1286,4 +1287,49 @@ Aktarılmaya hazır || Ready to import
 'Tamamlandı' ama bitiş tarihi yok → Devam ediyor; sorumlusu gerçek tarihle kapatır || 'Completed' but without an end date → In progress; the owner closes it with the real date
 {} gün gecikmiş || {} days overdue
 Plan bitişi yoktu: {} önerildi, değiştirebilirsiniz || There was no planned end: {} suggested, you can change it
+Panelim || My panel
+{} · size özel: yeni işleriniz, bildirimleriniz ve takip ettikleriniz || {} · just for you: your new tasks, your notifications and what you follow
+size özel: yeni işleriniz, bildirimleriniz ve takip ettikleriniz || just for you: your new tasks, your notifications and what you follow
+Yeni atanan || Newly assigned
+Geciken işlerim || My overdue tasks
+Bu hafta bitecek || Due this week
+Onayımı bekleyen || Waiting for my approval
+Atadığım işler || Tasks I assigned
+henüz açmadınız || not opened yet
+yeni iş yok || no new tasks
+geciken işiniz yok || none of your tasks is overdue
+pazar {} dahil || up to Sunday {}
+{} açık işiniz var || you have {} open tasks
+onayınızı bekliyor || waiting for your approval
+bekleyen yok || none waiting
+{} kişi henüz görmedi || {} people have not seen it yet
+{} gecikmede || {} overdue
+hepsi görüldü || all seen
+İşlerim || My tasks
+Size atanan açık işler · geciken önce · satıra tıklayınca iş açılır || Open tasks assigned to you · overdue first · click a row to open the task
+Bildirimlerim || My notifications
+Okunmamış · tıklayınca iş açılır ve okundu sayılır || Unread · a click opens the task and marks it read
+Başkasına verdiğiniz açık işler · görmeyenler önce || Open tasks you gave to others · not seen first
+Onayımı bekleyenler || Waiting for my approval
+Tamamlandı bildirilen işler || Tasks reported as completed
+Size atanmış açık iş yok. ✓ || No open task is assigned to you. ✓
+Yeni bildirim yok. ✓ || No new notifications. ✓
+Başkasına verdiğiniz açık iş yok. || You have given no open task to anyone else.
+Onayınızı bekleyen iş yok. ✓ || No task is waiting for your approval. ✓
+Yeni || New
+onayda || in approval
+Henüz görmedi || Not seen yet
+Gördü · {} || Seen · {}
+bitti {} || finished {}
+{} · bitti {} || {} · finished {}
+Masaüstü bildirimlerini aç || Turn on desktop notifications
+Tarayıcı açıkken yeni iş atandığında Windows bildirimi de çıkar || While the browser is open, a newly assigned task also shows a Windows notification
+Size özel || Just for you
+Program bu sayfayla açılır ve yalnız sizi ilgilendirenleri gösterir: size verilen yeni işler, geciken ve bu hafta bitecek işleriniz, okunmamış bildirimleriniz. || The app opens on this page and shows only what concerns you: new tasks given to you, your overdue tasks and those due this week, your unread notifications.
+Yeni iş geldiğinde || When a new task arrives
+Yönetici size iş açtığı anda iş 'Yeni' işaretiyle burada ve bildirimlerde görünür, ekranın köşesinde bir kart da çıkar. İşi açtığınızda ya da üzerinde işlem yaptığınızda okundu sayılır. || As soon as a manager opens a task for you, it appears here marked 'New' and in the notifications, and a card pops up in the corner of the screen. It counts as read when you open the task or work on it.
+Yöneticiler için || For managers
+'Atadığım işler' başkasına verdiğiniz açık işleri ve kişinin işi görüp görmediğini gösterir; 'Onayımı bekleyenler' tamamlandı bildirilen işlerdir. || 'Tasks I assigned' shows the open tasks you gave to others and whether the person has seen them; 'Waiting for my approval' are the tasks reported as completed.
+Web'de Windows bildirimi || Windows notifications on the web
+Tarayıcıda 'Masaüstü bildirimlerini aç' derseniz, sekme arka plandayken de yeni işler Windows bildirimi olarak gelir. || If you press 'Turn on desktop notifications' in the browser, new tasks arrive as Windows notifications even while the tab is in the background.
 """

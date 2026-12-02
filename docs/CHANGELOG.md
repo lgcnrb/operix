@@ -21,5 +21,13 @@ Newest first. "Schema N" means the database is upgraded to version N automatical
   time), missing planned ends get an editable suggestion, "Completed" rows without an end date come in as In
   progress, repeated rows are skipped, and importing the same file again creates no duplicates. An empty template
   with drop-down lists can be downloaded.
+- **My panel (Panelim)**: the page the app opens on, for each user: newly assigned tasks (marked New), their
+  overdue tasks and those due this week, unread notifications; for managers also the tasks waiting for their approval
+  and the tasks they gave to others with whether the owner has seen them yet. On the desktop and on the web. Top
+  management still opens on the management dashboard, which staff no longer see.
+- **Notifications:** the "task assigned" notification names who gave the task; a notification counts as read once its
+  owner opens or works on the task; an approval request closes for every approver once the task is decided. The web UI
+  shows a card for each new notification and, if the user turns it on, a Windows notification while the tab is in
+  the background.
 - **Unit / line** (schema 2): the plant, unit or line within a department, picked from a list (Lists → Units /
   lines); tasks, reports and the dashboard can be filtered and grouped by it, on the desktop and on the web.

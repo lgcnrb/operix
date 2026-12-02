@@ -200,6 +200,19 @@ def due_soon_days(s: Session) -> int:
 def _log_change(s: Session, t: Task, u: User | None, field: str, old="", new=""):
     s.add(TaskLog(task_id=t.id, username=u.username if u else "sistem", field=field,
                   old=_txt(old)[:200], new=_txt(new)[:200]))
+    if u is not None:
+        _seen(s, u.id, t.id)                    # whoever works on a task has seen its notifications
+
+
+def _seen(s: Session, user_id: int, task_id: int, kind: str | None = None):
+    """Marks the user's unread notifications of the task read (all users' when user_id is 0)."""
+    q = select(Notification).where(Notification.task_id == task_id, Notification.read_at.is_(None))
+    if user_id:
+        q = q.where(Notification.user_id == user_id)
+    if kind:
+        q = q.where(Notification.kind == kind)
+    for n in s.scalars(q):
+        n.read_at = datetime.now()
 
 
 def _txt(v) -> str:
@@ -218,6 +231,11 @@ def notify(s: Session, user_id: int | None, t: Task | None, kind: str, text: str
         return False
     s.add(Notification(user_id=user_id, task_id=t.id if t else None, kind=kind, text=text[:200], dedup=dedup[:80]))
     return True
+
+
+def _assigned_text(t: Task, by: User) -> str:
+    """'#12 Pres 2 bakımı · Ali Koç atadı · bitiş 12.12.2026': who gave the task, so the owner knows whom to ask."""
+    return f"#{t.id} {t.title} · {by.full_name or by.username} atadı · bitiş {_txt(t.plan_end)}"
 
 
 def _managers_of(s: Session, t: Task) -> list[int]:
@@ -377,7 +395,7 @@ def create_task(s: Session, who: dict, *, title: str, description: str = "", cat
     s.flush()
     _log_change(s, t, u, "new", "", t.title)
     if notify_owner and t.owner_id and t.owner_id != u.id:
-        notify(s, t.owner_id, t, "ASSIGNED", f"#{t.id} {t.title} · bitiş {_txt(t.plan_end)}", f"assigned|{t.id}|{_stamp()}")
+        notify(s, t.owner_id, t, "ASSIGNED", _assigned_text(t, u), f"assigned|{t.id}|{_stamp()}")
     _log.info("TASK CREATE | #%s | %s | by %s", t.id, t.title, u.username)
     return t.id
 
@@ -441,7 +459,7 @@ def update_task(s: Session, who: dict, task_id: int, **fields) -> list[str]:
         _log_change(s, t, u, field, shown_old, shown_new)
         changed.append(FIELD_LABELS.get(field, field))
         if k == "owner_id" and v and v != u.id:
-            notify(s, v, t, "ASSIGNED", f"#{t.id} {t.title} · bitiş {_txt(t.plan_end)}", f"assigned|{t.id}|{_stamp()}")
+            notify(s, v, t, "ASSIGNED", _assigned_text(t, u), f"assigned|{t.id}|{_stamp()}")
     if changed:
         t.updated_at = datetime.now()
     return changed
@@ -534,6 +552,7 @@ def approve_task(s: Session, who: dict, task_id: int, note: str = ""):
         raise TaskError("Yalnız onay bekleyen bir iş onaylanabilir")
     t.status, t.approved_by, t.approved_at, t.updated_at = DONE, u.username, datetime.now(), datetime.now()
     _log_change(s, t, u, "approved", STATUS_LABELS[WAITING], STATUS_LABELS[DONE])
+    _seen(s, 0, t.id, "APPROVAL")               # decided: no other approver is asked any more
     if note.strip():
         add_comment(s, who, task_id, note)
     if t.owner_id != u.id:
@@ -553,6 +572,7 @@ def return_task(s: Session, who: dict, task_id: int, note: str):
     old_end = t.actual_end
     t.status, t.actual_end, t.progress, t.updated_at = IN_PROGRESS, None, min(t.progress, 90), datetime.now()
     _log_change(s, t, u, "returned", _txt(old_end), note.strip())
+    _seen(s, 0, t.id, "APPROVAL")
     add_comment(s, who, task_id, "Geri gönderildi: " + note.strip())
     if t.owner_id != u.id:
         notify(s, t.owner_id, t, "RETURNED", f"#{t.id} {t.title}: {note.strip()}", f"returned|{t.id}|{_stamp()}")
@@ -794,6 +814,68 @@ def unread_count(s: Session, who: dict) -> int:
     u = actor(s, who)
     return s.scalar(select(func.count()).select_from(Notification)
                     .where(Notification.user_id == u.id, Notification.read_at.is_(None))) or 0
+
+
+def _my_order(r: dict):
+    """Overdue first (the latest the most), then by planned end; waiting for approval last (out of the owner's hands)."""
+    return (r["status"] == WAITING, not r["overdue"], -r["late_days"] if r["overdue"] else 0,
+            r["plan_end"] or date.max, PRIORITY_ORDER.get(r["priority"], 9))
+
+
+def my_panel(s: Session, who: dict) -> dict:
+    """The user's own home page, computed for the user who asks:
+    - notices: unread notifications (a newly assigned task appears here at once);
+    - mine: the user's open tasks, overdue first; 'new' = assigned and not opened yet;
+    - approve: tasks waiting for the user's approval (approvers);
+    - assigned: open tasks the user opened for someone else, with whether the owner has seen them
+      (seen = the owner opened the task or read its 'assigned' notification; None = no notification was sent);
+    - counts for the tiles."""
+    u = actor(s, who)
+    on, soon = today(), due_soon_days(s)
+    week_end = on + timedelta(days=6 - on.weekday())
+    users, depts = _names(s)
+    unread = list(s.scalars(select(Notification).where(Notification.user_id == u.id, Notification.read_at.is_(None))
+                            .order_by(Notification.id.desc()).limit(30)))
+    fresh = {n.task_id for n in s.scalars(select(Notification).where(
+        Notification.user_id == u.id, Notification.read_at.is_(None), Notification.kind == "ASSIGNED"))}
+    mine = []
+    for t in s.scalars(select(Task).where(Task.owner_id == u.id, Task.status.in_(OPEN))):
+        d = to_dict(t, users, depts, on, soon)
+        d["new"] = t.id in fresh
+        mine.append(d)
+    mine.sort(key=_my_order)
+    approve = []
+    if can(u.role, "task_approve"):
+        approve = list_tasks(s, who, view="waiting")
+        approve.sort(key=lambda r: r["actual_end"] or date.max)
+    assigned = []
+    if can(u.role, "task_create"):
+        q = select(Task).where(Task.created_by == u.username, Task.status.in_(OPEN), Task.owner_id.is_not(None),
+                               Task.owner_id != u.id)
+        rows = list(s.scalars(q))
+        seen = {}
+        if rows:
+            for n in s.scalars(select(Notification).where(Notification.kind == "ASSIGNED",
+                                                          Notification.task_id.in_([t.id for t in rows]))
+                               .order_by(Notification.id)):
+                seen[(n.task_id, n.user_id)] = n.read_at       # the latest notification of the current owner wins
+        for t in rows:
+            d = to_dict(t, users, depts, on, soon)
+            key = (t.id, t.owner_id)
+            d["seen"] = None if key not in seen else seen[key] is not None
+            d["seen_at"] = seen.get(key)
+            assigned.append(d)
+        assigned.sort(key=lambda r: (r["seen"] is not False, _my_order(r)))   # not seen yet first
+    counts = {"overdue": sum(r["overdue"] for r in mine),
+              "week": sum(1 for r in mine if not r["overdue"] and r["status"] != WAITING and r["plan_end"]
+                          and r["plan_end"] <= week_end),
+              "ongoing": sum(r["status"] == IN_PROGRESS for r in mine),
+              "new": sum(r["new"] for r in mine), "open": len(mine), "approve": len(approve),
+              "assigned": len(assigned), "unseen": sum(r["seen"] is False for r in assigned),
+              "assigned_late": sum(r["overdue"] for r in assigned)}
+    return {"notices": [{"id": n.id, "task_id": n.task_id, "ts": n.ts, "kind": n.kind,
+                         "title": NOTIFY_LABELS.get(n.kind, n.kind), "text": n.text, "read": False} for n in unread],
+            "mine": mine, "approve": approve, "assigned": assigned, "counts": counts, "week_end": week_end}
 
 
 def mark_read(s: Session, who: dict, ids: list[int] | None = None) -> int:

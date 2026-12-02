@@ -263,7 +263,7 @@ const META = {
      "Geciken işler, bitişi yaklaşanlar ve onay bekleyenler. Satıra çift tıklayınca iş açılır."
     ]
    ],
-   "icon": "home",
+   "icon": "activity",
    "menu": "Yönetim paneli",
    "subtitle": "",
    "title": "Yönetim paneli"
@@ -283,6 +283,30 @@ const META = {
    "menu": "Departmanlar",
    "subtitle": "İşlerin bağlı olduğu birimler ve yöneticileri",
    "title": "Departmanlar"
+  },
+  "home": {
+   "help": [
+    [
+     "Size özel",
+     "Program bu sayfayla açılır ve yalnız sizi ilgilendirenleri gösterir: size verilen yeni işler, geciken ve bu hafta bitecek işleriniz, okunmamış bildirimleriniz."
+    ],
+    [
+     "Yeni iş geldiğinde",
+     "Yönetici size iş açtığı anda iş 'Yeni' işaretiyle burada ve bildirimlerde görünür, ekranın köşesinde bir kart da çıkar. İşi açtığınızda ya da üzerinde işlem yaptığınızda okundu sayılır."
+    ],
+    [
+     "Yöneticiler için",
+     "'Atadığım işler' başkasına verdiğiniz açık işleri ve kişinin işi görüp görmediğini gösterir; 'Onayımı bekleyenler' tamamlandı bildirilen işlerdir."
+    ],
+    [
+     "Web'de Windows bildirimi",
+     "Tarayıcıda 'Masaüstü bildirimlerini aç' derseniz, sekme arka plandayken de yeni işler Windows bildirimi olarak gelir."
+    ]
+   ],
+   "icon": "home",
+   "menu": "Panelim",
+   "subtitle": "",
+   "title": "Panelim"
   },
   "picklists": {
    "help": [

@@ -25,6 +25,16 @@ INTRO = [
 ]
 
 HELP: dict[str, tuple[str, list[tuple[str, str]]]] = {
+    "HomePage": ("Panelim", [
+        ("Size özel", "Program bu sayfayla açılır ve yalnız sizi ilgilendirenleri gösterir: size verilen yeni işler, "
+         "geciken ve bu hafta bitecek işleriniz, okunmamış bildirimleriniz."),
+        ("Yeni iş geldiğinde", "Yönetici size iş açtığı anda iş 'Yeni' işaretiyle burada ve bildirimlerde görünür, "
+         "ekranın köşesinde bir kart da çıkar. İşi açtığınızda ya da üzerinde işlem yaptığınızda okundu sayılır."),
+        ("Yöneticiler için", "'Atadığım işler' başkasına verdiğiniz açık işleri ve kişinin işi görüp görmediğini "
+         "gösterir; 'Onayımı bekleyenler' tamamlandı bildirilen işlerdir."),
+        ("Web'de Windows bildirimi", "Tarayıcıda 'Masaüstü bildirimlerini aç' derseniz, sekme arka plandayken de yeni "
+         "işler Windows bildirimi olarak gelir."),
+    ]),
     "DashboardPage": ("Yönetim paneli", [
         ("Kartlar", "Toplam, tamamlanan, devam eden, geciken, iptal edilen ve öncelikli iş sayıları. Karta tıklayınca o "
          "işlerin listesi açılır. Toplam = tamamlanan + devam eden + geciken + iptal."),

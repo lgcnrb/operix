@@ -345,12 +345,13 @@ window.addEventListener("hashchange", () => render());
 let CUR = "";
 function render() {
   if (!ME) return showLogin();
-  const [, page = "dashboard", ...rest] = (location.hash || "#/dashboard").split("/");
+  const home = ME.home || "home";
+  const [, page = home, ...rest] = (location.hash || "#/" + home).split("/");
   $("alerts").hidden = page !== "dashboard";            // the banners belong to the dashboard
   const key = ALIAS[page] || page;
   if ((ME.hosted || {})[key]) { location.replace(ME.hosted[key]); return; }   // a page inside another page (old links)
   const allowed = (ME.nav || []).map(n => n.key);
-  const k = allowed.includes(key) ? key : "dashboard";
+  const k = allowed.includes(key) ? key : home;
   document.querySelectorAll("nav a").forEach(a => {
     a.classList.toggle("on", a.dataset.key === k);
     if (a.dataset.key === k) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
@@ -365,7 +366,7 @@ function render() {
   root.setAttribute("aria-busy", "true");
   const indicator = loadingState();
   root.append(indicator);
-  const view = allowed.includes(key) ? ROUTES[page] || ROUTES[k] : ROUTES.dashboard;
+  const view = allowed.includes(key) ? ROUTES[page] || ROUTES[k] : ROUTES[home];
   return Promise.resolve().then(() => view(root, ...(allowed.includes(key) ? rest.map(decodeURIComponent) : [])))
     .catch(error => {
       if (root.isConnected) root.replaceChildren(retryState(t("pageUnavailable"), error.message, render));
@@ -421,6 +422,7 @@ async function refreshShell() {
   try { current = await rd("shell"); } catch (e) { return; }
   if (ME !== owner) return;
   SHELL = current;
+  announce(SHELL.notifications || []);
   for (const [k, n] of Object.entries(SHELL.badges)) {
     const b = document.querySelector(`[data-badge="${k}"]`);
     if (b) {
@@ -440,6 +442,35 @@ async function refreshShell() {
   if (SHELL.waiting)
     al.append(h("div", { class: "alert warning" }, h("span", { class: "t" }, h("b", { text: "✔ " + t("waitTop") + " " }),
       h("b", { text: SHELL.waiting }), " " + t("waitTopT")), linkBtn(t("waitBtn"), "check", "#/tasks/waiting")));
+}
+
+// New notifications since the last look: a card at the bottom right (and a Windows notification when the user allowed
+// it in Panelim and the tab is in the background). The first look after signing in only remembers what is there.
+let NOTE_SEEN = null;
+function announce(items) {
+  const fresh = NOTE_SEEN === null ? [] : items.filter(x => !NOTE_SEEN.has(x.id));
+  NOTE_SEEN = new Set([...(NOTE_SEEN || []), ...items.map(x => x.id)]);
+  for (const x of fresh.slice(0, 3).reverse()) {
+    const box = $("ncards") || document.body.appendChild(h("div", { id: "ncards", class: "ncards", "aria-live": "polite" }));
+    const open = async () => {
+      el.remove();
+      try { await act("notifications_read", { ids: [x.id] }); } catch (e) { /* opened anyway */ }
+      refreshShell();
+      if (x.task_id && typeof taskCard === "function") taskCard(x.task_id);
+    };
+    const el = h("div", { class: "ncard " + (x.kind || "").toLowerCase() },
+      h("div", { class: "main" }, h("b", { text: tr(x.title) }), h("div", { text: tr(x.text) })),
+      x.task_id ? h("button", { type: "button", class: "btn primary", text: t("openTask"), onclick: open }) : null,
+      h("button", { type: "button", class: "btn ghost icon", title: t("close"), onclick: () => el.remove() }, ic("x")));
+    box.append(el);
+    setTimeout(() => el.remove(), 20000);
+    if ("Notification" in window && Notification.permission === "granted" && document.hidden) {
+      try {
+        const n = new Notification(tr(x.title), { body: tr(x.text), tag: "operix-" + x.id, icon: "/icon.svg" });
+        n.onclick = () => { window.focus(); n.close(); open(); };
+      } catch (e) { /* not available here */ }
+    }
+  }
 }
 
 function popup(anchor, ...items) {

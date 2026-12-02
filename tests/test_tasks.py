@@ -417,3 +417,88 @@ def test_demo_data_is_consistent(engine):
             assert seal.verify(s, chain)["ok"]
         with pytest.raises(ValueError):
             demo.seed_demo(s)
+
+
+# ---------------------------------------------------------------- Panelim: the personal panel
+def test_assigned_task_reaches_the_owners_panel_at_once(org):
+    """A manager gives a task to Ali: Ali's panel shows it as new with the notification (who gave it); the manager sees
+    that Ali has not seen it yet. Once Ali works on it, both change; nobody else's panel shows it."""
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        tid = _new(s, u["mudur"], u["ali"], start=0, end=3, title="Pres 2 yağ değişimi")
+        p = tasks.my_panel(s, u["ali"])
+        assert [r["id"] for r in p["mine"]] == [tid] and p["mine"][0]["new"] and p["counts"]["new"] == 1
+        n = p["notices"][0]
+        assert n["kind"] == "ASSIGNED" and n["task_id"] == tid and "Mudur atadı" in n["text"]
+        m = tasks.my_panel(s, u["mudur"])
+        assert [r["id"] for r in m["assigned"]] == [tid] and m["assigned"][0]["seen"] is False
+        assert m["counts"]["unseen"] == 1 and m["mine"] == [] and m["notices"] == []
+        assert tasks.my_panel(s, u["ayse"])["mine"] == [] and tasks.my_panel(s, u["ayse"])["notices"] == []
+    with session_scope(eng) as s:
+        tasks.start_task(s, u["ali"], tid)                       # working on it = seen
+    with session_scope(eng) as s:
+        p = tasks.my_panel(s, u["ali"])
+        assert not p["mine"][0]["new"] and p["notices"] == [] and p["counts"]["ongoing"] == 1
+        m = tasks.my_panel(s, u["mudur"])
+        assert m["assigned"][0]["seen"] is True and m["assigned"][0]["seen_at"] and m["counts"]["unseen"] == 0
+
+
+def test_panel_order_counts_and_approvals(org):
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        late = _new(s, u["mudur"], u["ali"], start=-9, end=-4, title="Geciken iş")
+        later = _new(s, u["mudur"], u["ali"], start=0, end=40, title="Uzak iş")
+        week = _new(s, u["mudur"], u["ali"], start=-1, end=0, title="Bugün biten iş")
+        done = _new(s, u["mudur"], u["ali"], start=-2, end=1, title="Biten iş")
+        tasks.complete_task(s, u["ali"], done)
+    with session_scope(eng) as s:
+        p = tasks.my_panel(s, u["ali"])
+        assert [r["id"] for r in p["mine"]] == [late, week, later, done]      # overdue first, waiting last
+        assert p["counts"]["overdue"] == 1 and p["counts"]["week"] == 1 and p["counts"]["open"] == 4
+        m = tasks.my_panel(s, u["mudur"])
+        assert [r["id"] for r in m["approve"]] == [done] and m["counts"]["approve"] == 1
+        assert any(n["kind"] == "APPROVAL" and n["task_id"] == done for n in m["notices"])
+        assert m["counts"]["assigned_late"] == 1
+        assert tasks.my_panel(s, u["ali"])["approve"] == []              # staff approve nothing
+        assert tasks.my_panel(s, u["umudur"])["approve"] == []           # another department's manager neither
+    with session_scope(eng) as s:
+        tasks.approve_task(s, u["mudur"], done)
+    with session_scope(eng) as s:
+        assert not s.scalars(select(Notification).where(Notification.task_id == done, Notification.kind == "APPROVAL",
+                                                        Notification.read_at.is_(None))).all()
+        p = tasks.my_panel(s, u["ali"])
+        assert done not in [r["id"] for r in p["mine"]]
+        assert any(n["kind"] == "APPROVED" and n["task_id"] == done for n in p["notices"])
+
+
+def test_reassigning_asks_the_new_owner_and_imports_stay_unknown(org):
+    """A new owner gets the task as new again; a task sent without a notification shows no 'seen' state."""
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        tid = _new(s, u["mudur"], u["ali"])
+        tasks.get_task(s, u["ali"], tid)
+        tasks.update_task(s, u["mudur"], tid, owner_id=u["ayse"]["id"])
+        quiet = tasks.create_task(s, u["mudur"], title="Sessiz iş", owner_id=u["ayse"]["id"], plan_end=TODAY,
+                                  notify_owner=False)
+    with session_scope(eng) as s:
+        assert [r["new"] for r in tasks.my_panel(s, u["ayse"])["mine"] if r["id"] == tid] == [True]
+        assert tasks.my_panel(s, u["ali"])["mine"] == []
+        seen = {r["id"]: r["seen"] for r in tasks.my_panel(s, u["mudur"])["assigned"]}
+        assert seen == {tid: False, quiet: None}
+
+
+def test_panel_on_the_web_and_the_management_dashboard_for_managers_only(org):
+    from operix.services import web_pages
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        tid = _new(s, u["mudur"], u["ali"])
+        d = web_pages.call(s, u["ali"], "home", "r", {})
+        assert d["mine"][0]["id"] == tid and d["mine"][0]["new"] and d["counts"]["new"] == 1
+        assert "path" not in str(d) and set(d) == {"notices", "counts", "week_end", "mine", "approve", "assigned"}
+        assert web_pages.call(s, u["mudur"], "home", "r", {})["assigned"][0]["seen"] is False
+        with pytest.raises(web_pages.PageError):
+            web_pages.call(s, u["ali"], "dashboard", "r", {})            # staff: Panelim, not the management view
+        assert web_pages.call(s, u["top"], "dashboard", "r", {})["summary"]["total"] == 1
+        web_pages.call(s, u["ali"], "task", "r", {"id": tid})            # the owner opens the task on the web
+    with session_scope(eng) as s:
+        assert web_pages.call(s, u["mudur"], "home", "r", {})["assigned"][0]["seen"] is True
