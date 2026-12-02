@@ -51,3 +51,8 @@ _archive/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# --- user files with real data (Excel plans, exports) — never in the repository ---
+*.xlsx
+*.xlsm
+*.xls
