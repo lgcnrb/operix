@@ -502,3 +502,66 @@ def test_panel_on_the_web_and_the_management_dashboard_for_managers_only(org):
         web_pages.call(s, u["ali"], "task", "r", {"id": tid})            # the owner opens the task on the web
     with session_scope(eng) as s:
         assert web_pages.call(s, u["mudur"], "home", "r", {})["assigned"][0]["seen"] is True
+
+
+# ---------------------------------------------------------------- units / lines of a department
+def test_units_belong_to_departments_and_can_be_shared(org):
+    """Maintenance has its own units; a line both maintenance and production work on is shared by the two; a unit
+    with no department is offered everywhere. The task form offers a department its own and the shared ones."""
+    eng, u, d = org
+    P = picklists.PLACE
+    with session_scope(eng) as s, authz.acting("ADMIN", "admin"):
+        picklists.add(s, P, "Mekanik atölye", "admin", department_id=d["bakim"])
+        picklists.add(s, P, "Hat 1", "admin", department_id=d["bakim"])
+        assert picklists.link_place(s, "Hat 1", d["uretim"], True, "admin")
+        assert not picklists.link_place(s, "Hat 1", d["uretim"], True, "admin")      # already there
+        picklists.add(s, P, "Ortak depo", "admin")
+    with session_scope(eng) as s:
+        assert picklists.places_for(s, d["bakim"]) == ["Hat 1", "Mekanik atölye", "Ortak depo"]
+        assert picklists.places_for(s, d["uretim"]) == ["Hat 1", "Ortak depo"]
+        assert len(picklists.places_for(s, None)) == 3
+        mine = {r["name"]: r for r in picklists.department_places(s, d["bakim"])}
+        assert set(mine) == {"Hat 1", "Mekanik atölye"} and mine["Hat 1"]["others"] == ["Üretim"]
+        assert {x["name"]: x["places"] for x in departments.list_departments(s)} == {"Bakım": 2, "Üretim": 1}
+    # a department manager: what they add is theirs; another department's units are not
+    with session_scope(eng) as s, authz.acting("DEPT_MANAGER", "mudur"):
+        picklists.add(s, P, "Elektrik atölye", "mudur")
+        with pytest.raises(picklists.PickListError):
+            picklists.link_place(s, "Elektrik atölye", d["uretim"], True, "mudur")
+        with pytest.raises(picklists.PickListError):
+            picklists.link_place(s, "Elektrik atölye", d["uretim"], True, "admin")    # the signed-in user counts
+    with session_scope(eng) as s:
+        assert "Elektrik atölye" in picklists.places_for(s, d["bakim"])
+        assert "Elektrik atölye" not in picklists.places_for(s, d["uretim"])
+    # a unit typed in a task (form / Excel import) belongs to the task's department
+    with session_scope(eng) as s:
+        tid = _new(s, u["umudur"], u["emre"], department_id=d["uretim"], place="hat-2 ")
+    with session_scope(eng) as s:
+        assert s.get(Task, tid).place == "hat-2" and picklists.place_links(s)["hat-2"] == [d["uretim"]]
+        with authz.acting("ADMIN", "admin"):
+            assert picklists.link_place(s, "Hat 1", d["uretim"], False, "admin")
+            picklists.merge(s, P, "Hat 1", ["hat-2"], "admin")               # links follow the kept spelling
+    with session_scope(eng) as s:
+        assert s.get(Task, tid).place == "Hat 1"                             # removing a link never touches tasks
+        assert sorted(picklists.place_links(s)["Hat 1"]) == sorted([d["bakim"], d["uretim"]])
+        assert "hat-2" not in picklists.place_links(s)
+    with session_scope(eng) as s, authz.acting("STAFF", "ali"):
+        with pytest.raises(picklists.PickListError):
+            picklists.link_place(s, "Hat 1", d["bakim"], False, "ali")
+
+
+def test_department_units_on_the_web(org):
+    from operix.services import web_pages
+    eng, u, d = org
+    with session_scope(eng) as s, authz.acting("ADMIN", "admin"):
+        web_pages.call(s, u["admin"], "place_link", "w", {"id": d["bakim"], "new": 1, "name": "Mekanik atölye"})
+        web_pages.call(s, u["admin"], "place_link", "w", {"id": d["uretim"], "name": "Mekanik atölye", "on": 1})
+    with session_scope(eng) as s:
+        rows = web_pages.call(s, u["admin"], "department_places", "r", {"id": d["bakim"]})
+        assert [r["name"] for r in rows] == ["Mekanik atölye"] and rows[0]["others"] == ["Üretim"]
+        opt = web_pages.call(s, u["mudur"], "task_options", "r", {})
+        assert opt["place_links"]["Mekanik atölye"] == sorted([d["bakim"], d["uretim"]])
+        lists = web_pages.call(s, u["mudur"], "picklists", "r", {"kind": "place"})
+        assert lists["rows"][0]["departments"] == ["Bakım", "Üretim"]
+        with pytest.raises(web_pages.PageError):
+            web_pages.call(s, u["mudur"], "department_places", "r", {"id": d["bakim"]})   # the departments page: admin

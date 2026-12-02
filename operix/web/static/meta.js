@@ -275,6 +275,10 @@ const META = {
      "İşlerin bağlı olduğu birim. Her departmanın bir yöneticisi olabilir: o departmanda iş açar, atar ve tamamlanan işleri onaylar."
     ],
     [
+     "Birimler / hatlar",
+     "Departmanı seçin; sağda birimleri görünür (örn. Bakım → Hat 1, Mekanik atölye). Listeden seçip Ekle deyin ya da + ile yeni birim açın. İş formunda yalnız o departmanın birimleri ve ortak birimler çıkar. Bir birim birden çok departmanda olabilir; hiçbir departmana bağlı olmayan birim ortaktır."
+    ],
+    [
      "Kullanımdan kaldırma",
      "İşi olan departman silinmez; açık işleri başka departmana aktarıldıktan sonra kullanımdan kaldırılır, geçmişi korunur."
     ]

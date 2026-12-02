@@ -111,6 +111,8 @@ class TaskFormDialog(QDialog):
         if not self.dept.count():
             self.dept.addItem("— departman yok —", None)
         self.dept.currentIndexChanged.connect(self._fill_owners)
+        self.dept.currentIndexChanged.connect(lambda *_: self.place.set_department(self.dept.currentData()))
+        self.place.set_department(self.dept.currentData())
         dates = QHBoxLayout()
         dates.addWidget(self.start_on)
         dates.addWidget(self.start)

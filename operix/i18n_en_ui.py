@@ -1332,4 +1332,27 @@ Yöneticiler için || For managers
 'Atadığım işler' başkasına verdiğiniz açık işleri ve kişinin işi görüp görmediğini gösterir; 'Onayımı bekleyenler' tamamlandı bildirilen işlerdir. || 'Tasks I assigned' shows the open tasks you gave to others and whether the person has seen them; 'Waiting for my approval' are the tasks reported as completed.
 Web'de Windows bildirimi || Windows notifications on the web
 Tarayıcıda 'Masaüstü bildirimlerini aç' derseniz, sekme arka plandayken de yeni işler Windows bildirimi olarak gelir. || If you press 'Turn on desktop notifications' in the browser, new tasks arrive as Windows notifications even while the tab is in the background.
+Listede + ile yeni birim açabilirsiniz; bu departmana eklenir. Hiçbir departmana bağlı olmayan birim tüm departmanlarda ortak kullanılır. Çıkarmak işlere dokunmaz. || With + you can open a new unit; it is added to this department. A unit linked to no department is shared by all departments. Removing it does not touch the tasks.
+Departmandan çıkar || Remove from department
+Ortak olduğu || Shared with
+Seçilen birimi bu departmana ekle || Add the selected unit to this department
+Hazır değerler değiştirilemez, pasif yapılabilir. Pasif değer yeni işlerde çıkmaz; kullanan işlerde kalır. Birimleri fabrika ve hatla adlandırın (örn. Fabrika 1 · Hat 2). Bir birimi departmana Departmanlar sayfasından bağlayın; bağlı olmayan birim tüm departmanlarda çıkar. || Built-in values cannot be changed but can be made inactive. An inactive value is not offered for new tasks; the tasks using it keep it. Name units by plant and line (e.g. Fabrika 1 · Hat 2). Link a unit to a department on the Departments page; a unit not linked to any is offered in every department.
+Birimler / hatlar · {} || Units / lines · {}
+{} birim || {} units
+Departman seçin || Choose a department
+Önce listeden bir birim / hat seçin ya da + ile yenisini açın || First choose a unit / line from the list or open a new one with +
+{}: {} eklendi || {}: {} added
+{} zaten bu departmanda || {} is already in this department
+{}: {} çıkarıldı || {}: {} removed
+{} · kullanım dışı || {} · out of use
+Ortak (tüm departmanlar) || Shared (all departments)
+— birim / hat seçin — || — choose a unit / line —
+Yeni birim bu departmana eklenir. Hiçbir departmana bağlı olmayan birim tüm departmanlarda ortak kullanılır. Çıkarmak işlere dokunmaz. || A new unit is added to this department. A unit linked to no department is shared by all departments. Removing it does not touch the tasks.
+Departmanı seçin; sağda birimleri görünür (örn. Bakım → Hat 1, Mekanik atölye). Listeden seçip Ekle deyin ya da + ile yeni birim açın. İş formunda yalnız o departmanın birimleri ve ortak birimler çıkar. Bir birim birden çok departmanda olabilir; hiçbir departmana bağlı olmayan birim ortaktır. || Choose a department; its units appear on the right (e.g. Bakım → Hat 1, Mekanik atölye). Pick one from the list and press Add, or open a new unit with +. The task form offers only that department's units and the shared ones. A unit can belong to several departments; a unit linked to none is shared.
+Birim / hat bulunamadı || Unit / line not found
+Yalnız kendi departmanınızın birimlerini değiştirebilirsiniz || You can only change the units of your own department
+Birim / hat {} departmanına eklendi: {} || Unit / line added to the {} department: {}
+Birim / hat {} departmanından çıkarıldı: {} || Unit / line removed from the {} department: {}
+Çıkarıldı: {} || Removed: {}
+Değişiklik yok: {} || No change: {}
 """

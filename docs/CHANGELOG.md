@@ -21,6 +21,10 @@ Newest first. "Schema N" means the database is upgraded to version N automatical
   time), missing planned ends get an editable suggestion, "Completed" rows without an end date come in as In
   progress, repeated rows are skipped, and importing the same file again creates no duplicates. An empty template
   with drop-down lists can be downloaded.
+- **Units of a department** (schema 3): a unit / line can be linked to the departments that work in it (one or
+  several; none = shared by all). Departments page: the selected department's units, add / new / remove. The task
+  form and the Excel import offer a department only its own and the shared units; a unit a department manager adds
+  or a task brings in belongs to that department.
 - **My panel (Panelim)**: the page the app opens on, for each user: newly assigned tasks (marked New), their
   overdue tasks and those due this week, unread notifications; for managers also the tasks waiting for their approval
   and the tasks they gave to others with whether the owner has seen them yet. On the desktop and on the web. Top

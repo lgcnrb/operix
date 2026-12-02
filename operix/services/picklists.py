@@ -128,9 +128,10 @@ def similar(s: Session, kind: str, text: str) -> list[str]:
 
 
 # ---------------------------------------------------------------- the guard used by every save
-def canonical(s: Session, kind: str, text: str) -> str:
+def canonical(s: Session, kind: str, text: str, department_id: int | None = None) -> str:
     """The stored spelling: the list's spelling if the value is already known (any letter case / punctuation), else the
-    tidied text, registered in the list (so the next person picks it). Empty stays empty."""
+    tidied text, registered in the list (so the next person picks it) — a new unit / line in the task's department.
+    Empty stays empty."""
     t = tidy(text)
     if not t:
         return ""
@@ -138,6 +139,8 @@ def canonical(s: Session, kind: str, text: str) -> str:
     if hit:
         return hit
     _insert(s, kind, t, "")
+    if kind == PLACE and department_id:
+        _link(s, t, department_id, True)
     return t
 
 
@@ -148,9 +151,10 @@ def _insert(s: Session, kind: str, name: str, actor: str):
 
 # ---------------------------------------------------------------- managing the lists (lists permission)
 @authz.needs("lists", PickListError)
-def add(s: Session, kind: str, text: str, actor: str = "", confirm_similar: bool = False) -> str:
+def add(s: Session, kind: str, text: str, actor: str = "", confirm_similar: bool = False,
+        department_id: int | None = None) -> str:
     """Adds a new name. The same name in another spelling → error (pick that one); a look-alike → SimilarExists
-    unless confirmed."""
+    unless confirmed. A unit / line added with a department (or by a department manager) belongs to that department."""
     _check_kind(kind)
     t = tidy(text)
     if not key(t):
@@ -163,6 +167,10 @@ def add(s: Session, kind: str, text: str, actor: str = "", confirm_similar: bool
         raise SimilarExists(f"Benzer kayıt var: {', '.join(sim)}. Aynı şeyse onu seçin.", sim)
     _insert(s, kind, t, actor)
     _audit(s, actor, f"{_label(kind)} eklendi: {t}")
+    if kind == PLACE:
+        dept = department_id or _own_department(s, actor)
+        if dept:
+            link_place(s, t, dept, True, actor)
     return t
 
 
@@ -230,14 +238,16 @@ def merge(s: Session, kind: str, keep: str, others: list[str], actor: str = "") 
     if not others:
         raise PickListError("Birleştirilecek başka ad seçin")
     n = 0
+    if not s.scalar(select(PickValue).where(PickValue.kind == kind, PickValue.value == keep)) \
+            and keep not in _builtin(kind):
+        _insert(s, kind, keep, actor)
+    kept = s.scalar(select(PickValue.id).where(PickValue.kind == kind, PickValue.value == keep))
     for o in others:
         n += _apply(s, kind, o, keep)
         pv = s.scalar(select(PickValue).where(PickValue.kind == kind, PickValue.value == o))
         if pv:
+            _move_links(s, pv.id, kept)          # a unit's departments follow the kept spelling
             s.delete(pv)
-    if not s.scalar(select(PickValue).where(PickValue.kind == kind, PickValue.value == keep)) \
-            and keep not in _builtin(kind):
-        _insert(s, kind, keep, actor)
     s.flush()
     _audit(s, actor, f"{_label(kind)} birleştirildi: {', '.join(others)} → {keep} ({n} iş)")
     return n
@@ -255,6 +265,96 @@ def _apply(s: Session, kind: str, old: str, new: str) -> int:
             n += 1
     s.flush()
     return n
+
+
+# ---------------------------------------------------------------- units / lines of a department
+def place_links(s: Session) -> dict[str, list[int]]:
+    """Unit / line name → the departments working in it ([] = shared by every department)."""
+    from ..models import PlaceDepartment
+    out = {v: [] for v in s.scalars(select(PickValue.value).where(PickValue.kind == PLACE))}
+    for name, did in s.execute(select(PickValue.value, PlaceDepartment.department_id)
+                               .join(PlaceDepartment, PlaceDepartment.place_id == PickValue.id)
+                               .order_by(PlaceDepartment.department_id)):
+        out.setdefault(name, []).append(did)
+    return out
+
+
+def places_for(s: Session, department_id: int | None) -> list[str]:
+    """Units / lines offered for a task of the department: its own and the shared ones (every one when no department)."""
+    names = values(s, PLACE)
+    if not department_id:
+        return names
+    links = place_links(s)
+    return [n for n in names if not links.get(n) or department_id in links[n]]
+
+
+def department_places(s: Session, department_id: int) -> list[dict]:
+    """The units / lines linked to one department, with how many of its open tasks use each."""
+    from ..models import Task
+    from .tasks import OPEN
+    use = dict(s.execute(select(Task.place, func.count()).where(Task.department_id == department_id,
+                                                                Task.status.in_(OPEN), Task.place != "")
+                         .group_by(Task.place)).all())
+    from ..models import Department
+    links = place_links(s)
+    active = set(values(s, PLACE))
+    names = dict(s.execute(select(Department.id, Department.name)).all())
+    return sorted(({"name": n, "open": use.get(n, 0), "active": n in active,
+                    "others": [names.get(x, "?") for x in d if x != department_id]}
+                   for n, d in links.items() if department_id in d), key=lambda r: key(r["name"]))
+
+
+def _own_department(s: Session, username: str) -> int | None:
+    """A department manager's department: what they add belongs there. The signed-in user (authz) wins over the
+    name passed in."""
+    from ..models import User
+    who = authz.actor()
+    username = who[1] if who and who[1] else username
+    u = s.scalar(select(User).where(User.username == username)) if username else None
+    return u.department_id if u is not None and u.role == "DEPT_MANAGER" else None
+
+
+def _link(s: Session, name: str, department_id: int, on: bool) -> bool:
+    from ..models import PlaceDepartment
+    pv = s.scalar(select(PickValue).where(PickValue.kind == PLACE, PickValue.value == name))
+    if pv is None:
+        raise PickListError("Birim / hat bulunamadı")
+    row = s.get(PlaceDepartment, (pv.id, department_id))
+    if on and row is None:
+        s.add(PlaceDepartment(place_id=pv.id, department_id=department_id))
+    elif not on and row is not None:
+        s.delete(row)
+    else:
+        return False
+    s.flush()
+    return True
+
+
+@authz.needs("lists", PickListError)
+def link_place(s: Session, name: str, department_id: int, on: bool, actor: str = "") -> bool:
+    """Adds (on) or removes a unit / line from a department. A department manager only for their own department.
+    Removing never touches the tasks: those using it keep it."""
+    from ..models import Department
+    d = s.get(Department, department_id)
+    if d is None:
+        raise PickListError("Departman bulunamadı")
+    own = _own_department(s, actor)
+    if own is not None and own != department_id:
+        raise PickListError("Yalnız kendi departmanınızın birimlerini değiştirebilirsiniz")
+    if _link(s, name, department_id, on):
+        _audit(s, actor, f"Birim / hat {d.name} departmanına eklendi: {name}" if on else
+               f"Birim / hat {d.name} departmanından çıkarıldı: {name}")
+        return True
+    return False
+
+
+def _move_links(s: Session, old_id: int, new_id: int | None):
+    from ..models import PlaceDepartment
+    for row in s.scalars(select(PlaceDepartment).where(PlaceDepartment.place_id == old_id)):
+        if new_id and s.get(PlaceDepartment, (new_id, row.department_id)) is None:
+            s.add(PlaceDepartment(place_id=new_id, department_id=row.department_id))
+        s.delete(row)
+    s.flush()
 
 
 def _label(kind: str) -> str:

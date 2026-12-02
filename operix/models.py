@@ -38,6 +38,14 @@ class PickValue(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
 
+class PlaceDepartment(Base):
+    """Which departments work in a unit / line (a pick_value of kind 'place'). A unit / line without any row here is
+    shared: offered to every department."""
+    __tablename__ = "place_department"
+    place_id: Mapped[int] = mapped_column(ForeignKey("pick_value.id"), primary_key=True)
+    department_id: Mapped[int] = mapped_column(ForeignKey("department.id"), primary_key=True, index=True)
+
+
 class User(Base):
     __tablename__ = "app_user"
     id: Mapped[int] = mapped_column(primary_key=True)

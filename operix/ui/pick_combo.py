@@ -1,8 +1,9 @@
 # Copyright (c) 2026 Selim Birincioğlu. MIT License.
 # OPERIX — Digital Operations Management Platform. See LICENSE.
 # SPDX-License-Identifier: MIT
-"""Pick-only list field (task category) + "New" for the lists permission, with a look-alike check.
-Nothing can be typed into the field itself, so two people cannot write the same name two ways."""
+"""Pick-only list field (task category, unit / line) + "New" for the lists permission, with a look-alike check.
+Nothing can be typed into the field itself, so two people cannot write the same name two ways. A unit / line field
+can follow a department: it then offers that department's units and the shared ones, and a new one belongs there."""
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QInputDialog, QMessageBox, QWidget
 
@@ -14,11 +15,14 @@ NONE = "— seçin —"
 
 class PickCombo(QWidget):
     changed = pyqtSignal(str)
+    added = pyqtSignal(str)                       # a new name was put in the list here
 
     def __init__(self, ctx, kind: str, optional: bool = True, parent=None, none_text: str = NONE):
         super().__init__(parent)
         self.none_text = none_text
         self.ctx, self.kind, self.optional = ctx, kind, optional
+        self.department_id: int | None = None     # units / lines: the department the field follows
+        self.only_department = True                # False: every unit offered, the department only gets new ones
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(6)
@@ -30,8 +34,13 @@ class PickCombo(QWidget):
         self.new = button("", "plus", tip="Listeye yeni ekle (benzer ad kontrol edilir)")
         self.new.setFixedWidth(40)
         self.new.clicked.connect(self.add_new)
+        lay.addWidget(self.new)                   # in the layout first: shown on its own it would be a window
         self.new.setVisible(ctx.can("lists"))
-        lay.addWidget(self.new)
+        self.reload()
+
+    def set_department(self, department_id: int | None, only: bool = True):
+        """Units / lines of this department (and the shared ones) — `only=False` offers all of them."""
+        self.department_id, self.only_department = department_id, only
         self.reload()
 
     def set_kind(self, kind: str):
@@ -41,7 +50,10 @@ class PickCombo(QWidget):
     def reload(self, keep: str | None = None):
         cur = self.value() if keep is None else keep
         with self.ctx.scope() as s:
-            names = picklists.values(s, self.kind)
+            if self.kind == picklists.PLACE and self.only_department and self.department_id:
+                names = picklists.places_for(s, self.department_id)
+            else:
+                names = picklists.values(s, self.kind)
         self.box.blockSignals(True)
         self.box.clear()
         self.box.addItem(self.none_text, "")
@@ -73,7 +85,7 @@ class PickCombo(QWidget):
             return
         try:
             with self.ctx.scope() as s:
-                name = picklists.add(s, self.kind, text, self.ctx.username)
+                name = picklists.add(s, self.kind, text, self.ctx.username, department_id=self._dept())
         except picklists.SimilarExists as e:
             if QMessageBox.question(self, "Benzer kayıt var",
                                     f"Listede benzer kayıt var: {', '.join(e.similar)}\n\nAynı şeyse Hayır deyip listeden "
@@ -81,7 +93,8 @@ class PickCombo(QWidget):
                     != QMessageBox.StandardButton.Yes:
                 return self.set_value(e.similar[0])
             with self.ctx.scope() as s:
-                name = picklists.add(s, self.kind, text, self.ctx.username, confirm_similar=True)
+                name = picklists.add(s, self.kind, text, self.ctx.username, confirm_similar=True,
+                                     department_id=self._dept())
         except picklists.PickListError as e:
             hit = None
             with self.ctx.scope() as s:
@@ -90,6 +103,10 @@ class PickCombo(QWidget):
                 self.reload(hit)
             return self.ctx.warn(str(e))
         self.reload(name)
+        self.added.emit(name)
+
+    def _dept(self) -> int | None:
+        return self.department_id if self.kind == picklists.PLACE else None
 
     # line-edit style names, so form code can treat it like the other fields
     def text(self) -> str:

@@ -220,6 +220,7 @@ def task_options(s, user, p):
             "form_departments": [{"id": i, "name": n} for i, n in (depts if me.role == "ADMIN" else own)],
             "users": tasks.assignable_users(s, user), "categories": picklists.values(s, picklists.CATEGORY),
             "places": picklists.values(s, picklists.PLACE),
+            "place_links": picklists.place_links(s),           # unit → its departments ([] = shared by all)
             "priorities": [{"key": k, "label": v} for k, v in tasks.PRIORITY_LABELS.items()],
             "my_department": me.department_id, "admin": me.role == "ADMIN"}
 
@@ -325,7 +326,25 @@ def department_list(s, user, p):
     managers = [{"id": u.id, "name": u.full_name or u.username}
                 for u in s.scalars(select(User).where(User.active.is_(True),
                                                       User.role.in_(("ADMIN", "DEPT_MANAGER"))))]
-    return {"rows": departments.list_departments(s), "managers": managers}
+    return {"rows": departments.list_departments(s), "managers": managers,
+            "places": picklists.values(s, picklists.PLACE)}
+
+
+@read("department_places", "departments")
+def department_places(s, user, p):
+    return picklists.department_places(s, _i(p, "id"))
+
+
+@write("place_link", "lists")
+def place_link(s, user, p):
+    on = bool(p.get("on"))
+    name = str(p.get("name", ""))
+    if p.get("new"):                                  # a new unit / line, straight into this department
+        name = picklists.add(s, picklists.PLACE, name, user["username"], bool(p.get("confirm")),
+                             department_id=_i(p, "id"))
+        return {"text": f"Eklendi: {name}"}
+    done = picklists.link_place(s, name, _i(p, "id"), on, user["username"])
+    return {"text": (f"Eklendi: {name}" if on else f"Çıkarıldı: {name}") if done else f"Değişiklik yok: {name}"}
 
 
 @write("department_save", "departments")
@@ -353,7 +372,12 @@ def _kind(p: dict) -> str:
 @read("picklists", "lists")
 def picklist_rows(s, user, p):
     kind = _kind(p)
-    return {"rows": picklists.rows(s, kind), "similar": picklists.similar_groups(s, kind)}
+    rows = picklists.rows(s, kind)
+    if kind == picklists.PLACE:
+        links, names = picklists.place_links(s), dict(departments.names(s, active_only=False))
+        for r in rows:
+            r["departments"] = [names.get(d, "?") for d in links.get(r["name"], [])]
+    return {"rows": rows, "similar": picklists.similar_groups(s, kind)}
 
 
 @write("picklist_edit", "lists")

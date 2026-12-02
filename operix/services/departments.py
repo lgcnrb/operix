@@ -57,9 +57,13 @@ def list_departments(s: Session, with_inactive: bool = True) -> list[dict]:
                           .where(Task.status.in_(("PLANNED", "IN_PROGRESS")), Task.plan_end < date.today())
                           .group_by(Task.department_id)).all())
     total = dict(s.execute(select(Task.department_id, func.count()).group_by(Task.department_id)).all())
+    from ..models import PlaceDepartment
+    places = dict(s.execute(select(PlaceDepartment.department_id, func.count())
+                            .group_by(PlaceDepartment.department_id)).all())
     return [{"id": d.id, "name": d.name, "manager_id": d.manager_id, "manager": users.get(d.manager_id, ""),
              "active": d.active, "people": people.get(d.id, 0), "open": open_.get(d.id, 0),
-             "overdue": late.get(d.id, 0), "total": total.get(d.id, 0)} for d in s.scalars(q)]
+             "overdue": late.get(d.id, 0), "total": total.get(d.id, 0), "places": places.get(d.id, 0)}
+            for d in s.scalars(q)]
 
 
 def names(s: Session, active_only: bool = True) -> list[tuple[int, str]]:

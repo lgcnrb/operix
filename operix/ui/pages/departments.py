@@ -2,8 +2,12 @@
 # OPERIX — Digital Operations Management Platform. See LICENSE.
 # SPDX-License-Identifier: MIT
 """Departments (administrator): name, manager (approves the department's completed tasks), people, open / overdue
-tasks. A department with tasks is never deleted: it is taken out of use."""
+tasks, and the units / lines the department works in (Bakım → Wafer, Coating…). A department with tasks is never
+deleted: it is taken out of use."""
 from PyQt6.QtWidgets import QComboBox, QDialog, QFormLayout, QHBoxLayout, QLineEdit, QVBoxLayout
+
+from ...services import picklists
+from ..pick_combo import PickCombo
 
 from ...errors import DomainError
 from ...models import User
@@ -84,7 +88,7 @@ class DepartmentsPage(Page):
         add.clicked.connect(lambda: self.edit(None))
         self.actions.addWidget(add)
         card = Card()
-        self.table = make_table(["Departman", "Yönetici", "Kişi", "Açık iş", "Geciken", "Toplam iş", "Durum"],
+        self.table = make_table(["Departman", "Yönetici", "Kişi", "Birim", "Açık iş", "Geciken", "Toplam iş"],
                                 stretch=[0])
         self.table.doubleClicked.connect(lambda _: self.edit(selected_key(self.table)))
         self.table.itemSelectionChanged.connect(self._sel)
@@ -100,18 +104,99 @@ class DepartmentsPage(Page):
             row.addWidget(b)
         row.addStretch(1)
         card.body.addLayout(row)
-        self.body.addWidget(card, 1)
+        split = QHBoxLayout()
+        split.setSpacing(14)
+        split.addWidget(card, 5)
+        split.addWidget(self._units_card(), 3)
+        self.body.addLayout(split, 1)
+
+    # ---------- units / lines of the selected department ----------
+    def _units_card(self) -> Card:
+        self.u_card = Card("Birimler / hatlar", "Departman seçin")
+        self.u_table = make_table(["Birim / hat", "Açık iş", "Ortak olduğu"], stretch=[0])
+        self.u_card.body.addWidget(self.u_table, 1)
+        add = QHBoxLayout()
+        self.u_pick = PickCombo(self.ctx, picklists.PLACE, none_text="— birim / hat seçin —")
+        self.u_pick.set_department(None, only=False)
+        self.u_pick.added.connect(lambda _n: self._units_changed())          # a new one: already in this department
+        self.u_add = button("Ekle", "plus", variant="primary", tip="Seçilen birimi bu departmana ekle")
+        self.u_add.clicked.connect(self.add_unit)
+        add.addWidget(self.u_pick, 1)
+        add.addWidget(self.u_add)
+        self.u_card.body.addLayout(add)
+        self.u_remove = button("Departmandan çıkar", "x")
+        self.u_remove.clicked.connect(self.remove_unit)
+        self.u_card.body.addWidget(self.u_remove)
+        self.u_card.body.addWidget(label("Listede + ile yeni birim açabilirsiniz; bu departmana eklenir. Hiçbir "
+                                         "departmana bağlı olmayan birim tüm departmanlarda ortak kullanılır. Çıkarmak "
+                                         "işlere dokunmaz.", muted=True, wrap=True))
+        self.u_table.itemSelectionChanged.connect(self._unit_sel)
+        return self.u_card
+
+    def _fill_units(self):
+        d = self.items.get(selected_key(self.table))
+        self.u_pick.set_department(d["id"] if d else None, only=False)
+        rows = []
+        if d:
+            with self.ctx.scope() as s:
+                rows = picklists.department_places(s, d["id"])
+        self.u_card.title.setText(f"Birimler / hatlar · {d['name']}" if d else "Birimler / hatlar")
+        self.u_card.sub.setText(f"{len(rows)} birim" if d else "Departman seçin")
+        set_rows(self.u_table, [[Cell(r["name"], bold=True), r["open"],
+                                 Cell(", ".join(r["others"]) or "—", "muted")]
+                                for r in rows], [r["name"] for r in rows], preserve_selection=True)
+        for w in (self.u_pick, self.u_add):
+            w.setEnabled(d is not None)
+        self._unit_sel()
+
+    def _unit_sel(self):
+        self.u_remove.setEnabled(selected_key(self.u_table) is not None)
+
+    def _units_changed(self):
+        self.ctx.data_changed.emit()
+
+    def add_unit(self):
+        d = self.items.get(selected_key(self.table))
+        name = self.u_pick.value()
+        if not d or not name:
+            return self.ctx.fail("Önce listeden bir birim / hat seçin ya da + ile yenisini açın")
+        try:
+            with self.ctx.scope() as s:
+                done = picklists.link_place(s, name, d["id"], True, self.ctx.username)
+        except DomainError as e:
+            return self.ctx.fail(str(e))
+        self.ctx.ok(f"{d['name']}: {name} eklendi" if done else f"{name} zaten bu departmanda")
+        self.u_pick.set_value("")
+        self._units_changed()
+
+    def remove_unit(self):
+        d = self.items.get(selected_key(self.table))
+        name = selected_key(self.u_table)
+        if not d or not name:
+            return
+        try:
+            with self.ctx.scope() as s:
+                picklists.link_place(s, name, d["id"], False, self.ctx.username)
+        except DomainError as e:
+            return self.ctx.fail(str(e))
+        self.ctx.ok(f"{d['name']}: {name} çıkarıldı")
+        self._units_changed()
 
     def refresh(self):
         super().refresh()
         with self.ctx.scope() as s:
             rows = departments.list_departments(s)
         self.items = {d["id"]: d for d in rows}
-        set_rows(self.table, [[Cell(d["name"], bold=True), d["manager"] or Cell("yok", "warning"), d["people"],
-                               d["open"], Cell(str(d["overdue"]), "danger" if d["overdue"] else None, num=d["overdue"]),
-                               d["total"], Cell("Kullanımda" if d["active"] else "Kullanım dışı",
-                                                "success" if d["active"] else "muted")] for d in rows],
+        first = selected_key(self.table) is None and rows
+        set_rows(self.table, [[Cell(d["name"], bold=True) if d["active"] else
+                               Cell(f"{d['name']} · kullanım dışı", "muted"),
+                               d["manager"] or Cell("yok", "warning"), d["people"],
+                               d["places"] or Cell("—", "muted", num=0), d["open"],
+                               Cell(str(d["overdue"]), "danger" if d["overdue"] else None, num=d["overdue"]),
+                               d["total"]] for d in rows],
                  [d["id"] for d in rows], preserve_selection=True)
+        if first:
+            self.table.selectRow(0)                     # its units are shown at once
         self._sel()
 
     def _sel(self):
@@ -119,6 +204,7 @@ class DepartmentsPage(Page):
         for b in (self.b_edit, self.b_tasks, self.b_toggle):
             b.setEnabled(d is not None)
         self.b_toggle.setText("Kullanıma al" if d and not d["active"] else "Kullanımdan kaldır")
+        self._fill_units()
 
     def edit(self, dept_id):
         d = self.items.get(dept_id) if dept_id else None

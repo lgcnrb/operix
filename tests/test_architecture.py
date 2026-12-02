@@ -211,3 +211,25 @@ def test_tampered_history_blocks_restore(engine, tmp_path):
         c.commit()
     with pytest.raises(ValueError, match="mühr"):
         db.restore_database(engine, bak)
+
+
+def test_schema_2_database_gets_department_units(tmp_path, monkeypatch):
+    """A database from before department units (schema 2, no place_department table) is upgraded on start: the
+    table appears, existing units stay shared by every department and the tasks keep their unit."""
+    from operix.services import picklists
+    monkeypatch.setattr(db, "DATA_DIR", tmp_path)
+    eng = make_engine(f"sqlite:///{tmp_path / 'v2.db'}")
+    init_db(eng)
+    with session_scope(eng) as s:
+        me = auth.user_dict(auth.create_user(s, "admin", "Yönetici", "ADMIN", "parola1234"))
+    with session_scope(eng) as s:
+        tid = tasks.create_task(s, me, title="Eski iş", place="Hat 1", plan_end=date.today())
+    with eng.begin() as c:
+        c.exec_driver_sql("DROP TABLE place_department")
+        c.exec_driver_sql("PRAGMA user_version = 2")
+    init_db(eng)
+    assert db.schema_version(eng) == db.SCHEMA_VERSION and db.missing_columns(eng) == []
+    with session_scope(eng) as s:
+        assert picklists.place_links(s) == {"Hat 1": []}
+        assert s.get(Task, tid).place == "Hat 1"
+    eng.dispose()

@@ -35,7 +35,8 @@ class PickListsPage(Page):
         self.search = search_edit("Kategori ara…")
         self.search.changed.connect(self.refresh)
         left.body.addWidget(self.search)
-        self.table = make_table(["Kategori", "İş sayısı", "Durum"], stretch=[0])
+        self.table = make_table(["Kategori", "İş sayısı", "Durum", "Departman"], stretch=[0])
+        self.table.setColumnHidden(3, True)
         self.table.itemSelectionChanged.connect(self._show_tasks)
         left.body.addWidget(self.table, 1)
         self.hint = label("", muted=True, wrap=True)
@@ -71,6 +72,7 @@ class PickListsPage(Page):
         from ...i18n import t as _t
         self.table.horizontalHeaderItem(0).setText(_t("Birim / hat" if place else "Kategori"))
         self.right.title.setText("Bu birimdeki işler" if place else "Bu kategorideki işler")
+        self.table.setColumnHidden(3, not place)
         self.refresh()
 
     def open_with(self, kind: str | None = None, **kw):
@@ -88,17 +90,25 @@ class PickListsPage(Page):
                 rows = [dict(r, group=i) for i, g in enumerate(groups) for r in g]
             else:
                 rows = picklists.rows(s, self.kind)
+            links, depts = {}, {}
+            if self.kind == picklists.PLACE:
+                from ...services import departments
+                links, depts = picklists.place_links(s), dict(departments.names(s, active_only=False))
         rows = [r for r in rows if not q or q in picklists.key(r["name"])]
+        where = lambda n: ", ".join(depts.get(d, "?") for d in links.get(n, [])) or "Ortak (tüm departmanlar)"
         self.items = {r["name"]: r for r in rows}
         set_rows(self.table, [[Cell(r["name"], bold=not r["builtin"]), r["uses"],
                                Cell((f"Grup {r['group'] + 1}" if similar else
                                      "Hazır" if r["builtin"] else "Kullanımda" if r["active"] else "Pasif"),
-                                    "muted" if not r["active"] else None)] for r in rows],
+                                    "muted" if not r["active"] else None),
+                               Cell(where(r["name"]), None if links.get(r["name"]) else "muted")] for r in rows],
                  [r["name"] for r in rows], preserve_selection=True)
         self.hint.setText("Aynı şeyin farklı yazımları. Kalacak yazımı seçip Birleştir deyin: o değeri kullanan "
                           "işler de güncellenir." if similar else
                           "Hazır değerler değiştirilemez, pasif yapılabilir. Pasif değer yeni işlerde çıkmaz; "
-                          "kullanan işlerde kalır. Birimleri fabrika ve hatla adlandırın (örn. Fabrika 1 · Hat 2).")
+                          "kullanan işlerde kalır. Birimleri fabrika ve hatla adlandırın (örn. Fabrika 1 · Hat 2). "
+                          "Bir birimi departmana Departmanlar sayfasından bağlayın; bağlı olmayan birim tüm "
+                          "departmanlarda çıkar.")
         if similar and not rows:
             self.hint.setText("Benzer yazım bulunmadı. ✓")
         can = self.ctx.can("lists")

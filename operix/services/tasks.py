@@ -387,7 +387,8 @@ def create_task(s: Session, who: dict, *, title: str, description: str = "", cat
         raise TaskError("Planlanan bitiş tarihi girilmeli (gecikme buna göre hesaplanır)")
     t = Task(title=_clean_title(title), description=(description or "").strip()[:TEXT_MAX],
              category=picklists.canonical(s, picklists.CATEGORY, category) if category else "",
-             place=picklists.canonical(s, picklists.PLACE, place) if place else "", import_ref=import_ref[:160],
+             place=picklists.canonical(s, picklists.PLACE, place, department_id) if place else "",
+             import_ref=import_ref[:160],
              department_id=_check_dept(s, u, department_id), owner_id=_check_owner(s, owner_id),
              priority=_check_priority(priority), status=PLANNED, plan_start=plan_start, plan_end=plan_end,
              created_by=u.username, created_at=datetime.now(), updated_at=datetime.now())
@@ -425,7 +426,8 @@ def update_task(s: Session, who: dict, task_id: int, **fields) -> list[str]:
         new["category"] = picklists.canonical(s, picklists.CATEGORY, c) if c else ""
     if "place" in fields:
         c = fields["place"]
-        new["place"] = picklists.canonical(s, picklists.PLACE, c) if c else ""
+        new["place"] = (picklists.canonical(s, picklists.PLACE, c, fields.get("department_id", t.department_id))
+                        if c else "")
     if "department_id" in fields:
         new["department_id"] = (_check_dept(s, u, fields["department_id"]) if fields["department_id"] is not None
                                 else None)

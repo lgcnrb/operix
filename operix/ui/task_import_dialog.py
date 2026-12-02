@@ -74,6 +74,8 @@ class TaskImportDialog(QDialog):
         own = self.dept.findData(ctx.user.get("department_id"))
         self.dept.setCurrentIndex(max(0, own))
         self.place = PickCombo(ctx, picklists.PLACE, none_text="— birim / hat seçilmedi —")
+        self.place.set_department(self.dept.currentData())
+        self.dept.currentIndexChanged.connect(lambda *_: self.place.set_department(self.dept.currentData()))
         form.addRow("Departman", self.dept)
         form.addRow("Birim / hat", self.place)
         where.body.addLayout(form)

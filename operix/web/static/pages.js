@@ -88,6 +88,10 @@ Object.assign(L, {
   noAssignedH: "Başkasına verdiğiniz açık iş yok.", noApprove: "Onayınızı bekleyen iş yok. ✓", newB: "Yeni",
   atApproval: "onayda", unseen: "Henüz görmedi", seenAgo: "Gördü · {x}", finishedOn: "bitti {d}",
   justNow: "az önce", minAgo: "{n} dk önce", hourAgo: "{n} sa önce", dayAgo: "{n} gün önce",
+  unitsCard: "Birimler / hatlar", pickDept: "Departman seçin", nUnits: "{n} birim", sharedWith: "Ortak olduğu",
+  pickUnit: "— birim / hat seçin —", addUnit: "Ekle", newUnit: "Yeni birim / hat", removeUnit: "Departmandan çıkar",
+  unitsHint: "Yeni birim bu departmana eklenir. Hiçbir departmana bağlı olmayan birim tüm departmanlarda ortak kullanılır. Çıkarmak işlere dokunmaz.",
+  unitH: "Birim", deptH: "Departman", sharedAll: "Ortak (tüm departmanlar)",
   pushOn: "Masaüstü bildirimlerini aç", pushTip: "Tarayıcı açıkken yeni iş atandığında Windows bildirimi de çıkar",
 });
 
@@ -374,8 +378,16 @@ async function taskForm(task, preset = {}) {
   const prio = sel(opt.priorities.map(p => [p.key, tr(p.label)]), x.priority || "NORMAL");
   const cats = [...opt.categories]; if (x.category && !cats.includes(x.category)) cats.push(x.category);
   const cat = sel([["", t("noCat")], ...cats.map(c => [c, tr(c)])], x.category || "");
-  const plc = [...opt.places]; if (x.place && !plc.includes(x.place)) plc.push(x.place);
-  const place = sel([["", t("noPlace")], ...plc.map(c => [c, c])], x.place || preset.place || "");
+  const place = sel([]);
+  const fillPlaces = keep => {                         // the department's units / lines and the shared ones
+    const did = Number(dept.value) || null, links = opt.place_links || {};
+    const plc = opt.places.filter(n => !did || !(links[n] || []).length || links[n].includes(did));
+    if (keep && !plc.includes(keep)) plc.push(keep);
+    place.replaceChildren(...[["", t("noPlace")], ...plc.map(c => [c, c])].map(([v, l]) => h("option", { value: v, text: l })));
+    place.value = keep || "";
+  };
+  fillPlaces(x.place || preset.place || "");
+  dept.addEventListener("change", () => fillPlaces(place.value));
   const start = inp("date", x.plan_start || (task ? "" : iso(new Date())));
   const end = inp("date", x.plan_end || iso(new Date()), { required: true });
   dialog(task ? `${t("editTask")} · #${task.id}` : t("newTask"), h("div", { class: "col" }, form([[t("fTitle"), title], [t("fDesc"), desc],
@@ -587,13 +599,37 @@ ROUTES.reports = async (root, key = "department") => {
 ROUTES.departments = async root => {
   header(root, "departments", [btn(t("newDept"), "plus", "primary", () => edit(null))]);
   let d = await rd("departments");
-  const tb = table([{ t: t("deptName"), b: 1 }, { t: t("manager") }, { t: t("peopleH"), n: 1 }, { t: t("openH"), n: 1 }, { t: t("lateH"), n: 1 },
-    { t: t("totalH"), n: 1 }, { t: t("status") }], [], { select: "single", onOpen: id => edit(d.rows.find(x => x.id === id)) });
+  let cur = null;
+  const units = table([{ t: t("placeH"), b: 1 }, { t: t("openH"), n: 1 }, { t: t("sharedWith") }], [], { select: "single" });
+  const uTitle = h("b", { text: t("unitsCard") }), uSub = h("div", { class: "sub", text: t("pickDept") });
+  const uPick = sel([]);
+  const fillPick = () => uPick.replaceChildren(...[["", t("pickUnit")], ...d.places.map(n => [n, n])].map(([v, l]) => h("option", { value: v, text: l })));
+  const tb = table([{ t: t("deptName"), b: 1 }, { t: t("manager") }, { t: t("peopleH"), n: 1 }, { t: t("unitH"), n: 1 }, { t: t("openH"), n: 1 }, { t: t("lateH"), n: 1 },
+    { t: t("totalH"), n: 1 }, { t: t("status") }], [], { select: "single", onOpen: id => edit(d.rows.find(x => x.id === id)), onSelect: k => showUnits(k[0]) });
+  async function showUnits(id) {
+    cur = d.rows.find(x => x.id === id) || null;
+    uTitle.textContent = cur ? `${t("unitsCard")} · ${cur.name}` : t("unitsCard");
+    const rows = cur ? await rd("department_places", { id: cur.id }).catch(e => { fail(e); return []; }) : [];
+    uSub.textContent = cur ? fill("nUnits", { n: rows.length }) : t("pickDept");
+    units.setRows(rows.map(r => ({ key: r.name, cells: [r.name, r.open, r.others.join(", ") || "—"] })));
+  }
+  const link = async (body, after) => {
+    if (!cur) return fail(new Error(t("pickDept")));
+    try { await act("place_link", { id: cur.id, ...body }); await reload(); } catch (e) { if (after) return after(e); fail(e); }
+  };
+  const newUnit = () => { const i = inp("text", "", { maxlength: 120 });
+    dialog(t("newUnit"), form([[t("placeH"), i]]), [{ text: t("save"), onclick: () => link({ new: 1, name: i.value }, async e => {
+      if (/Benzer|Similar/.test(e.message) && await ask(e.message + "\n\n" + t("similarQ"))) link({ new: 1, name: i.value, confirm: 1 }); else fail(e); }) }]); };
+  const unitsCard = card(null, null, null, h("div", { class: "hd" }, h("div", { class: "tt" }, uTitle, uSub)), units.el,
+    h("div", { class: "bar" }, uPick, btn(t("addUnit"), "plus", "primary", () => uPick.value ? link({ name: uPick.value, on: 1 }) : fail(new Error(t("pickUnit")))),
+      btn("", "plus", "", newUnit, t("newUnit"))),
+    h("div", { class: "bar" }, btn(t("removeUnit"), "x", "", () => selRow(units, name => link({ name, on: 0 })))),
+    h("p", { class: "muted small", text: t("unitsHint") }));
   const fillT = () => tb.setRows(d.rows.map(x => ({ key: x.id, cls: x.active ? "" : "dim", cells: [x.name,
-    x.manager || { node: h("span", { class: "tone-warning", text: t("none") }), v: "" }, x.people, x.open,
+    x.manager || { node: h("span", { class: "tone-warning", text: t("none") }), v: "" }, x.people, x.places || { t: "—", v: 0 }, x.open,
     { node: h("b", { class: x.overdue ? "tone-danger" : "", text: String(x.overdue) }), v: x.overdue }, x.total,
     { node: pill(x.active ? t("inUse") : t("outUse"), x.active ? "success" : ""), v: x.active ? 0 : 1 }] })), true);
-  async function reload() { d = await rd("departments"); fillT(); }
+  async function reload() { d = await rd("departments"); fillT(); fillPick(); if (cur) { tb.select(cur.id); await showUnits(cur.id); } }
   live(reload);
   function edit(x) {
     const name = inp("text", x ? x.name : "", { maxlength: 80 });
@@ -602,14 +638,15 @@ ROUTES.departments = async root => {
       h("p", { class: "muted small", text: t("mgrHint") })), [{ text: t("save"), icon: "check", onclick: async () => {
         await act("department_save", { id: x ? x.id : null, name: name.value, manager_id: mgr.value }); await reload(); } }]);
   }
-  root.append(card(null, null, null, tb.el, h("div", { class: "bar" },
+  const main = card(null, null, null, tb.el, h("div", { class: "bar" },
     btn(t("edit"), "edit", "", () => selRow(tb, id => edit(d.rows.find(x => x.id === id)))),
     btn(t("showTasks"), "check-square", "", () => selRow(tb, id => go("#/tasks/all/dept-" + id))),
     btn(t("deactivate") + " / " + t("activate"), "archive", "", () => selRow(tb, async id => {
       const x = d.rows.find(r => r.id === id);
-      try { await act("department_active", { id, active: !x.active }); await reload(); } catch (e) { fail(e); } })))));
-  root.lastChild.classList.add("fill");
-  fillT();
+      try { await act("department_active", { id, active: !x.active }); await reload(); } catch (e) { fail(e); } }))));
+  root.append(h("div", { class: "row fill" }, h("div", { class: "w3" }, main), h("div", { class: "w2" }, unitsCard)));
+  fillT(); fillPick();
+  if (d.rows.length) { tb.select(d.rows[0].id); await showUnits(d.rows[0].id); }
 };
 
 // ================================================================ Lists (task categories)
@@ -619,8 +656,11 @@ ROUTES.picklists = async (root, tab = "values", kind = "category") => {
   const d = await rd("picklists", { kind });
   const similar = tab === "similar";
   const rows = similar ? d.similar.flatMap((g, i) => g.map(r => ({ ...r, group: i }))) : d.rows;
-  const tb = table([{ t: kind === "place" ? t("placeH") : t("catH"), b: 1 }, { t: t("usesH"), n: 1 }, { t: t("status") }], rows.map(r => ({ key: r.name, cells: [kind === "place" ? r.name : tr(r.name), r.uses,
-    similar ? `${t("group")} ${r.group + 1}` : r.builtin ? t("builtin") : r.active ? t("active") : t("passive")] })), { select: "single" });
+  const place = kind === "place";
+  const tb = table([{ t: place ? t("placeH") : t("catH"), b: 1 }, { t: t("usesH"), n: 1 }, { t: t("status") }, ...(place ? [{ t: t("deptH") }] : [])],
+    rows.map(r => ({ key: r.name, cells: [place ? r.name : tr(r.name), r.uses,
+      similar ? `${t("group")} ${r.group + 1}` : r.builtin ? t("builtin") : r.active ? t("active") : t("passive"),
+      ...(place ? [(r.departments || []).join(", ") || t("sharedAll")] : [])] })), { select: "single" });
   const ed = async (body, after) => { try { await act("picklist_edit", { kind, ...body }); render(); } catch (e) { if (after) return after(e); fail(e); } };
   const nameDialog = (title, value, onSave) => { const i = inp("text", value || ""); dialog(title, form([[t("catName"), i]]), [{ text: t("save"), onclick: () => onSave(i.value) }]); };
   const bar = similar ? [btn(t("merge"), "copy", "primary", () => selRow(tb, async name => {

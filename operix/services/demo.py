@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Task
-from . import auth, departments, tasks
+from . import auth, departments, picklists, tasks
 
 PASSWORD = "Demo1234"
 USERS = [  # username, name, role, department
@@ -54,6 +54,11 @@ TASKS = {  # department → [(title, category)]
                      ("Risk analizi güncellemesi", "İş güvenliği"),
                      ("Forklift operatör belgeleri kontrolü", "Denetim / kontrol")],
 }
+# department → its units / lines (invented); a unit in two departments is shared by them (maintenance and production
+# both work on the lines)
+PLACES = {"Bakım": ["Hat 1", "Hat 2", "Pres hattı", "Mekanik atölye", "Elektrik atölye", "Yardımcı tesisler"],
+          "Üretim": ["Hat 1", "Hat 2", "Pres hattı", "Montaj"],
+          "İdari İşler": ["Ofis binası", "Yemekhane"]}
 NOTES = ["Malzeme bekleniyor, tedarikçiden termin alındı.", "Yarısı tamamlandı, kalan kısım hafta sonu yapılacak.",
          "Ekiple görüşüldü, plan uygun.", "Ek iş çıktı; süre uzayabilir.", "Fotoğraflar eklendi."]
 
@@ -84,9 +89,14 @@ def seed_demo(s: Session, seed: int = 7) -> dict:
     # (state, plan start offset, plan length) — around today, so every list has something
     plan = ["done_on_time", "done_late", "done_on_time", "overdue", "due_soon", "in_progress", "waiting", "planned",
             "cancelled", "done_on_time", "overdue_planned", "in_progress"]
+    for dept, units in PLACES.items():
+        for unit in units:
+            picklists.canonical(s, picklists.PLACE, unit, depts[dept])
+            picklists.link_place(s, unit, depts[dept], True, "sistem")
     for dept, items in TASKS.items():
         mgr = me[managers[dept]]
         people = staff[dept] or [managers[dept]]
+        units = PLACES.get(dept, [])
         for i, (title, cat) in enumerate(items):
             state = plan[(i + len(dept)) % len(plan)]
             owner = me[people[i % len(people)]]
@@ -104,6 +114,7 @@ def seed_demo(s: Session, seed: int = 7) -> dict:
             end = start + timedelta(days=length)
             prio = rnd.choice(["NORMAL", "NORMAL", "NORMAL", "HIGH", "CRITICAL"])
             tid = tasks.create_task(s, mgr, title=title, category=cat, department_id=depts[dept],
+                                    place=units[i % len(units)] if units else "",
                                     owner_id=owner["id"], priority=prio, plan_start=start, plan_end=end,
                                     description=f"{title}. Kapsam ve yapılacaklar sorumluyla birlikte planlanmıştır.")
             n += 1

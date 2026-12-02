@@ -217,6 +217,8 @@ MIGRATIONS = [
     (1, "OPERIX first schema: departments, tasks, history, comments, files, notifications", lambda e: None),
 ]
 MIGRATIONS.append((2, "Unit / line of a task and the reference of an imported task", lambda e: _add_missing_columns(e)))
+MIGRATIONS.append((3, "Units / lines linked to the departments that work in them (none = shared by all)",
+                   lambda e: Base.metadata.create_all(e, tables=[Base.metadata.tables["place_department"]])))
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 
