@@ -1,0 +1,457 @@
+"""Desktop UI: every page in both themes, the task form and the task card through a whole flow, dashboard, calendar,
+reports, departments, lists, users, global search, notifications, the self-test — offscreen Qt with real data."""
+from datetime import date, timedelta
+
+import pytest
+from sqlalchemy import select
+
+pytest.importorskip("PyQt6")
+
+from operix.db import init_db, make_engine, session_scope  # noqa: E402
+from operix.models import Task, User  # noqa: E402
+from operix.services import auth, demo, tasks  # noqa: E402
+
+
+def _demo(tmp_path, name="d.db"):
+    eng = make_engine(f"sqlite:///{tmp_path / name}")
+    init_db(eng)
+    with session_scope(eng) as s:
+        demo.seed_demo(s)
+    return eng
+
+
+def _user(eng, username):
+    with session_scope(eng) as s:
+        return auth.user_dict(s.scalar(select(User).where(User.username == username)))
+
+
+def _window(eng, username="admin", monkeypatch=None):
+    from PyQt6.QtWidgets import QApplication
+    from operix.ui.base import Context
+    from operix.ui.main_window import MainWindow
+    if monkeypatch is not None:
+        monkeypatch.setattr(MainWindow, "_startup_audit", lambda _self: None)
+    w = MainWindow(Context(eng, _user(eng, username)), QApplication.instance())
+    w.resize(1400, 900)
+    w.show()
+    return w
+
+
+def test_table_refresh_preserves_record_selection_only_when_it_still_matches():
+    from PyQt6.QtCore import Qt
+    from operix.ui.base import make_table, selected_key, set_rows
+
+    table = make_table(["İş"], sort=(0, Qt.SortOrder.AscendingOrder))
+    set_rows(table, [["Alpha"], ["Bravo"]], [11, 22], preserve_selection=True)
+    table.selectRow(1)
+    assert selected_key(table) == 22
+    set_rows(table, [["Alpha"], ["Aardvark"]], [11, 22], preserve_selection=True)
+    assert selected_key(table) == 22 and table.selectedItems()[0].row() == 0
+    set_rows(table, [["Alpha"]], [11], preserve_selection=True)
+    assert selected_key(table) is None
+
+
+def test_desktop_theme_contrast_and_native_palette():
+    from PyQt6.QtGui import QPalette
+    from PyQt6.QtWidgets import QApplication
+    from operix.ui.theme import ACCENTS, THEMES, T, apply_theme, contrast
+
+    app = QApplication.instance()
+    previous, accent = T.name, T.c.get("accent", "mavi")
+    try:
+        for theme, _ in THEMES:
+            for color in ACCENTS if theme in ("light", "dark") else ("mavi",):
+                apply_theme(app, theme, color)
+                c = T.c
+                for foreground, background in (
+                    ("faint", "surface2"), ("muted", "bg"), ("primary", "surface"),
+                    ("on_primary", "primary"), ("on_primary", "primary_hover"), ("text", "selection"),
+                    ("success", "success_soft"), ("warning", "warning_soft"), ("danger", "danger_soft"),
+                ):
+                    assert contrast(c[foreground], c[background]) >= 4.5, (theme, color, foreground, background)
+                assert app.palette().color(QPalette.ColorRole.Base).name().lower() == c["surface"].lower()
+    finally:
+        apply_theme(app, previous, accent)
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_all_pages_open(tmp_path, theme, monkeypatch):
+    from PyQt6.QtWidgets import QApplication
+    from operix.ui.main_window import NAV
+    from operix.ui.theme import apply_theme
+    app = QApplication.instance()
+    apply_theme(app, theme)
+    eng = _demo(tmp_path)
+    try:
+        w = _window(eng, monkeypatch=monkeypatch)
+        for key, *_ in NAV:
+            w.go(key)
+            app.processEvents()
+            assert w.current in (key, "users", "settings")      # hosted pages open inside their host
+            w.grab()
+        assert w.nav_badges["tasks"].property("count") >= 1     # overdue tasks
+        assert not w.alert.isVisibleTo(w)                       # the banners belong to the dashboard only
+        w.go("dashboard")
+        assert w.alert_boxes["overdue"].isVisibleTo(w) and w.alert_boxes["waiting"].isVisibleTo(w)
+        w.close()
+    finally:
+        apply_theme(app, "light")
+        eng.dispose()
+
+
+@pytest.mark.parametrize("username, visible, hidden", [
+    ("ali.k", {"dashboard", "tasks", "calendar"}, {"reports", "departments", "picklists", "users", "settings"}),
+    ("bakim.mudur", {"dashboard", "tasks", "calendar", "reports", "picklists"}, {"departments", "users", "settings"}),
+    ("yonetim", {"dashboard", "tasks", "calendar", "reports", "audit_log"}, {"departments", "picklists", "users"}),
+    ("admin", {"departments", "users", "settings", "picklists"}, set()),
+])
+def test_role_navigation(tmp_path, monkeypatch, username, visible, hidden):
+    eng = _demo(tmp_path)
+    try:
+        w = _window(eng, username, monkeypatch)
+        assert visible <= set(w.nav_buttons) and not hidden & set(w.nav_buttons)
+        w.close()
+    finally:
+        eng.dispose()
+
+
+def test_dashboard_numbers_and_navigation(tmp_path, monkeypatch):
+    from PyQt6.QtWidgets import QApplication
+    eng = _demo(tmp_path)
+    try:
+        w = _window(eng, monkeypatch=monkeypatch)
+        page = w.pages["dashboard"]
+        sm = page._sum
+        assert page.kpis["total"].value.text() == str(sm["total"])
+        assert sm["total"] == sm["done"] + sm["ongoing"] + sm["overdue"] + sm["cancelled"]
+        assert page.att_list.count() >= 1 and "Geciken" in page.att_seg.buttons["overdue"].text()
+        page.att_seg.set_current("waiting")
+        page.kpis["overdue"].mousePressEvent(None)                 # card → the overdue list
+        QApplication.instance().processEvents()
+        assert w.current == "tasks" and w.pages["tasks"].seg.current == "overdue"
+        assert all(r["overdue"] for r in w.pages["tasks"].rows)
+        w.close()
+    finally:
+        eng.dispose()
+
+
+def test_task_form_and_card_through_the_whole_flow(tmp_path, monkeypatch):
+    """Manager opens a task in the form → staff starts, reports progress, completes (waiting for approval) →
+    the manager returns it, then approves; every step is in the card's history; the staff sees no approve button."""
+    from PyQt6.QtWidgets import QApplication
+    from operix.ui import task_dialogs as td
+    from operix.ui.base import Context
+    app = QApplication.instance()
+    monkeypatch.setattr(td, "FILES_DIR", tmp_path / "f", raising=False)
+    monkeypatch.setattr(tasks, "FILES_DIR", tmp_path / "files")
+    eng = _demo(tmp_path)
+    try:
+        mgr, ali = Context(eng, _user(eng, "bakim.mudur")), Context(eng, _user(eng, "ali.k"))
+        form = td.TaskFormDialog(mgr)
+        assert form.dept.count() == 1                               # a manager: only the own department
+        form.title.setText("Pres 2 kamera montajı")
+        form.owner.setCurrentIndex(form.owner.findData(ali.user["id"]))
+        form.priority.setCurrentIndex(form.priority.findData("HIGH"))
+        form.end.setDate(form.end.date().addDays(5))
+        form.save()
+        assert form.result() and form.task_id
+        tid = form.task_id
+        # answers of the action windows (no modal windows in the tests)
+        answers = {}
+
+        def fake_exec(self):
+            a = answers.pop(self.windowTitle(), {})
+            if "note" in a:
+                self.note.setPlainText(a["note"])
+            if "progress" in a:
+                self.slider.setValue(a["progress"])
+            return 1
+        monkeypatch.setattr(td.AskDialog, "exec", fake_exec)
+        card = td.TaskDialog(ali, tid)
+        names = lambda c: {c.act_row.itemAt(i).widget().text().strip() for i in range(c.act_row.count())
+                           if c.act_row.itemAt(i).widget()}
+        assert {"Başlat", "Tamamlandı"} <= names(card) and "Onayla" not in names(card) and "Düzenle" not in names(card)
+        card.start()
+        answers["İlerleme"] = {"progress": 60, "note": "Kablolar çekildi"}
+        card.set_progress()
+        card.note_edit.setText("Kamera geldi")
+        card.add_note()
+        src = tmp_path / "foto.jpg"
+        src.write_bytes(b"\xff\xd8\xff" + b"0" * 50)
+        from PyQt6.QtWidgets import QFileDialog
+        monkeypatch.setattr(QFileDialog, "getOpenFileNames", lambda *a, **k: ([str(src)], ""))
+        card.add_file()
+        card.complete()
+        assert card.t["status"] == tasks.WAITING and card.changed
+        assert card.files.rowCount() == 1 and card.notes.count() == 2
+        mcard = td.TaskDialog(mgr, tid)
+        assert {"Onayla", "Geri gönder"} <= names(mcard)
+        answers["Geri gönder"] = {"note": "Açı ayarı eksik"}
+        mcard.send_back()
+        assert mcard.t["status"] == tasks.IN_PROGRESS
+        card.reload()
+        card.complete()
+        mcard.reload()
+        mcard.approve()
+        assert mcard.t["status"] == tasks.DONE and mcard.t["approved_by"] == "bakim.mudur"
+        fields = {mcard.hist.item(r, 2).text() for r in range(mcard.hist.rowCount())}
+        assert {"İş oluşturuldu", "Durum", "İlerleme", "Not eklendi", "Dosya eklendi", "Geri gönderildi",
+                "Onaylandı"} <= fields
+        assert "Yeniden aç" in names(mcard)
+        for c in (card, mcard):
+            c.close()
+        app.processEvents()
+        with session_scope(eng) as s:
+            assert s.get(Task, tid).status == tasks.DONE and tasks.integrity(s) == []
+    finally:
+        eng.dispose()
+
+
+def test_tasks_page_views_filters_and_export(tmp_path, monkeypatch):
+    from PyQt6.QtWidgets import QFileDialog
+    from openpyxl import load_workbook
+    eng = _demo(tmp_path)
+    try:
+        w = _window(eng, monkeypatch=monkeypatch)
+        w.go("tasks", {"view": "all"})
+        page = w.pages["tasks"]
+        total = page.table.rowCount()
+        assert total == len(page.rows) and "Tümü" in page.seg.buttons["all"].text()
+        page.f_prio.setCurrentIndex(page.f_prio.findData("HIGH+"))
+        assert 0 < page.table.rowCount() < total and all(r["priority"] != "NORMAL" for r in page._visible_rows())
+        page.clear_filters()
+        page.search.setText("kompresör")
+        page._fill()
+        assert page.table.rowCount() == 1
+        path = tmp_path / "isler.xlsx"
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(path), ""))
+        monkeypatch.setattr(w.ctx, "save_file", lambda write, _m: write() or True)
+        page.export()
+        book = load_workbook(path, read_only=True)
+        assert len(list(book["İşler"].values)) == 2 and "Özet" in book.sheetnames
+        book.close()
+        w.go("tasks", {"view": "mine"})
+        assert page.seg.current == "mine" and page.rows == []        # the administrator owns no task
+        w.close()
+    finally:
+        eng.dispose()
+
+
+def test_calendar_reports_departments_and_lists(tmp_path, monkeypatch):
+    from PyQt6.QtWidgets import QApplication, QFileDialog
+    app = QApplication.instance()
+    eng = _demo(tmp_path)
+    try:
+        w = _window(eng, monkeypatch=monkeypatch)
+        w.go("calendar")
+        cal = w.pages["calendar"]
+        assert cal.gantt.rows and any(r["overdue"] for r in cal.gantt.rows)
+        for mode in ("week", "quarter", "month"):
+            cal.seg.set_current(mode)
+            cal.gantt.grab()
+        cal._move(1)
+        cal._today()
+        opened = []
+        cal.gantt.opened.disconnect()                     # the real slot opens the (modal) task card
+        cal.gantt.opened.connect(opened.append)
+        cal.gantt.mouseDoubleClickEvent(type("E", (), {"position": lambda self: type("P", (), {
+            "y": lambda _s: cal.gantt.HEAD_H + 5})()})())
+        assert opened == [cal.gantt.rows[0]["id"]]
+        w.go("reports")
+        rep = w.pages["reports"]
+        for key in ("department", "owner", "category", "variance"):
+            rep.seg.set_current(key)
+            app.processEvents()
+            assert rep.table.rowCount() > 0, key
+        path = tmp_path / "rapor.xlsx"
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(path), ""))
+        monkeypatch.setattr(w.ctx, "save_file", lambda write, _m: write() or True)
+        rep.export()
+        assert path.exists()
+        w.go("departments")
+        dep = w.pages["departments"]
+        assert dep.table.rowCount() == 4
+        w.go("picklists")
+        pl = w.pages["picklists"]
+        assert pl.table.rowCount() >= 10
+        pl.table.selectRow(0)
+        pl.seg.set_current("similar")
+        w.close()
+    finally:
+        eng.dispose()
+
+
+def test_users_page_with_department_and_email(tmp_path, monkeypatch):
+    from PyQt6.QtWidgets import QMessageBox
+    from operix.ui.base import Context
+    from operix.ui.dialogs import UserDialog
+    from operix.ui.pages.users import UsersPage
+    eng = _demo(tmp_path)
+    try:
+        ctx = Context(eng, _user(eng, "admin"))
+        dlg = UserDialog(ctx)
+        dlg.username.setText("yeni.kisi")
+        dlg.full.setText("Yeni Kişi")
+        dlg.pw.setText("Gecici1234")
+        dlg.dept.setCurrentIndex(1)
+        dlg.email.setText("yeni@ornek.com")
+        dlg.save()
+        assert dlg.result()
+        page = UsersPage(ctx)
+        page.show()
+        page.refresh()
+        users = {u["username"]: u for u in page.users.values()}
+        assert users["yeni.kisi"]["email"] == "yeni@ornek.com" and users["yeni.kisi"]["department"]
+        assert users["ali.k"]["open_tasks"] >= 1
+        rows = {page.utable.item(r, 0).text().split()[0]: r for r in range(page.utable.rowCount())}
+        page.utable.selectRow(rows["ali.k"])
+        monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+        page.delete()                                                     # has tasks: refused, deactivate instead
+        page.refresh()
+        assert "ali.k" in {u["username"] for u in page.users.values()}
+        assert page.d_activity.count() >= 1
+        for key in ("roles", "audit", "users"):
+            page.seg.set_current(key)
+        page.close()
+    finally:
+        eng.dispose()
+
+
+def test_global_search_finds_tasks_people_and_departments(tmp_path, monkeypatch):
+    eng = _demo(tmp_path)
+    try:
+        w = _window(eng, monkeypatch=monkeypatch)
+        gs = w.search
+        gs.RECENT_KEY = "test/search_recent"
+        titles = [h[0] for h in gs.search("kompresör")]
+        assert any("Kompresör" in t for t in titles)
+        assert any(h[3] == "tasks" and "owner_id" in h[4] for h in gs.search("ali koç"))
+        assert any(h[3] == "tasks" and "department_id" in h[4] for h in gs.search("idari"))
+        assert any(h[0] == "Yeni iş" for h in gs.search("yeni iş"))
+        gs._update("")
+        assert gs.popup.isVisible()
+        w.close()
+        # staff: only his own tasks are searchable
+        w = _window(eng, "ali.k", monkeypatch)
+        mine = {h[4].get("task_id") for h in w.search.search("#") if h[3] == "tasks"} - {None}
+        with session_scope(eng) as s:
+            own = set(s.scalars(select(Task.id).where(Task.owner_id == w.ctx.user["id"])))
+        assert mine <= own and not any(h[0] == "Yeni iş" for h in w.search.search("yeni iş"))
+        w.close()
+    finally:
+        eng.dispose()
+
+
+def test_task_notifications_reach_the_bell(tmp_path, monkeypatch):
+    eng = _demo(tmp_path)
+    try:
+        with session_scope(eng) as s:
+            tasks.reminders(s)
+        w = _window(eng, "ali.k", monkeypatch)
+        assert "Size iş atandı" in {n.title for n in w.notices.items}
+        with session_scope(eng) as s:
+            note = next(n for n in tasks.notifications(s, w.ctx.user) if n["task_id"])
+        opened = []
+        monkeypatch.setattr(type(w), "go", lambda self, key, params=None: opened.append((key, params)))
+        w._open_notice(note["id"], note["task_id"])
+        assert opened == [("tasks", {"task_id": note["task_id"]})]
+        with session_scope(eng) as s:
+            assert note["id"] not in {n["id"] for n in tasks.notifications(s, w.ctx.user, unread_only=True)}
+        w.close()
+    finally:
+        eng.dispose()
+
+
+def test_kpi_and_empty_table_render():
+    from PyQt6.QtWidgets import QApplication
+    from operix.ui.base import make_table
+    from operix.ui.widgets import KpiCard
+    k = KpiCard("Deneme", "check")
+    k.set("1.250", "alt")
+    assert k.value.text() == "1.250"
+    k.set("%40,9")
+    assert k.value.text() == "%40,9"
+    t = make_table(["A", "B"])
+    t.resize(300, 200)
+    t.show()
+    QApplication.instance().processEvents()
+    assert t.grab().width() == 300
+    t.close()
+
+
+def test_no_qt_font_warnings_and_no_stray_windows(tmp_path, monkeypatch):
+    from PyQt6.QtCore import QEvent, QObject, qInstallMessageHandler
+    from PyQt6.QtWidgets import QApplication
+    from operix.ui.main_window import NAV
+    app = QApplication.instance()
+    eng = _demo(tmp_path)
+    msgs, stray = [], []
+
+    class Spy(QObject):
+        def eventFilter(self, o, e):
+            if (e.type() == QEvent.Type.Show and o.isWidgetType() and o.isWindow()
+                    and o.windowType().name in ("Widget", "Window") and type(o).__name__ != "MainWindow"):
+                stray.append(type(o).__name__)
+            return False
+    spy = Spy()
+    old = qInstallMessageHandler(lambda mode, ctx, text: msgs.append(text))
+    app.installEventFilter(spy)
+    try:
+        w = _window(eng, monkeypatch=monkeypatch)
+        for key, *_ in NAV:
+            w.go(key)
+            app.processEvents()
+            w.grab()
+        w.ctx.fail("deneme hatası", action=("Aç", lambda: None))
+        app.processEvents()
+        w.notif_panel.popup_at(w.bell)
+        w.notif_panel.grab()
+        w.notif_panel.close()
+        w.close()
+    finally:
+        app.removeEventFilter(spy)
+        qInstallMessageHandler(old)
+        eng.dispose()
+    assert not [m for m in msgs if "Point size" in m or "Pixel size" in m]
+    assert [x for x in stray if x not in ("ToastCard", "NotificationPanel")] == []
+
+
+def test_app_icon(tmp_path):
+    from operix.ui.app_icon import app_icon, write_ico
+    ic = app_icon()
+    assert not ic.isNull() and len(ic.availableSizes()) >= 5
+    assert ic.pixmap(32, 32).toImage().pixelColor(16, 16).alpha() != 0
+    assert write_ico(tmp_path / "operix.ico") and (tmp_path / "operix.ico").stat().st_size > 1000
+
+
+def test_selftest_passes(tmp_path):
+    from operix.selftest import run
+    rep = tmp_path / "st.txt"
+    assert run(str(rep)) == 0
+    text = rep.read_text(encoding="utf-8")
+    assert "SONUÇ: BAŞARILI" in text and "İş akışı" in text
+
+
+def test_selftest_result_does_not_depend_on_the_output(tmp_path, monkeypatch):
+    """The exit code is what counts: output that cannot show Turkish letters, or is closed, must not turn a good
+    result into an error, and a failed check must still be one."""
+    import io
+    import sys
+    from operix import selftest
+    rep = tmp_path / "st.txt"
+    strict = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    closed = io.StringIO()
+    closed.close()
+    for stream in (strict, closed, None):
+        monkeypatch.setattr(sys, "stdout", stream)
+        assert selftest.run(str(rep)) == 0
+    from operix.services import excel
+    monkeypatch.setattr(excel, "export_tasks", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr(sys, "stdout", strict)
+    assert selftest.run(str(rep)) == 1 and "SONUÇ: BAŞARISIZ" in rep.read_text(encoding="utf-8")
+
+
+def test_dates_in_forms_round_trip():
+    from operix.ui.task_dialogs import _pydate, _qdate
+    d = date.today() + timedelta(days=17)
+    assert _pydate(_qdate(d)) == d

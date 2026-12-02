@@ -1,0 +1,1208 @@
+# Copyright (c) 2026 Selim Birincioğlu. MIT License.
+# OPERIX — Digital Operations Management Platform. See LICENSE.
+# SPDX-License-Identifier: MIT
+"""English dictionary — user-interface texts (see i18n_en.py for the format)."""
+
+DATA = r"""
+dk || min
+Yedek sunucudaki backups/manual klasörüne kaydedilir. || The backup is saved in the server's backups/manual folder.
+Haftalık Excel raporu || Weekly Excel report
+Gönderim günü || Delivery day
+Sürüm || Version
+Sertifika parmak izi || Certificate fingerprint
+Sertifika bitişi || Certificate expiry
+Tüm oturumları kapat || End all sessions
+Sorun bulunamadı || No issues found
+Uygulama bilgileri || Application information
+Sistem bilgisi || System information
+Geçersiz ayar || Invalid setting
+Excel'e aktar || Export to Excel
+Kapat || Close
+Önem || Severity
+Ayrıntı || Detail
+{} — arka planda çalışıyor || {} — running in the background
+Aç || Open
+Çıkış (arka plan görevleri de durur) || Exit (background tasks stop too)
+Sayfa || Page
+Kayıt yok || No records
+HTML olarak kaydet… || Save as HTML…
+Sütunları sığdır || Fit columns
+Tablo || Table
+Kılavuzu kaydet || Save guide
+Satırı kopyala || Copy row
+Dosya kaydedilemedi: {} || File could not be saved: {}
+Bu sayfa nasıl kullanılır? || How to use this page?
+Tabloyu kopyala ({} satır) || Copy table ({} rows)
+Excel'e aktar… || Export to Excel…
+Oluştur || Generate
+Göster || Show
+Kaldır || Remove
+Yeni kategori || New category
+Sil || Delete
+Kaydet || Save
+Kurala uyan rastgele geçici parola üret || Generate a random temporary password that meets the rules
+Panoya kopyala || Copy to clipboard
+örn. ayse.k  (harf, rakam, . veya _ · en az 3) || e.g. jane.d  (letters, digits, . or _ · at least 3)
+Ad soyad || Full name
+Hesap aktif (giriş yapabilir) || Account active (can sign in)
+Bir sonraki girişte parolasını değiştirsin || Must change password at next sign-in
+Kullanıcı adı || Username
+Rol || Role
+Vazgeç || Cancel
+Parola sıfırla || Reset password
+En az 8 karakter, harf ve rakam · Oluştur ile üretebilirsiniz || At least 8 characters, letters and digits · use Generate
+Sıfırla || Reset
+Fotoğraf || Photo
+Kategoriler || Categories
+Ad || Name
+Kullanıcıyı düzenle || Edit user
+Yeni kullanıcı || New user
+Geçici parola || Temporary password
+{} ({}) için geçici parola || Temporary password for {} ({})
+Hesap kilitliyse kilit de açılır. Kullanıcı bir sonraki girişte yeni parolasını belirler. || If the account is locked it is unlocked too. The user sets a new password at next sign-in.
+Yeni ürün || New product
+sayı || number
+Kendi hesabınızı pasife alamazsınız || You cannot deactivate your own account
+Kullanıcı ilk girişte parolasını değiştirmek zorunda kalır. Geçici parolayı kullanıcıya güvenli bir yoldan iletin. || The user must change the password at first sign-in. Pass the temporary password to the user securely.
+Menü || Menu
+Ayar || Setting
+Kim neyi değiştirdi || Who changed what
+Veritabanı yedeği || Database backup
+Yedek al || Back up
+Parolamı değiştir || Change my password
+Hesabım || My account
+Sayfayı aç || Open page
+{} {} rapor || {} {} report
+Son kullanılanlar || Recent
+Hızlı işlemler || Quick actions
+Ortala || Center
+Görünüm || Appearance
+Firma adı || Company name
+satır || rows
+üst || top
+aşağı || down
+{} — Giriş || {} — Sign in
+Parolayı göster || Show password
+Parola değiştir || Change password
+Mevcut parola || Current password
+Sunucuya bağlanılıyor… || Connecting to the server…
+Kullanıcı adı ve parola girin. || Enter a username and password.
+Sayfa yüklenemedi || Could not load the page
+Giriş yapılıyor… || Signing in…
+Parolayı göster || Show password
+Parolayı gizle || Hide password
+İçeriğe geç || Skip to content
+Menüyü kapat || Close menu
+Dosya kaydedilemedi. Dosya Excel'de açıksa kapatın veya yazma izniniz olan başka bir klasör seçin. || Could not save the file. Close it if it is open in Excel, or choose a folder you can write to.
+Windows paketi || Windows package
+Geliştirici || Developer
+Geliştirme sürümü || Development build
+Etkin || Active
+Destek araçları || Support tools
+Veritabanı şeması || Database schema
+Açık sayfada ara || Search the current page
+Yeni parola || New password
+Yeni parola (tekrar) || New password (again)
+Parola || Password
+Parola (tekrar) || Password (again)
+Yönetici hesabı oluştur || Create administrator account
+Giriş yap || Sign in
+Parolanızı değiştirin || Change your password
+İlk kurulum || First setup
+Tekrar hoş geldiniz || Welcome back
+Yönetici hesabınızı oluşturun || Create your administrator account
+Devam etmek için hesabınızla giriş yapın || Sign in with your account to continue
+Parola tekrar || Password again
+Devam etmek için yeni bir parola belirlemelisiniz. || You must set a new password to continue.
+Yeni parolalar eşleşmiyor || The new passwords do not match
+Parolalar eşleşmiyor || Passwords do not match
+Ocak || January
+Şubat || February
+Mart || March
+Nisan || April
+Mayıs || May
+Haziran || June
+Temmuz || July
+Ağustos || August
+Eylül || September
+Ekim || October
+Kasım || November
+Aralık || December
+Tanımlar || Definitions
+Sistem || System
+Menüyü daralt / genişlet  (Ctrl+B) || Collapse / expand menu  (Ctrl+B)
+Klavye kısayolları || Keyboard shortcuts
+Kullanım kılavuzu || User guide
+Çıkış yap || Sign out
+Menüdeki sayfalara geç || Go to menu pages
+Kenar menüsünü daralt / genişlet || Collapse / expand the side menu
+Sayfayı ve uyarıları yenile || Refresh page and alerts
+Bu pencere || This window
+Okutulan / seçilen kaydı aç, formu kaydet || Open the scanned / selected entry, save the form
+Arama sonuçlarında gezin || Navigate search results
+Aramayı / açılır pencereyi kapat || Close search / popup
+Tabloda seçili satırları kopyala || Copy selected table rows
+Açık / koyu tema || Light / dark theme
+Menüyü daralt || Collapse menu
+Açık temaya geç || Switch to light theme
+Koyu temaya geç || Switch to dark theme
+Parolanız güncellendi || Your password was updated
+Sayfa ve uyarılar güncellendi || Page and alerts refreshed
+Yenilendi || Refreshed
+Yedekler yalnız bu bilgisayarda; disk bozulursa veri kaybolur. Ağ klasörü veya USB seçin. || Backups are only on this computer; if the disk fails, data is lost. Choose a network folder or USB.
+Yedek kopyası ayarlı değil || Backup copy not set up
+İşlem yapılamadı || Operation failed
+Dikkat || Attention
+şimdi || now
+{} dk önce || {} min ago
+{} sa önce || {} h ago
+Bildirimler || Notifications
+Tümü okundu || Mark all read
+Temizle || Clear
+Bildirim ayarları || Notification settings
+Bu bildirimi kaldır || Remove this notification
+{} bildirim · bu oturumda || {} notifications · this session
+Henüz bildirim yok || No notifications yet
+görevlerinin sonuçları burada listelenir. || task results are listed here.
+BUGÜN || TODAY
+DAHA ÖNCE || EARLIER
+·  {} yeni || ·  {} new
+· {} tam || · {} full
+Giriş || Sign-in
+Hatalı giriş || Failed sign-in
+Geri yükleme || Restore
+Yedek || Backup
+Kullanıcı, işlem veya ayrıntı ara… || Search user, operation or detail…
+7 gün || 7 days
+30 gün || 30 days
+1 yıl || 1 year
+Tümü || All
+Say || Count
+Geçmiş || History
+Onay bekleyenler || Pending approval
+No || No.
+Tür || Type
+{} onay bekliyor || {} awaiting approval
+{} düzeltildi || {} corrected
+{} gün gecikti || {} days overdue
+Bugün || Today
+çıkış || out
+az önce || just now
+{} gün önce || {} days ago
+Merhaba, {} || Hello, {}
+Yenile || Refresh
+Bugün işlem || Operations today
+90 gün || 90 days
+Ana || Main
+Kopya || Copies
+Ekle || Add
+Bölüm || Department
+Düzenle || Edit
+Kaynak || Source
+kullanımdan || from usage
+Kullanımda || In use
+Tüm işlemler || All operations
+{} kayıt || {} records
+Tüm kullanıcılar || All users
+{n} gün || {n} days
+Değişiklik || Change
+Fotoğraf {} || Photo {}
+Kişi || Person
+İş güvenliği || Work safety
+Açık sayfalar || Open pages
+Kullanıcının menüsünde görünen sayfalar. İşaretlenmeyen sayfa menüde çıkmaz ve açılamaz. Yönetici her sayfayı görür. || Pages in the user's menu. An unticked page is not shown and cannot be opened. Administrators see every page.
+Rol varsayılanına dön || Back to the role default
+rol varsayılanı || role default
+birim || unit
+Liste || List
+aynı cihazdan yeniden giriş || signed in again on the same device
+Başka yerde açık || Open elsewhere
+Bu kullanıcı şu anda başka bir yerde açık: {} (son etkinlik {}). Kullanıcı aynı anda yalnız bir yerden girebilir. || This user is open elsewhere right now: {} (last activity {}). A user can be signed in from one place at a time.
+Diğer oturum kapatılıp buradan girilsin mi? (Oradaki kaydedilmemiş işlem kaybolur.) || Close the other session and sign in here? (Unsaved work there is lost.)
+Kapat ve gir || Close and sign in
+Oturumunuz kapatıldı: {}. Kullanıcı aynı anda yalnız bir yerden girebilir. || Your session was closed: {}. A user can be signed in from one place at a time.
+başka bir yerden giriş yapıldı || signed in from another place
+{} girişiyle kapatıldı || closed by a {} sign-in
+süresi doldu || expired
+Masaüstü || Desktop
+Güvenli bağlantı — sertifika || Secure connection — certificate
+Profili indir || Download the profile
+Sertifikayı indir || Download the certificate
+Profili indir'e dokunun ve İzin ver deyin (Safari ile açın; Chrome indirmez). || Tap Download the profile and choose Allow (use Safari; Chrome does not download profiles).
+Ayarlar → Profil indirildi → Yükle (cihaz parolası istenir). || Settings → Profile Downloaded → Install (the device passcode is asked).
+Ayarlar → Genel → Hakkında → Sertifika Güven Ayarları → bu sertifikanın anahtarını açın. || Settings → General → About → Certificate Trust Settings → turn this certificate on.
+Safari'yi kapatıp web arayüzü adresini yeniden açın. || Close Safari and open the web UI address again.
+Sertifikayı indir'e dokunun. || Tap Download the certificate.
+Ayarlar → Güvenlik → Şifreleme ve kimlik bilgileri → Sertifika yükle → CA sertifikası → indirilen dosya. || Settings → Security → Encryption & credentials → Install a certificate → CA certificate → the downloaded file.
+Chrome'u kapatıp adresi yeniden açın. || Close Chrome and open the address again.
+Sunucunun çalıştığı bilgisayarda: Web sunucusu sayfasında Bu bilgisayara güven düğmesi yeterli. || On the computer running the server: the Trust this computer button on the Web server page is enough.
+Başka bir bilgisayarda: dosyayı açın → Sertifikayı yükle → Geçerli kullanıcı → Tüm sertifikaları aşağıdaki depolamada sakla → Güvenilen Kök Sertifika Yetkilileri. || On another computer: open the file → Install Certificate → Current User → Place all certificates in the following store → Trusted Root Certification Authorities.
+Tarayıcıyı kapatıp adresi yeniden açın. || Close the browser and open the address again.
+Dosyayı açın: Anahtar Zinciri Erişimi açılır, sertifika Giriş anahtar zincirine eklenir. || Open the file: Keychain Access opens and adds the certificate to the login keychain.
+Sertifikaya çift tıklayın → Güven → Bu sertifikayı kullanırken: Her Zaman Güven. || Double-click the certificate → Trust → When using this certificate: Always Trust.
+Giriş sayfasına dön || Back to sign-in
+Tarayıcı 'bağlantı gizli değil' mi diyor? Bu cihaza sertifikayı kurun || Browser says 'connection isn't private'? Install the certificate on this device
+Bu bilgisayara güven || Trust this computer
+Yerel sertifikayı bu Windows kullanıcısının güvenilen kök sertifikalarına ekler: bu bilgisayarın tarayıcıları artık 'bağlantı gizli değil' demez. || Adds the local certificate to this Windows user's trusted root certificates: browsers on this computer no longer say 'connection isn't private'.
+Telefonda uyarı çıkmaması için cihaz başına bir kez: || So phones show no warning, once per device:
+iPhone profili, Android / Windows / Mac dosyası. || iPhone profile, Android / Windows / Mac file.
+Önce web sunucusunu bir kez başlatın (sertifika ilk açılışta üretilir) || Start the web server once first (the certificate is made on the first start)
+Yalnız Windows'ta: diğer sistemlerde /ca sayfasındaki adımları izleyin || Windows only: on other systems follow the steps on the /ca page
+Sertifika bu bilgisayara eklendi — tarayıcıyı kapatıp yeniden açın || Certificate added to this computer — close and reopen the browser
+Sertifika eklenmedi (onay verilmedi ya da Windows izin vermedi) || Certificate not added (not confirmed, or Windows did not allow it)
+{} dk hareketsizlik: oturum kendiliğinden kapandı || {} min idle: session closed automatically
+{} gün || {} days
+firma adı: {} || company name: {}
+oturum zaman aşımı: {} dk || session timeout: {} min
+yedek kopyası klasörü: {} || backup copy folder: {}
+yedek: {} || backup: {}
+yedekten geri yükleme: {} || restore from backup: {}
+{} eklendi: {} || {} added: {}
+{} düzeltildi: {} → {} || {} corrected: {} → {}
+açıldı || started
+durduruldu || stopped
+yeniden başlatıldı || restarted
+Filtre || Filter
+Pasif || Inactive
+{n} gün gecikti || {n} days overdue
+{n} gün kaldı || {n} days left
+her {} gün || every {} days
+{} gün kaldı || {} days left
+bugün || today
+“{}” için sonuç yok — Stok kodu, üretici kodu veya ad deneyin || No results for “{}” — try a stock code, maker code or name
+tamam || OK
+Stok kodu || Stock code
+Kullanım || Usage
+Stok || Stock
+{} ay || {} months
+Fotoğraflar || Photos
+Tutar || Amount
+Listeler || Lists
+Düzelt || Correct
+Birleştir || Merge
+Benzer adlar || Similar names
+Pasif yap || Deactivate
+Listeye yeni ekle (benzer ad kontrol edilir) || Add new to the list (similar names are checked)
+Grup || Group
+Grup {} || Group {}
+aktif || active
+Listeye ekle || Add to list
+Uyarı || Warning
+Onayla || Approve
+Lisans ve sözleşmeler || Licence and agreements
+Kurulumda gösterilen metinler || The texts shown during setup
+Lisans ve Kullanım Bilgileri || Licence and Usage Information
+Kişisel Veriler (KVKK) || Personal Data (KVKK)
+Metin bulunamadı. Uygulamayı yeniden kurun. || The text was not found. Reinstall the application.
+Hatalı || With errors
+Sorun || Problem
+Aktar || Import
+Uygulama || Application
+İstatistik dönemi || Statistics period
+Sistem istatistikleri || System statistics
+API trafiği, yanıt süreleri ve bekleyen depo işleri || API traffic, response times and pending warehouse tasks
+API isteği || API requests
+Sorunlu istek || Problem requests
+Ortalama süre || Average latency
+Gözlenen uç nokta || Observed endpoints
+istek || requests
+sorunlu || with issues
+İstek dağılımı || Request volume
+Tamamlanan || Completed
+Hatalı / kesilen || Errors / interrupted
+Yol veya yöntem ara || Find path or method
+Uç noktalarda ara || Search endpoints
+Kesilen || Interrupted
+Kaydı olmayan || No recorded traffic
+Sonuç filtresi || Result filter
+En çok sorun || Most issues
+En yoğun || Most requests
+En yavaş ortalama || Highest average latency
+En uzun yanıt || Longest response
+Sıralama || Sort
+Bu seçim için istek kaydı yok. || No requests match this selection.
+Uç nokta || Endpoint
+Ort. || Avg.
+Maks. || Max.
+Şu an bekleyen işler || Pending now
+Uç nokta analizi || Endpoint analysis
+Seçili dönemde erişim günlüğüne yazılan API istekleri. Başarılı sürüm yoklamaları kapsam dışıdır. || Logged API requests for this period. Successful version polls are excluded.
+İstatistikler || Statistics
+Diğer ağ kartları (sanal ağ veya VPN olabilir): || Other network cards (may be a virtual network or VPN):
+Yeni {}: || New {}:
+Benzer kayıt var || A similar record exists
+Listede benzer kayıt var: {} || A similar record is in the list: {}
+Aynı şeyse Hayır deyip listeden onu seçin. '{}' gerçekten farklı mı, yine de eklensin mi? || If it is the same, answer No and pick it from the list. Is '{}' really different, add it anyway?
+Düzeltildi || Corrected
+Önce listeden bir satır seçin || Select a row in the list first
+— seçin — || — choose —
+Ad boş olamaz || The name cannot be empty
+'{}' zaten listede — onu seçin || '{}' is already in the list — pick it
+Benzer kayıt var: {}. Aynı şeyse onu seçin. || A similar record exists: {}. If it is the same, pick it.
+Hazır seçenekler değiştirilemez || Built-in choices cannot be changed
+Birleştirilecek başka ad seçin || Choose another name to merge
+Liste değiştirdi || Changed a list
+Değer || Value
+Açık tema || Light theme
+Koyu tema || Dark theme
+Diğer || Other
+Kategori adı || Category name
+Menüyü genişlet || Expand menu
+Merhaba, || Hello,
+Sayfalar || Pages
+hesap || accounts
+kayıt || records
+kritik || critical
+oluşturma || created
+pasif || inactive
+çek || pull
+seçili || selected
+Kat || Levels
+Şimdiki || Current
+Hesaplar, roller ve yetkiler || Accounts, roles and permissions
+Web arayüzüne girebilir || May sign in to the web UI
+İlk girişte parolasını değiştirsin || Must change the password at the first sign-in
+Hesap aktif || Account active
+Emin misiniz? || Are you sure?
+Tamam || OK
+Sayfa verisi || Page data
+Kayıt || Save
+Excel indirildi || Excel downloaded
+Kullanıcı oluşturuldu · {} || User created · {}
+Geçici parola verildi; kullanıcı ilk girişte değiştirir || Temporary password set; the user changes it at the first sign-in
+Hesabın kilidi açıldı || Account unlocked
+Başlangıç || Start
+Bitiş || End
+Excel indir || Download Excel
+ürün || products
+min || min
+Web sunucusu || Web server
+Telefon / tablet / tarayıcı erişimi: durum, açık oturumlar ve erişim kaydı || Phone / tablet / browser access: status, open sessions and access log
+Kapalı || Off
+Bu oturumda kullanılamıyor || Not available in this session
+Başlat ile açın || Turn it on with Start
+Açık oturum || Open sessions
+Bugün istek || Requests today
+{} farklı IP · {} kullanıcı || {} different IPs · {} users
+taşıma, alan, tüketim, iade, sayım || move, area, consume, return, count
+hatalı parola veya izinsiz hesap || wrong password or account without access
+Bağlantı || Connection
+Telefonda bu adresi açın veya QR'ı okutun. Port değişirse sunucu yeniden başlar. || Open this address on the phone or scan the QR. Changing the port restarts the server.
+Portu uygula || Apply port
+Kayıtlar {} gün saklanır. Sayfa dosyaları (görsel, stil) kaydedilmez. || Records are kept for {} days. Page files (images, styles) are not logged.
+Web'e giriş yapmış cihazlar. Kapatılan oturumdaki cihaz yeniden giriş yapmak zorunda kalır. || Devices signed in to the web. A device whose session is ended must sign in again.
+Oturumu kapat || End session
+Tümünü kapat || End all
+Yeniden başlat || Restart
+Başlat || Start
+Durdur || Stop
+Girişler || Sign-ins
+Hatalar || Errors
+IP, cihaz, ayrıntı ara… || Search IP, device, detail…
+Açık oturumlar || Open sessions
+Erişim kaydı || Access log
+Erişim kaydı · {} || Access log · {}
+IP adresi || IP address
+Cihaz || Device
+İstek || Requests
+Sonuç || Result
+Süre (ms) || Time (ms)
+Sunucu kapalı || Server is off
+port {} · {} sa {} dk || port {} · {} h {} min
+Sunucu kapalı. Başlat'a basın; ilk açılışta Windows güvenlik duvarı izin isterse 'Özel ağlar' için izin verin. || The server is off. Press Start; if the Windows firewall asks on first start, allow it for 'Private networks'.
+Web sunucusunu durdur || Stop the web server
+Açık oturumlar kapanır; cihazlar işlem yapamaz. Durdurulsun mu? || Open sessions end; devices cannot work. Stop it?
+Oturumları kapat || End sessions
+Bütün web oturumları kapatılsın mı? || End all web sessions?
+Önce bir oturum seçin || Select a session first
+{} oturum kapatıldı || {} sessions ended
+Web sunucusu yeniden başlatıldı || Web server restarted
+Sertifika: || Certificate:
+geçerlilik || valid until
+Sayfa açıldı || Page opened
+Giriş reddedildi (izin yok) || Sign-in refused (no access)
+Oturum yönetici tarafından kapatıldı || Session ended by an administrator
+Oturum kontrolü || Session check
+Dil dosyası || Language file
+Web girişi || Web sign-in
+Web girişi reddedildi || Web sign-in refused
+Web oturumu kapatıldı || Web session ended
+Web arayüzü || Web UI
+Uygula || Apply
+Web arayüzü açık || Web UI is on
+Web arayüzü bu oturumda kullanılamıyor || The web UI is not available in this session
+Web arayüzü başlatılamadı (port {}): {} || The web UI could not start (port {}): {}
+Masaüstü uygulamadaki kullanıcı adı ve parolanız. Web izni Kullanıcılar ekranından verilir. || Your user name and password from the desktop app. Web access is granted on the Users screen.
+Kamera || Camera
+parti || lot
+mevcut || available
+fark || difference
+Sonuç yok || No results
+Bağlantı hatası — sunucuya ulaşılamıyor || Connection error — the server cannot be reached
+Yükleniyor… || Loading…
+açan || opened by
+Bu hesabın web erişimi yok — yöneticiden Kullanıcılar ekranında izin isteyin || This account has no web access — ask an administrator to allow it on the Users screen
+Oturum yok veya süresi doldu — yeniden giriş yapın || No session or it has expired — sign in again
+İstek reddedildi || Request refused
+İstek çok büyük || Request too large
+Geçersiz istek || Invalid request
+Bulunamadı || Not found
+Sunucu hatası — ayrıntı uygulama günlüğünde || Server error — details are in the app log
+Web arayüzüne girebilir (telefon / tablet / tarayıcı) || May sign in to the web UI (phone / tablet / browser)
+Ayarlar → Web arayüzü açıkken bu kullanıcı tarayıcıdan aynı yetkilerle giriş yapabilir || While Settings → Web UI is on, this user can sign in from a browser with the same permissions
+Yer || Place
+Not (isteğe bağlı) || Note (optional)
+{} kaydedildi || {} saved
+girişte || in receiving
+ana || main
+İptal et || Cancel order
+kapatılsın || be closed
+{} {} mı? || Should {} {}?
+kapatıldı || closed
+iptal edildi || cancelled
+Pasife al || Deactivate
+Tüm kategoriler || All categories
+Aktifleştir || Activate
+Hesapla || Calculate
+gün || days
+Günlük || Daily
+Veri ve yedek || Data and backup
+Bildirim ve arka plan || Notifications and background
+Destek || Support
+Hakkında || About
+Çalışma ortamı || Runtime
+Arayüz, yazdırma, SVG || UI, printing, SVG
+Veritabanı erişimi || Database access
+Kamu malı || Public domain
+Excel içe / dışa aktarma || Excel import / export
+Simgeler || Icons
+Tema ve vurgu rengi bu bilgisayarda hatırlanır || Theme, accent colour and language are remembered on this computer
+Tema || Theme
+Bu tema kendi vurgu rengini kullanır || This theme uses its own accent colour
+Vurgu rengi || Accent colour
+Office: Word'ün mavi düzeni · VS Açık / Koyu: Visual Studio'nun renk düzeni. Üst çubuktaki ay / güneş düğmesi açık ↔ koyu karşılığına geçer. || Office: Word's blue scheme · VS Light / Dark: Visual Studio's colour scheme. The moon / sun button in the top bar switches to the light ↔ dark counterpart.
+Animasyonlar (sayfa geçişi, grafik ve sayaçlar) || Animations (page transitions, charts and counters)
+Veri tutarlılığı || Data consistency
+Yedekleme || Backup
+Her gün ilk açılışta (ve arka planda) otomatik yedek alınır, son 14 gün saklanır || An automatic backup is taken at the first launch each day (and in the background); the last 14 days are kept
+Şimdi yedek al… || Back up now…
+Yedekten geri yükle… || Restore from backup…
+Veri klasörünü aç || Open data folder
+Veri klasörü: {} || Data folder: {}
+Yedek kopyası (ikinci konum) || Backup copy (second location)
+Etkin (ayarlanan saatten sonra gönderilir; pencere kapalıyken arka planda da) || Enabled (after the set time; also while the window is closed)
+örn. smtp.office365.com, smtp.gmail.com || e.g. smtp.office365.com, smtp.gmail.com
+Kullanıcı (genelde e-posta adresi) || User (usually the email address)
+Parola / uygulama parolası || Password / app password
+Gönderen (boşsa kullanıcı) || Sender (user if empty)
+Deneme gönder || Send test
+Arka planda çalışma || Running in the background
+Pencere kapatılınca bildirim alanında çalışmaya devam et (oturum kapanır) || Keep running in the notification area after closing (signs out)
+Windows açılınca arka planda başlat (giriş penceresi açılmaz) || Start in the background when Windows starts (no sign-in window)
+Sorun bildirirken sistem bilgisini veya destek paketini gönderin || When reporting a problem, send the system info or a support pack
+Sistem bilgisini kopyala || Copy system info
+Destek paketi oluştur… || Create support pack…
+İşlem günlüğünü aç || Open operation log
+Sık karşılaşılanlar || Common issues
+Sürüm {} || Version {}
+Şema {} || Schema {}
+GitHub sayfası || GitHub page
+Klasör seç… || Choose folder…
+Şimdi kontrol et || Check now
+Teknik bilgi || Technical info
+Açık kaynak bileşenler || Open source components
+Bu uygulama aşağıdaki açık kaynak yazılımlarla geliştirilmiştir || This application is built with the following open source software
+Otomatik yedek: her gün ilk açılışta alınır, son 14 gün saklanır. Son: {} || Automatic backup: taken at the first launch each day, last 14 days kept. Last: {}
+Son gönderim: {}. Parola Windows kullanıcınıza özel şifreli saklanır. || Last sent: {}. The password is stored encrypted for your Windows user.
+Son kontrol: {} · 15 dakikada bir. Hemen çalıştırmak: simge → Şimdi kontrol et · kapatmak: simge → Çıkış. || Last check: {} · every 15 minutes. To run now: icon → Check now · to quit: icon → Exit.
+Yedek kopyası klasörü (ağ klasörü / USB) || Backup copy folder (network folder / USB)
+E-posta ayarları kaydedildi || Email settings saved
+Deneme e-postası gönderildi: {} || Test email sent: {}
+E-posta || Email
+Yedek klasörü || Backup folder
+Yedek alındı: {} || Backup taken: {}
+Sistem bilgisi panoya kopyalandı || System info copied to clipboard
+Destek paketi || Support pack
+Veritabanıyla || With database
+Veritabanı olmadan || Without database
+Destek paketi oluşturuldu || Support pack created
+Geri yüklenecek yedek || Backup to restore
+Veritabanı (*.db) || Database (*.db)
+Geri yüklendi || Restored
+Veritabanı geri yüklendi. || Database restored.
+Önceki durumun yedeği: {} || Backup of the previous state: {}
+Uygulama şimdi kapanacak. || The application will now close.
+Seçilen yedeği doğrular; mevcut durumun güvenlik yedeğini alıp yerine koyar || Verifies the selected backup; takes a safety backup of the current state and replaces it
+Şimdi kopyala || Copy now
+Sunucu || Server
+Güvenlik || Security
+Port || Port
+Saat || Time
+Gönderen || Sender
+Alıcılar || Recipients
+Şimdiki özet ayarlanan alıcılara hemen gönderilir || The current summary is sent to the recipients right away
+Yanlış işlem girdim || I entered a wrong operation
+Uygulama açılmıyor || The application does not open
+Paket || Package
+Arka plan || Background
+Klasör: <b>{}</b><br>{} || Folder: <b>{}</b><br>{}
+Kayıtlı (değiştirmek için yazın) || Saved (type to change)
+Önce yedek kopyası klasörü seçin || Choose a backup copy folder first
+Bu yedekten sonraki tüm kayıtlar geri alınır. Mevcut durumun güvenlik yedeği önce otomatik alınır. || All entries after this backup will be rolled back. A safety backup of the current state is taken automatically first.
+Geri yüklemeden sonra uygulama kapanır; yeniden açıp giriş yapın. || After restoring, the app closes; open it again and sign in.
+Devam edilsin mi? || Continue?
+gün önce || days before
+Windows başlangıç ayarı değiştirilemedi: {} || Windows startup setting could not be changed: {}
+Windows açılınca arka planda başlayacak || Will start in the background when Windows starts
+Windows açılışında başlatma kapatıldı || Start with Windows turned off
+Yedek kopyalandı: {} || Backup copied: {}
+Yedek kopyası || Backup copy
+Yedek kopyalanamadı || Backup could not be copied
+Deneme e-postası || Test email
+Yedek kullanılamaz: {} || Backup cannot be used: {}
+Geri yükleme başarısız: {} || Restore failed: {}
+henüz yok || none yet
+E-posta ayarı || Email setting
+açık || on
+kapalı || off
+Kaydedildi || Saved
+{}: {} satır || {}: {} rows
+{} {} yok || no {} {}
+Hesaplar, roller ve yetkiler, parola ve kilit işlemleri, denetim kaydı || Accounts, roles and permissions, password and lock actions, audit log
+Parola bekleyen || Awaiting password
+Kullanıcı adı veya ad soyad ara… || Search username or full name…
+Tüm roller || All roles
+Kilidi aç || Unlock
+Rol yetkileri || Role permissions
+Her rolün yapabildikleri. Kullanıcıya rol, Düzenle'den verilir. || What each role can do. A user's role is set via Edit.
+{} pasif || {} inactive
+{} silindi || {} deleted
+Son giriş || Last sign-in
+Son etkinlik || Recent activity
+Kilidi aç ile açılır || Unlocked with Unlock
+kilitli hesap yok || no locked accounts
+ilk girişte parola belirleyecek || will set a password at first sign-in
+Kullanıcı seçin || Select a user
+Ayrıntı ve son etkinlik burada görünür. || Details and recent activity appear here.
+Henüz etkinlik yok || No activity yet
+Önce bir kullanıcı seç || Select a user first
+Kullanıcı kaydedildi || User saved
+{} için parola sıfırlandı; ilk girişte değiştirecek || Password reset for {}; they will change it at first sign-in
+{} hesabının kilidi açıldı || Account {} unlocked
+{} ({}) kalıcı olarak silinsin mi? || Permanently delete {} ({})?
+Stok işlemi yapmış hesaplar silinemez; onları pasife alın. || Accounts with stock operations cannot be deleted; deactivate them.
+Yetki || Permission
+{} · oluşturma {} · son giriş {} || {} · created {} · last sign-in {}
+· {} hatalı deneme || · {} failed attempts
+{} ({}) artık giriş yapamaz. Geçmiş kayıtları korunur. || {} ({}) can no longer sign in. Their history is kept.
+· kilit {}'e kadar || · locked until {}
+Koyu || Dark
+VS Açık || VS Light
+VS Koyu || VS Dark
+Mavi || Blue
+Turkuaz || Turquoise
+Mor || Purple
+Yeşil || Green
+Turuncu || Orange
+Ara… || Search…
+Veri yok || No data
+Bu aralıkta hareket yok || No movements in this range
+BİLGİ || INFO
+Klavye kısayolları	F1 || Keyboard shortcuts	F1
+<span style='color:{}'>⚠ Ayarlı değil</span> — yedekler yalnız bu bilgisayarda. Ağ klasörü veya USB seçin. || <span style='color:{}'>⚠ Not set up</span> — backups are only on this computer. Choose a network folder or USB.
+<span style='color:{}'>✕ Son deneme başarısız: {}</span> || <span style='color:{}'>✕ Last attempt failed: {}</span>
+{} satır || {} rows
+Teknik || Specs
+girişte {} || in receiving {}
+ay || months
+{}   ({} {}) || {}   ({} {})
+Onay || Approval
+Okut || Scan
+Oturum güvenliği || Session security
+Oturum zaman aşımı || Session timeout
+Oturum zaman aşımı kaydedildi || Session timeout saved
+Oturum kapandı || Signed out
+Dil || Language
+Dil değişti — uygulamayı yeniden başlatın || Language changed — restart the application
+Uygulamayı aç || Open the application
+Kılavuzu kaydet || Save guide
+Kontrol || Control
+Neden || Reason
+Arıza || Breakdown
+Periyodik bakım || Periodic maintenance
+Kurulum / montaj || Installation / assembly
+Yetkiniz yok: {} ({} · {}) || Not permitted: {} ({} · {})
+Kaçırılan bildirimler || Missed notifications
+Şimdi yedek al || Back up now
+Yedek alınıyor… || Backing up…
+1 saat sessize al (hata bildirimleri yine gelir) || Mute for 1 hour (errors still shown)
+Sessiz ({}'e kadar) — açmak için tıklayın || Muted (until {}) — click to unmute
+Son kontrol: {} || Last check: {}
+Son kontrol: henüz yok || Last check: not yet
+Son yedek: {} || Last backup: {}
+Son yedek: yok || Last backup: none
+Kontrol tamamlandı || Check complete
+Yedek alındı || Backup taken
+Yedek alınamadı || Backup failed
+Firma || Company
+Kenar çubuğunda ve pencere başlığında görünür (kurulumda girilen ad) || Shown in the sidebar and the window title (the name entered during setup)
+Firma adı || Company name
+Firma adı kaydedildi || Company name saved
+Klasör seç… || Choose folder…
+Veri klasörü: || Data folder:
+dosya || files
+Excel || Excel
+Genel || General
+Silme || Deleting
+Ne işe yarar || What it is for
+Yardım || Help
+Kullanım kılavuzunu aç || Open the user guide
+Hat || Line
+© 2026 {}. MIT lisansı ile sunulur. || © 2026 {}. Released under the MIT License.
+Yönetici parolanız || Your administrator password
+Parola hatalı || Wrong password
+Bu işlemi yalnız yönetici yapabilir || Only an administrator can do this
+Yükle || Load
+Geri yükle || Restore
+Veritabanı başka bir program tarafından kullanılıyor; hiçbir şey değişmedi || Another program is using the database; nothing was changed
+onay bekliyor || waiting for approval
+Aktif yap || Activate
+Metin || Text
+Yedeği sına… || Test backup…
+Sınanacak yedek || Backup to test
+Son başarılı geri yükleme provası: {} || Last successful restore test: {}
+Yedek doğrulandı || Backup verified
+Plan: {} → {} || Plan: {} → {}
+Gerçek: {} → {} || Actual: {} → {}
+#{} {} · bitiş {} || #{} {} · due {}
+#{} {} · {} tamamladı || #{} {} · completed by {}
+#{}: gerçek bitiş başlangıçtan önce || #{}: actual end before the start
+#{}: kapalı ama onaylayan yok || #{}: closed but nobody approved it
+#{}: oluşturma kaydı geçmişte yok || #{}: no creation record in the history
+#{}: plan bitişi başlangıçtan önce || #{}: planned end before the start
+#{}: tamamlandı ama gerçek bitiş tarihi yok || #{}: completed but no actual end date
+'Yeni iş' düğmesi (yalnız yönetici ve departman yöneticisi). İş tanımı, departman, sorumlu, öncelik, kategori ve plan tarihleri girilir; plan bitiş tarihi zorunludur, gecikme ona göre hesaplanır. || The 'New task' button (administrators and department managers only). Enter the task description, department, owner, priority, category and planned dates; the planned end date is required, the delay is computed from it.
+'{}' adında bir departman zaten var || A department named '{}' already exists
+'{}' zaten listede — ikisini birleştirmek için Benzer adlar bölümünü kullanın || '{}' is already in the list — use Similar spellings to merge the two
+(filtre: {} içinden) || (filter: out of {})
+(kaldırıldı) || (removed)
+(kullanım dışı) || (out of use)
+1) Yönetici işi açar: tanım, departman, sorumlu, öncelik ve tarihler. 2) Sorumlu işi başlatır, ilerlemesini ve notunu girer, fotoğraf / belge ekler. 3) Bitirince 'Tamamlandı' der ve gerçek bitiş tarihini girer. 4) Departman yöneticisi onaylar ya da nedenini yazarak geri gönderir. 5) Onaylanan iş raporlara ve arşive geçer. || 1) A manager opens the task: description, department, owner, priority and dates. 2) The owner starts it, enters progress and notes, attaches photos / documents. 3) When finished, the owner marks it 'Completed' with the actual end date. 4) The department manager approves it or returns it with a reason. 5) The approved task goes to the reports and the archive.
+OPERIX web arayüzü (yalnız yerel ağ adresleri) || OPERIX web interface (local network addresses only)
+Toplam <b>{}</b> iş · tamamlanan <b>{}</b> · geciken <b>{}</b> · iptal <b>{}</b> || Total <b>{}</b> tasks · completed <b>{}</b> · overdue <b>{}</b> · cancelled <b>{}</b>
+Toplam <b>{}</b> iş · tamamlanan <b>{}</b> · geciken <b>{}</b> · tamamlanma oranı <b>{}</b> || Total <b>{}</b> tasks · completed <b>{}</b> · overdue <b>{}</b> · completion rate <b>{}</b>
+⛔ Gecikme: || ⛔ Overdue:
+✔ Onay: || ✔ Approval:
+{} iş plan tarihini geçti{} || {} tasks are past their planned date{}
+iş plan tarihini geçti || tasks are past their planned date
+{} tamamlanan iş onayınızı bekliyor || {} completed tasks are waiting for your approval
+tamamlanan iş onayınızı bekliyor || completed tasks are waiting for your approval
+· <b>{}</b> tanesi size atanmış || · <b>{}</b> of them are assigned to you
+tanesi size atanmış || of them are assigned to you
+Aktarılacak iş yok || There are no tasks to export
+Ara: menü, iş, kişi, departman… || Search: menu, task, person, department…
+Ara: menü, iş, kişi… || Search: menu, task, person…
+Arayüz || Interface
+arayüz || interface
+Arka planda çalışmaya devam ediyor (yedek, iş hatırlatmaları, e-posta). Açmak için simgeye tıklayın; tamamen kapatmak için sağ tık → Çıkış. || Keeps running in the background (backup, task reminders, email). Click the icon to open it; right-click → Exit to close it completely.
+Arıza / onarım || Breakdown / repair
+Proje || Project
+İyileştirme || Improvement
+Eğitim || Training
+Satın alma || Purchasing
+İdari iş || Administrative work
+Denetim / kontrol || Inspection / check
+Temizlik / düzen || Cleaning / tidying
+Arşiv || Archive
+Ayarlar → Bildirim ve arka plan: e-posta etkin mi, 'herkese kendi bildirimleri' işaretli mi, kullanıcının e-posta adresi girili mi? || Settings → Notifications and background: is email switched on, is 'everyone's own notifications' ticked, does the user have an email address?
+Aynı şeyin farklı yazılışları birleştirilir; o kategoriyi kullanan işler tek yazılışa geçer. || Different spellings of the same thing are merged; the tasks using that category take the one spelling.
+Aynı şeyin farklı yazımları. Kalacak yazımı seçip Birleştir deyin: o kategoriyi kullanan işler de güncellenir. || Different spellings of the same thing. Select the spelling to keep and press Merge: the tasks using that category are updated too.
+Açık iş || Open tasks
+Açık işler || Open tasks
+Açık ve geciken iş sayısı || Number of open and overdue tasks
+Açıklama yok. || No description.
+Açılan || Opened
+Açılan ve biten işler (son 12 hafta) || Tasks opened and finished (last 12 weeks)
+BAŞARILI || PASSED
+BAŞARISIZ || FAILED
+SONUÇ: || RESULT:
+Bitiş tarihi başlangıç tarihinden önce olamaz || The end date cannot be before the start date
+Eklenen dosya kaydı değiştirilemez || An attachment record cannot be changed
+Eklenen dosya kaydı silinemez; kaldırıldı olarak işaretlenir || An attachment record cannot be deleted; it is marked removed
+Gerçekleşen bitiş tarihi girilmeden iş tamamlandı sayılamaz || A task cannot count as completed without its actual end date
+Geçersiz iş durumu veya önceliği || Invalid task status or priority
+Kapanmış iş değiştirilemez; önce yeniden açılmalı || A closed task cannot be changed; reopen it first
+Onaylayan kişi kaydedilmeden iş kapatılamaz || A task cannot be closed without recording who approved it
+İş geçmişi değiştirilemez || The task history cannot be changed
+İş geçmişi silinemez || The task history cannot be deleted
+İş notu değiştirilemez || A task note cannot be changed
+İş notu silinemez || A task note cannot be deleted
+Denetim kaydı değiştirilemez || The audit log cannot be changed
+Denetim kaydı silinemez || The audit log cannot be deleted
+İlerleme yüzdesi 0 ile 100 arasında olmalı || Progress must be between 0 and 100 percent
+İptal nedeni yazılmadan iş iptal edilemez || A task cannot be cancelled without a reason
+İş silinemez; gerekirse iptal edilir || A task cannot be deleted; cancel it if needed
+İşi olan departman silinemez; kullanımdan kaldırılır || A department with tasks cannot be deleted; take it out of use
+Bana atanan işler || Tasks assigned to me
+Başka açık oturum var: {}. Önce o oturumlar kapanmalı (Web sunucusu sayfasından kapatılabilir). || Other sessions are open: {}. They must be closed first (they can be ended on the Web server page).
+Başlangıç tarihi || Start date
+Başlık || Title
+Benzer yazım bulunmadı. ✓ || No similar spellings found. ✓
+Benzer yazımlar || Similar spellings
+Bildirim e-postası gelmiyor || Notification emails do not arrive
+Bilgisayar bu süre kullanılmazsa (klavye, fare) oturum kendiliğinden kapanır; açık bırakılan ekranda başkası işlem yapamaz || If the computer is not used for this long (keyboard, mouse), the session ends by itself; nobody else can work on a screen left open
+Bir iş geciktiği hâlde listede görünmüyor || An overdue task does not appear in the list
+Birleştirildi || Merged
+Birleştirildi ({} iş) || Merged ({} tasks)
+Biten (veya onay bekleyen) ve plan başlangıcı olan işler. Sapma = gerçekleşen süre − planlanan süre; artı değer işin planından uzun sürdüğünü gösterir. Çift tıklayınca iş açılır. || Finished (or waiting for approval) tasks with a planned start. Variance = actual duration − planned duration; a positive value means the task took longer than planned. Double-click to open the task.
+Biten her işin planlanan süresi, gerçekleşen süresi ve aradaki fark (sapma) ayrı ayrı hesaplanır. || For every finished task the planned duration, the actual duration and the difference (variance) are computed separately.
+Biten işlerin planlanan ve gerçekleşen süreleri || Planned and actual durations of the finished tasks
+Biten işlerin yüzde kaçı plan tarihinde ya da önce bitti || What percentage of the finished tasks finished on or before the planned date
+Biten ve plan başlangıcı olan işler. Sapma = gerçekleşen süre − planlanan süre. || Finished tasks with a planned start. Variance = actual duration − planned duration.
+Bitiş tarihi || End date
+Bitiş tarihi işin başladığı tarihten önce olamaz || The end date cannot be before the day the task started
+Bitiş tarihi yaklaşan işler || Tasks whose end date is near
+Bitiş tarihi yaklaşıyor || End date is near
+Bitişe {n} gün kaldı. || {n} days left until the end.
+Bitişe {} gün kaldı. || {} days left until the end.
+Bitişi yaklaşan iş yok. || No task is due soon.
+Bitişi yaklaşan işler || Tasks due soon
+Bu aralıkta iş yok || No tasks in this period
+Bu bilgisayar için · yedek, yedek kopyası, iş hatırlatmaları, e-posta ve tutarlılık nöbeti pencere kapalıyken de sürer || For this computer · backup, backup copy, task reminders, email and the consistency watch go on while the window is closed
+Bu departmanın açık işleri || This department's open tasks
+Bu dosya OPERIX veritabanı değil || This file is not an OPERIX database
+Bu dosya türü eklenemez ({}). İzin verilenler: fotoğraf, PDF, Office, metin, zip, çizim || This file type cannot be attached ({}). Allowed: photos, PDF, Office, text, zip, drawings
+Bu durumdaki işin ilerlemesi değiştirilemez || The progress of a task in this status cannot be changed
+Bu iş tamamlanmaya uygun durumda değil || This task cannot be completed in its current status
+Bu işe dosya ekleme yetkiniz yok || You may not attach files to this task
+Bu işe not ekleme yetkiniz yok || You may not add notes to this task
+Bu işi geri gönderme yetkiniz yok || You may not return this task
+Bu işi iptal etme yetkiniz yok || You may not cancel this task
+Bu işi onaylama yetkiniz yok || You may not approve this task
+Bu işi yalnız sorumlusu veya yöneticisi başlatabilir || Only the task's owner or manager can start it
+Bu işi yalnız sorumlusu veya yöneticisi tamamlayabilir || Only the task's owner or manager can complete it
+Bu işi yeniden açma yetkiniz yok || You may not reopen this task
+Bu işin planını değiştirme yetkiniz yok || You may not change this task's plan
+Bu kategorideki işler || Tasks in this category
+Bu kategorileri kullanan işler de güncellenir. Devam edilsin mi? || The tasks using these categories are updated too. Continue?
+Bu kişinin açık işleri || This person's open tasks
+Bu süzgeçte kayıt yok || No records for this filter
+Bugün bitmeli. || Due today.
+bugün bitmeli || due today
+Bölümler || Sections
+Departman adı en az 2 karakter olmalı || The department name must be at least 2 characters
+Departman bazlı iş performansı || Task performance by department
+Departman bulunamadı || Department not found
+Departman bulunamadı veya kullanımda değil || Department not found or out of use
+Departman değiştirdi || Changed a department
+Departman yöneticisi || Department manager
+Departman yöneticisi, rolü 'Departman yöneticisi' veya 'Sistem yöneticisi' olan biri olmalı || The department manager must have the role 'Department manager' or 'System administrator'
+Departman yönetimi || Department management
+Departmanı düzenle || Edit department
+Destek paketi: sistem bilgisi, işlem günlükleri ve hata kayıtları. Veritabanı kopyası isteğe bağlıdır; kopyada parola özetleri silinir. || Support pack: system information, operation logs and error records. A copy of the database is optional; password hashes are removed from the copy.
+Değiştirilemeyen alan: || Field that cannot be changed:
+Değiştirilemez || Cannot be changed
+Dijital Operasyon Yönetim Platformu || Digital Operations Management Platform
+Dijital iş, görev ve proje takip platformu || Digital job, task and project tracking platform
+Dikkat gerektiren işler || Tasks needing attention
+Dosya / fotoğraf ekle || Attach file / photo
+Dosya boş || The file is empty
+Dosya diskte bulunamadı (yedekten geri yüklenebilir) || The file was not found on disk (it can be restored from a backup)
+Dosya kaldırıldı || File removed
+Dosya listeden kaldırılsın mı? Kayıt ve dosya geçmiş için saklanır. || Remove the file from the list? The record and the file are kept for the history.
+Dosya okunamadı || The file could not be read
+Dosya yüklendi || File uploaded
+Dosya {} MB'tan büyük olamaz || The file cannot be larger than {} MB
+Dosyayı kaldır || Remove file
+Dosyayı yalnız ekleyen veya işin yöneticisi kaldırabilir || Only whoever attached the file or the task's manager can remove it
+E-posta adresi geçersiz || Invalid email address
+Erişim || Access
+Geciken iş: {} || Overdue tasks: {}
+Geciken iş: {} · Onay bekleyen: {} || Overdue tasks: {} · Waiting for approval: {}
+Geciken işler || Overdue tasks
+Geciken işler kendiliğinden görünür || Overdue tasks show up by themselves
+Geciken işler, bitişi yaklaşanlar ve onay bekleyenler. Satıra çift tıklayınca iş açılır. || Overdue tasks, tasks due soon and tasks waiting for approval. Double-click a row to open the task.
+Gecikme (gün) || Delay (days)
+Gecikme plan bitiş tarihinden hesaplanır; işin plan bitiş tarihini ve durumunu kontrol edin. || The delay is computed from the planned end date; check the task's planned end date and status.
+Genel arama (menü, iş, kişi, departman) || Global search (menu, task, person, department)
+Geri gönder || Return
+Geri gönderildi || Returned
+Geri gönderildi: || Returned:
+Geri gönderme nedenini yazın || Write the reason for returning it
+Gerçek (gün) || Actual (days)
+Gerçek başlangıç || Actual start
+Gerçek bitiş || Actual end
+Gerçek bitiş tarihi zorunludur. || The actual end date is required.
+Gerçek süre || Actual duration
+Gerçek süre (gün) || Actual duration (days)
+Geç biten || Finished late
+Geçersiz görünüm || Invalid view
+Geçersiz tarih aralığı || Invalid date range
+Geçersiz öncelik || Invalid priority
+Giriş / çıkış, kullanıcı ve yetki değişiklikleri, departman ve liste değişiklikleri, ayarlar. İşlerdeki değişiklikler her işin kendi geçmişindedir. || Sign-in / sign-out, user and permission changes, department and list changes, settings. Changes to tasks are in each task's own history.
+Giriş, kullanıcı, departman, liste ve ayar değişiklikleri · silinemez, değiştirilemez || Sign-ins, user, department, list and setting changes · cannot be deleted or changed
+Görünen liste, özet sayfasıyla birlikte Excel'e aktarılır. || The visible list is exported to Excel together with a summary sheet.
+Görünüm ve dil, iş kuralları (yaklaşan iş için kaç gün önce uyarılsın), yedekleme ve geri yükleme, e-posta bildirimleri, arka planda çalışma, web sunucusu, destek. || Appearance and language, task rules (how many days before a due task is flagged), backup and restore, email notifications, running in the background, web server, support.
+Görünüm, iş kuralları, yedekleme, bildirimler ve destek || Appearance, task rules, backup, notifications and support
+Görünümler || Views
+Gösterge || Indicator
+Günlük yedek ve işlere eklenen dosyalar ağ klasörüne / USB'ye de kopyalanır. Son 30 yedek ve son 12 ayın birer yedeği tutulur; kopyalanan dosyalar silinmez. || The daily backup and the task attachments are also copied to a network folder / USB. The last 30 backups and one backup of each of the last 12 months are kept; copied files are never deleted.
+Günlük özet gönderildi || Daily summary sent
+Günlük özet gönderilemedi || The daily summary could not be sent
+Günlük özetin alıcıları, virgülle: mudur@ornek.com, sef@ornek.com || Recipients of the daily summary, comma-separated: manager@example.com, chief@example.com
+Haftalık Excel raporu da gönder (tüm işler ve özet) || Also send a weekly Excel report (every task and a summary)
+Haftalık akış || Weekly flow
+Haftalık rapor ekte. Toplam {} iş, tamamlanan {}, geciken {}, iptal {}. || The weekly report is attached. Total {} tasks, completed {}, overdue {}, cancelled {}.
+Haftalık rapor gönderildi || Weekly report sent
+Haftalık rapor gönderilemedi || The weekly report could not be sent
+Haftalık, aylık veya üç aylık görünüm; oklarla ileri geri gidin, 'Bugün' ile dönün. Departman ve sorumlu seçerek daraltın. || Two-week, monthly or three-month view; move back and forth with the arrows, return with 'Today'. Narrow it by department and owner.
+Hazır || Built-in
+Hazır kategoriler değiştirilemez, pasif yapılabilir. Pasif kategori yeni işlerde çıkmaz; kullanan işlerde kalır. || Built-in categories cannot be changed but can be made inactive. An inactive category is not offered for new tasks; the tasks using it keep it.
+Henüz iş yok. 'Yeni iş' ile ilk işi açın. || No tasks yet. Open the first one with 'New task'.
+Henüz not yok. || No notes yet.
+Her departman / kişi için toplam, tamamlanan, devam eden, geciken ve iptal edilen iş sayısı; tamamlanma ve zamanında bitirme oranı, toplam gecikme günü. || For every department / person: total, completed, ongoing, overdue and cancelled tasks; completion and on-time rates, total days of delay.
+Her iş bir satır: açık renkli çubuk planlanan, koyu çubuk gerçekleşen süredir. Kırmızı çubuk gecikmeyi, dikey çizgi bugünü gösterir. || Each task is a row: the light bar is the planned period, the dark bar the actual one. Red shows the delay, the vertical line today.
+Her şey: kullanıcılar, departmanlar, ayarlar, yedekleme ve tüm işler. || Everything: users, departments, settings, backup and every task.
+Herkese kendi iş bildirimlerini de gönder (iş atandı, yaklaşıyor, gecikti, onaylandı…) — kullanıcının e-posta adresine || Also send everyone their own task notifications (assigned, due soon, overdue, approved…) — to the user's email address
+Hiçbir şey silinmez || Nothing is deleted
+Kalacak yazımı seçip Birleştir deyin: o kategoriyi kullanan işler de güncellenir. || Select the spelling to keep and press Merge: the tasks using that category are updated too.
+Kapsam, yapılacaklar, dikkat edilecekler (isteğe bağlı) || Scope, steps, points to watch (optional)
+Kategoriyi düzelt || Correct the category
+Kayıt bulunamadı || Record not found
+Kayıtlar silinemez ve değiştirilemez; mühür ile korunur. || Records cannot be deleted or changed; they are protected by a seal.
+Kendi departmanında iş oluşturur, sorumlu atar, takip eder; tamamlanan işi onaylar veya geri gönderir. || Creates tasks in their own department, assigns owners, follows them up; approves or returns completed tasks.
+Kendi işlerini görme ve güncelleme || Seeing and updating one's own tasks
+Kendisine atanan işleri görür; başlatır, ilerlemesini, notunu ve dosyasını ekler, tamamlandı bildirir. || Sees the tasks assigned to them; starts them, adds progress, notes and files, reports them completed.
+Kim, hangi işte, ne zaman || Who, on which task, when
+Kişi bazlı iş performansı || Task performance by person
+Kopya alınamadı: {} || The copy could not be made: {}
+Kullanıcı aynı anda yalnız bir yerden girebilir. || A user can be signed in in only one place at a time.
+Kullanıcının departmanı hangi işleri göreceğini belirler; e-posta adresine iş bildirimleri gider. || The user's department decides which tasks they see; task notifications go to their email address.
+Kullanıcıyı sil || Delete user
+Kullanım dışı || Out of use
+Kullanıma al || Put into use
+Kullanımdan kaldır || Take out of use
+Kullanımdan kaldırma || Taking out of use
+Kısa ve açık bir iş tanımı (örn. Pres 2 kamera montajı) || A short, clear task description (e.g. Press 2 camera installation)
+Listeler (iş kategorileri, yerler) || Lists (task categories, places)
+Ne yapıldı, ne kaldı (isteğe bağlı) || What was done, what is left (optional)
+Nedenini kısaca yazın || Briefly write the reason
+Neyin eksik olduğunu yazın || Write what is missing
+Not boş olamaz || The note cannot be empty
+Not yazın: ilerleme, sorun, gecikme nedeni… || Write a note: progress, a problem, the reason for a delay…
+Not yazın: ilerleme, sorun, gecikme nedeni… (Enter ile ekle) || Write a note: progress, a problem, the reason for a delay… (Enter adds it)
+OPERIX {} öz denetim · {} || OPERIX {} self-test · {}
+OPERIX.exe --selftest ile kurulumu doğrulayın; error.log ve logs/operix.log dosyalarını destek paketiyle gönderin. || Check the installation with OPERIX.exe --selftest; send error.log and logs/operix.log with the support pack.
+Oluşturan || Created by
+Onay bekleyen iş || Task waiting for approval
+Onay bekleyen işler || Tasks waiting for approval
+Onay notu (isteğe bağlı) || Approval note (optional)
+Onayınızı bekleyen iş yok. || No task is waiting for your approval.
+Oturum geçersiz: kullanıcı bulunamadı veya pasif || Invalid session: user not found or inactive
+Oturumunuz kapatıldı: {}. || Your session was ended: {}.
+Pakete sistem bilgisi, işlem günlükleri ve hata kayıtları eklenecek. || The pack will contain the system information, operation logs and error records.
+Veritabanının bir kopyası da eklensin mi? (Sorunun aynısını görmek için gerekebilir; iş kayıtlarını içerir. Parola özetleri kopyadan silinir.) || Add a copy of the database too? (It may be needed to see the same problem; it contains the task records. Password hashes are removed from the copy.)
+Parola değiştirildi || Password changed
+Pasife al / aktifleştir || Deactivate / activate
+Plan (gün) || Plan (days)
+Plan - gerçek || Plan - actual
+Plan / gerçek süre || Planned / actual duration
+Plan başlangıç || Planned start
+Plan bitiş || Planned end
+Plan bitiş tarihi başlangıç tarihinden önce olamaz || The planned end date cannot be before the start date
+Plan bitiş tarihi geçmiş açık işler || Open tasks past their planned end date
+Plan bitiş tarihi geçtiği hâlde bitmemiş iş kendiliğinden 'Gecikti' olur; elle girilmez. Bitiş tarihi yaklaşan ve geciken işler için sorumluya ve yöneticiye bildirim gider. || A task not finished by its planned end date becomes 'Overdue' by itself; it is never entered by hand. The owner and the manager are notified about tasks that are due soon or overdue.
+Plan bitiş tarihi zorunludur: geçtiği hâlde biten iş kendiliğinden 'Gecikti' olur. Sorumluya atandığı bildirilir. || The planned end date is required: a task not finished by then becomes 'Overdue' by itself. The owner is notified of the assignment.
+Plan bitiş tarihine bu kadar gün kalan açık işler 'Yaklaşan' sayılır; sorumlusuna bir kez hatırlatma gider. Gecikme ise her zaman otomatik hesaplanır. || Open tasks this many days before their planned end count as 'Due soon'; their owner gets one reminder. The delay is always computed automatically.
+Plan süresi || Planned duration
+Plan süresi (gün) || Planned duration (days)
+Plan ve gerçek || Plan and actual
+Planlanan bitiş tarihi boş bırakılamaz || The planned end date cannot be left empty
+Planlanan bitiş tarihi girilmeli (gecikme buna göre hesaplanır) || Enter the planned end date (the delay is computed from it)
+Planlandı || Planned
+Rapor Excel'e aktarıldı || Report exported to Excel
+Rapor tabloları Excel'e aktarılabilir. || The report tables can be exported to Excel.
+Rol bazlı yetki ve değişmez iş geçmişi || Role-based permissions and an unchangeable task history
+Sapma (gün) || Variance (days)
+Satıra tıklayınca iş açılır || Click a row to open the task
+Satıra çift tıklayın: durum, tarihler, süreler, notlar, dosyalar ve değişiklik geçmişi. Yalnız yapabileceğiniz işlemlerin düğmeleri görünür: Başlat, İlerleme, Tamamlandı, Onayla, Geri gönder, İptal, Yeniden aç. || Double-click a row: status, dates, durations, notes, files and the change history. Only the buttons of what you may do appear: Start, Progress, Completed, Approve, Return, Cancel, Reopen.
+Seçili kategoriyi kullanan son işler || The latest tasks using the selected category
+Sistem bilgisi + işlem günlükleri + hata kayıtları (.zip) || System information + operation logs + error records (.zip)
+Sistem yöneticisi || System administrator
+Sistem yöneticisi her şeyi yapar. Üst yönetim tüm işleri ve raporları görür. Departman yöneticisi kendi departmanında iş açar, atar ve onaylar. Personel yalnız kendine atanan işleri görür ve günceller. || The system administrator does everything. Top management sees every task and report. A department manager opens, assigns and approves tasks in their department. Staff see and update only the tasks assigned to them.
+Size atanmış iş yok. || No tasks are assigned to you.
+Size iş atandı || A task was assigned to you
+Son değişen işler || Recently changed tasks
+Son değişiklik || Last change
+Son değişiklik: {} || Last change: {}
+Sorumlu kişi bulunamadı veya pasif || The owner was not found or is inactive
+Sorumlusu olduğu açık iş sayısı || Number of open tasks they own
+Sorumlusu olduğum açık işler || Open tasks I own
+Sunucu hatası || Server error
+Süre durumu || Time status
+Sürümler, veritabanı durumu — panoya || Versions, database status — to the clipboard
+Tarayıcı 'bağlantınız gizli değil' diyorsa bu cihaza OPERIX'in yerel sertifikasını bir kez kurun. Sertifika yalnız bu ağdaki adreslerde geçerlidir; internet sitelerinde kullanılamaz. || If the browser says 'your connection is not private', install OPERIX's local certificate on this device once. The certificate is valid only for addresses on this network; it cannot be used for internet sites.
+Tarih geçersiz || Invalid date
+Telefondan ve başka bilgisayarlardan tarayıcıyla bağlanmak için. Aynı veriler, aynı kurallar. || To connect from phones and other computers with a browser. The same data, the same rules.
+Tamamlanan iş bitiş tarihsiz kalamaz, iş silinemez, geçmiş değiştirilemez: bunları uygulama dışından bile veritabanı korumaları engeller. || A completed task cannot be without an end date, a task cannot be deleted, the history cannot be changed: the database guards prevent this even from outside the app.
+Tamamlanan işler || Completed tasks
+Tamamlanma = tamamlanan ÷ (toplam − iptal). Zamanında = plan bitiş tarihinde ya da önce biten işlerin oranı. || Completion = completed ÷ (total − cancelled). On time = the share of tasks finished on or before the planned end date.
+Tamamlanma = tamamlanan ÷ (toplam − iptal). Zamanında = plan bitiş tarihinde ya da önce biten işlerin oranı. İş yoksa oran '—' görünür. || Completion = completed ÷ (total − cancelled). On time = the share of tasks finished on or before the planned end date. Without tasks the rate shows '—'.
+Tamamlanma oranı || Completion rate
+Tamamlanma oranı iptal edilenler dışındaki işlerin yüzde kaçının bittiğini, zamanında bitirme oranı bitenlerin yüzde kaçının plan tarihinde bittiğini gösterir. Hiç iş yoksa '—' görünür. || The completion rate shows what percentage of the tasks (cancelled ones excluded) are finished, the on-time rate what percentage of the finished ones finished by the planned date. Without tasks it shows '—'.
+Tamamlanmış, onayınızı bekleyen işler || Completed tasks waiting for your approval
+Toplam iş || Total tasks
+Toplam, tamamlanan, devam eden, geciken, iptal edilen ve öncelikli iş sayıları. Karta tıklayınca o işlerin listesi açılır. Toplam = tamamlanan + devam eden + geciken + iptal. || Total, completed, ongoing, overdue, cancelled and priority task counts. Click a card to open the list of those tasks. Total = completed + ongoing + overdue + cancelled.
+Tutarlılık: {} || Consistency: {}
+Tutarlılığı kontrol et || Check consistency
+Tüm departmanlar || All departments
+tüm departmanlar || all departments
+Tüm departmanların işlerini görme || Seeing every department's tasks
+Tüm departmanların işlerini, raporları ve denetim kaydını görüntüler. İş oluşturmaz. || Views every department's tasks, the reports and the audit log. Does not create tasks.
+Tüm işlemler, uyarılar ve hatalar: logs/operix.log || All operations, warnings and errors: logs/operix.log
+Tüm işler || All tasks
+Tüm işlerin dağılımı || Breakdown of all tasks
+Tüm operasyonlar, tek merkez: || All operations, one centre:
+iş, görev ve proje takibi. || job, task and project tracking.
+Tüm sorumlular || All owners
+Tüm öncelikler || All priorities
+Tümünü göster || Show all
+Tümünü göster ({}) || Show all ({})
+Tümünü okundu say || Mark all as read
+Tıklayınca bu işlerin listesi açılır || Click to open the list of these tasks
+Uygulama kapalıyken {} bildirim geldi: || {} notifications arrived while the app was closed:
+Veri tutarlılık sorunu || Data consistency problem
+Veri tutarlılığı denetimi || Data consistency check
+Veri tutarlılığında sorun var || There is a data consistency problem
+Veriler tutarlı || The data is consistent
+Yaklaşan iş uyarısı || Due-soon warning
+Yaklaşan işler || Tasks due soon
+Yaklaşan ve geciken işler için bildirim || Notifications for tasks due soon and overdue
+Yalnız 'web erişimi' verilen kullanıcılar girebilir. Açık oturumlar ve erişim kaydı burada görünür. || Only users given 'web access' can sign in. Open sessions and the access log are shown here.
+Yalnız açık bir iş iptal edilebilir || Only an open task can be cancelled
+Yalnız bitiş günü || Only on the end day
+Yalnız kapanmış bir iş yeniden açılabilir || Only a closed task can be reopened
+Yalnız kendi departmanınıza iş açabilirsiniz || You can open tasks only in your own department
+Yalnız onay bekleyen bir iş geri gönderilebilir || Only a task waiting for approval can be returned
+Yalnız onay bekleyen bir iş onaylanabilir || Only a task waiting for approval can be approved
+Yalnız planlanmış bir iş başlatılabilir || Only a planned task can be started
+Yapılan iş, sonuç (isteğe bağlı) || Work done, result (optional)
+Yedek aldı || Took a backup
+Yedek bütünlük kontrolünden geçemedi || The backup failed the integrity check
+Yedek geri yüklenemiyor: || The backup cannot be restored:
+Yedekten döndü || Restored a backup
+Yedekten geri yükle || Restore from a backup
+Yeni iş || New task
+Yeni yazım: || New spelling:
+Yeniden aç || Reopen
+Yeniden açma nedeni || Reason for reopening
+Yeniden açma nedenini yazın || Write the reason for reopening
+Yeniden açıldı || Reopened
+Yeniden açıldı: || Reopened:
+Yönetici olarak seçilen kullanıcı bulunamadı veya pasif || The user chosen as manager was not found or is inactive
+Yönetici onayına gönderildi || Sent for the manager's approval
+Yönetici, departmanın tamamlanan işlerini onaylar. Yönetici yoksa onaylar sistem yöneticilerine gider. || The manager approves the department's completed tasks. Without a manager the approvals go to the system administrators.
+Yönetici, rolü 'Departman yöneticisi' veya 'Sistem yöneticisi' olan bir kullanıcıdır; departmanın tamamlanan işlerini onaylar. Yönetici yoksa onaylar sistem yöneticilerine gider. || The manager is a user with the role 'Department manager' or 'System administrator'; they approve the department's completed tasks. Without a manager the approvals go to the system administrators.
+Yöneticilere günlük özet (geciken, yaklaşan, onay bekleyen işler) ve herkese kendi iş bildirimleri || A daily summary for managers (overdue, due soon, waiting for approval) and everyone's own task notifications
+Yönetim paneli || Management dashboard
+Zaman çizelgesi || Time line
+Zamanında || On time
+zamanında || on time
+Zamanında bitirme || On-time completion
+Zamanında bitirme oranı || On-time completion rate
+ad.soyad@ornek.com · iş bildirimleri buraya gider || name.surname@example.com · task notifications go here
+ad.soyad@ornek.com · iş bildirimleri buraya gider (isteğe bağlı) || name.surname@example.com · task notifications go here (optional)
+atanmadı || unassigned
+açan {} · {} || opened by {} · {}
+açık · öncelikli / kritik || open · high / critical
+açık çubuk: plan · koyu çubuk: gerçekleşen · kesikli kırmızı: gecikme · kırmızı çizgi: bugün || light bar: plan · dark bar: actual · dashed red: delay · red line: today
+biten işler içinde || among the finished tasks
+biten ve planı olan iş yok || no finished task with a plan
+denetim başarısız || check failed
+departman değişti || department changed
+departmanınız || your department
+e-posta değişti || email changed
+geciken iş || overdue tasks
+geciken iş yok || no overdue tasks
+gerçek − plan (biten işler) || actual − plan (finished tasks)
+güncellendi || updated
+günlük özet || daily summary
+haftalık rapor || weekly report
+hariç || excluded
+hatırlatma || reminders
+iş || tasks
+iş bildirimleri || task notifications
+iş listesi · günlük özet · haftalık rapor || task list · daily summary · weekly report
+iş tutarlılığı || task consistency
+kaldırıldı || removed
+kayıtlı iş || tasks recorded
+kişisel e-posta || personal email
+korumaları eksik || guards missing
+kullanıma alındı || put into use
+kullanımdan kaldırıldı || taken out of use
+mühür anahtarları pakette değil ({}) || the seal keys are not in the package ({})
+mühür {} || seal {}
+nedeniyle kayıtlı || recorded with a reason
+oluştur · başlat · tamamla · onay · mühür || create · start · complete · approve · seal
+plan içinde || within plan
+plan tarihi geçti || past the planned date
+size atanan işler || tasks assigned to you
+tutarlılık || consistency
+uzantısız || no extension
+web erişimi kaldırıldı || web access removed
+web erişimi verildi || web access given
+web sayfası pakette yok || the web page is not in the package
+yaklaşan iş uyarısı: {} gün || due-soon warning: {} days
+yapıldı || done
+yönetici değişti || manager changed
+{n} gün geç || {n} days late
+{n} gün geç bitti || finished {n} days late
+{n} iş || {n} tasks
+{n} iş şu an gecikmede || {n} tasks are overdue now
+{} iş · {} geçmiş kaydı · {} kullanıcı || {} tasks · {} history records · {} users
+{} / {} iş || {} / {} tasks
+{} birleştirildi: {} → {} ({} iş) || {} merged: {} → {} ({} tasks)
+{} departmanında {} açık iş var; önce başka departmana aktarın veya kapatın || The {} department has {} open tasks; move them to another department or close them first
+{} gün gecikti (plan {}) || {} days overdue (planned {})
+{} gün geç bitti || finished {} days late
+{} haftalık rapor · {} || {} weekly report · {}
+{} iş || {} tasks
+{} iş Excel'e aktarıldı || {} tasks exported to Excel
+{} iş kayıtlarında geçiyor; geçmiş korunsun diye silinemez. Pasife alabilirsiniz || {} appears in the task records and cannot be deleted to keep the history. You can deactivate the account
+{} iş · {} geçmiş kaydı · {} dosya · {} departman · {} kullanıcı · {} bildirim || {} tasks · {} history records · {} files · {} departments · {} users · {} notifications
+{} iş şu an gecikmede || {} tasks are overdue now
+{} kullanıcı · {} departman · {} iş || {} users · {} departments · {} tasks
+{} · ekteki Excel dosyasında || {} · in the attached Excel file
+{} · {} yeni iş bildirimi || {} · {} new task notifications
+{}. Kapsam ve yapılacaklar sorumluyla birlikte planlanmıştır. || {}. Scope and steps were planned together with the owner.
+{}: açık sayfalar || {}: open pages
+{}: kayıt mührü #{} numaralı kayıtta bozuk (uygulama dışından değiştirilmiş) || {}: the seal is broken at record #{} (changed outside the app)
+{}: kayıt mührü geçersiz (#{}) || {}: invalid seal (#{})
+· kişisel bildirimler || · personal notifications
+· {} geciken iş || · {} overdue tasks
+· {} gün geç || · {} days late
+{} iş · <span style='color:{}'>{} geciken</span> &nbsp;·&nbsp; açık çubuk: plan · koyu çubuk: gerçekleşen · kesikli kırmızı: gecikme · kırmızı dikey çizgi: bugün · çift tıklayınca iş açılır || {} tasks · <span style='color:{}'>{} overdue</span> &nbsp;·&nbsp; light bar: plan · dark bar: actual · dashed red: delay · red vertical line: today · double-click to open a task
+Çubuğa veya iş adına çift tıklayınca iş kartı açılır. || Double-click a bar or a task name to open the task card.
+Önce bir dosya seçin || Select a file first
+Önce kalacak yazımı seçin || Select the spelling to keep first
+Önce listeden bir iş seçin || Select a task in the list first
+Öncelik || Priority
+Öncelik değişti, ihtiyaç kalmadı || Priorities changed, no longer needed
+Öncelikli || High
+Öncelikli (açık) || High priority (open)
+Öncelikli + kritik || High + critical
+Öncelikli iş || Priority tasks
+Örnek veri yalnız boş veritabanına yüklenir || Sample data is loaded only into an empty database
+Örnek veri yüklendi || Sample data loaded
+Üst yönetim || Top management
+Üstteki sekmeler: Açık, Bana atanan, Geciken, Yaklaşan, Onay bekleyen, Tamamlanan, İptal, Tümü. Departman, sorumlu, öncelik ve kategori ile daraltabilir, arama kutusuna iş no veya kelime yazabilirsiniz. || The tabs at the top: Open, Assigned to me, Overdue, Due soon, Waiting for approval, Completed, Cancelled, All. You can narrow by department, owner, priority and category, and type a task number or a word in the search box.
+çalışmayan: || not running:
+örn. Bakım, Üretim, İdari İşler || e.g. Maintenance, Production, Administration
+örn. Örnek Makina A.Ş. || e.g. Sample Machinery Inc.
+İleri || Forward
+İlerleme || Progress
+İlerleme % || Progress %
+İlerleme %{} || Progress %{}
+İlerlemeyi yalnız sorumlusu veya yöneticisi girebilir || Only the owner or the manager can enter the progress
+İptal edildi || Cancelled
+İptal edilen || Cancelled
+İptal edilenler dışındaki işlerin yüzde kaçı bitti || What percentage of the tasks (cancelled ones excluded) is finished
+İptal nedeni || Reason for cancelling
+İptal nedeni: {x} || Reason for cancelling: {x}
+İptal nedeni: {} || Reason for cancelling: {}
+İptal nedenini yazın || Write the reason for cancelling
+İş || Task
+İş #{n} || Task #{n}
+İş #{} || Task #{}
+İş 'Devam ediyor' olur; bitiş tarihi ve onay temizlenir (geçmişte kalır). || The task becomes 'In progress'; the end date and the approval are cleared (they stay in the history).
+İş akışı || Task flow
+İş atama, takip ve yönetici onayı || Task assignment, follow-up and manager approval
+İş aç, sorumlu ata, tarih ve öncelik belirle || Open a task, assign an owner, set dates and a priority
+İş açıldı: #{} || Task opened: #{}
+İş başlatıldı || Task started
+İş bildirimleri, işlem sonuçları ve arka plan || Task notifications, operation results and background
+İş bulunamadı veya görme yetkiniz yok || Task not found, or you may not see it
+İş doğrudan kapanır (onay yetkiniz var). || The task closes at once (you may approve it).
+İş durumu || Task status
+İş gecikti || Task overdue
+İş geri gönderildi || Task returned
+İş geçmişi || Task history
+İş güncellendi || Task updated
+İş güncellendi: || Task updated:
+İş iptal edildi || Task cancelled
+İş kapanır, raporlara ve arşive geçer. || The task closes and goes to the reports and the archive.
+İş kartı || Task card
+İş kategorileri elle yazılmaz, listeden seçilir. Böylece 'Bakım / bakim / BAKIM' raporda üç ayrı grup olmaz. || Task categories are never typed, they are picked from the list. So 'Bakım / bakim / BAKIM' never become three groups in a report.
+İş kategorileri: iş formunda bu listeden seçilir, raporlar buna göre gruplanır || Task categories: picked from this list in the task form; the reports are grouped by them
+İş kategorisi || Task category
+İş kayıtlarında geçen kullanıcı silinmez, pasife alınır. || A user who appears in task records is not deleted but deactivated.
+İş kuralları || Task rules
+İş kuralları (tamamlanan işin bitiş tarihi, onayı), değişmez iş geçmişinin ve denetim kaydının mührü, veritabanı korumaları. Arka planda saatte bir kendiliğinden de denetlenir. || Task rules (a completed task's end date and approval), the seals of the unchangeable task history and of the audit log, the database guards. Also checked in the background every hour.
+İş kuralları ve güvenlik || Task rules and security
+İş kuralı kaydedildi || Task rule saved
+İş no || Task no.
+İş no, tanım, kişi, departman ara… || Search task no., description, person, department…
+İş notu || Task note
+İş oluşturma ve atama || Creating and assigning tasks
+İş oluşturma yetkiniz yok || You may not create tasks
+İş oluşturuldu || Task created
+İş onaylama ve iptal || Approving and cancelling tasks
+İş onaylandı || Task approved
+İş sayısı || Number of tasks
+İş silinmez, gerekirse nedeni yazılarak iptal edilir. Her değişiklik kim, ne zaman, neyi neden neye çevirdi bilgisiyle işin geçmişine yazılır; geçmiş değiştirilemez ve mühürlüdür. || A task is never deleted; if needed it is cancelled with a reason. Every change is written to the task's history with who changed what from what to what and when; the history cannot be changed and is sealed.
+İş silinmez. Yanlış kapatılan iş 'Yeniden aç' ile, yanlış açılan iş nedeni yazılarak 'İptal et' ile düzeltilir; geçmişte ikisi de görünür. || Tasks are never deleted. A task closed by mistake is corrected with 'Reopen', a task opened by mistake with 'Cancel' and a reason; both stay visible in the history.
+İş silinmez; iptal nedeniyle birlikte kayıtta kalır. || The task is not deleted; it stays on record with the reason for cancelling.
+İş sorumlusuna geri döner ve yeniden 'Devam ediyor' olur. || The task goes back to its owner and is 'In progress' again.
+İş tamamlandı || Task completed
+İş tamamlandı, kontrol edildi. || Task completed and checked.
+İş tamamlandı, yönetici onayına gönderildi || Task completed and sent for the manager's approval
+İş tanımı || Task description
+İş tanımı en az 3 karakter olmalı || The task description must be at least 3 characters
+İş ve süreç performansı: departman, personel, kategori; planlanan ve gerçekleşen süreler || Task and process performance: department, staff, category; planned and actual durations
+İş yeniden açıldı || Task reopened
+İş, departman yöneticisinin onayına gider. || The task goes to the department manager for approval.
+İşe başladığınız tarih (bugün veya önce). || The day you started the task (today or earlier).
+İşi aç || Open task
+İşi açmak || Opening a task
+İşi başlat || Start task
+İşi düzenle || Edit task
+İşi düzenle · #{} || Edit task · #{}
+İşi iptal et || Cancel task
+İşi olan departman silinmez; açık işleri başka departmana aktarıldıktan sonra kullanımdan kaldırılır, geçmişi korunur. || A department with tasks is never deleted; once its open tasks are moved to another department it is taken out of use, its history is kept.
+İşi onayla || Approve task
+İşin yüzde kaçı bitti? Not eklerseniz işin notlarına yazılır. || What percentage of the task is done? A note you add goes into the task's notes.
+İşiniz geri gönderildi || Your task was returned
+İşiniz onaylandı || Your task was approved
+İşler || Tasks
+İşlerin bağlı olduğu birim. Her departmanın bir yöneticisi olabilir: o departmanda iş açar, atar ve tamamlanan işleri onaylar. || The unit tasks belong to. Each department may have a manager: they open and assign tasks in that department and approve the completed ones.
+İşlerin bağlı olduğu birimler ve yöneticileri || The units tasks belong to and their managers
+İşlerin plan ve gerçek süreleri || Planned and actual durations of the tasks
+İşlerin planlanması, atanması ve takibi: kim, neyi, ne zamana kadar yapıyor || Planning, assigning and following up tasks: who does what by when
+İşlerin zaman çizelgesi: planlanan ve gerçekleşen süreler, gecikmeler || Time line of the tasks: planned and actual durations, delays
+İşlerini göster || Show its tasks
+İşletmedeki tüm işlerin, görevlerin ve projelerin tek bir yerden planlanması, sorumlusuna atanması, zamanında bitirilmesi ve yönetim tarafından anlık izlenmesi. Hiçbir iş unutulmaz, geciken iş kendiliğinden görünür. || Planning every job, task and project of the business in one place, assigning it to an owner, finishing it on time and letting management follow it live. Nothing is forgotten; an overdue task shows up by itself.
+Şimdi kontrol et (yedek · hatırlatma · e-posta) || Check now (backup · reminders · email)
+şema + korumalar · mühür anahtarı: {} || schema + guards · seal key: {}
+— ayrıntı için zile tıklayın || — click the bell for details
+— yönetici yok — || — no manager —
+⛔ Plan bitiş tarihi {n} gün önce geçti; iş hâlâ bitmedi. || ⛔ The planned end date passed {n} days ago; the task is still not finished.
+⛔ Plan bitiş tarihi {} gün önce geçti; iş hâlâ bitmedi. || ⛔ The planned end date passed {} days ago; the task is still not finished.
+✓ Geciken iş yok. || ✓ No overdue tasks.
+✓ Tutarlı: dosya sağlam, korumalar etkin, iş kuralları sağlanıyor, {} iş geçmişi ve {} denetim kaydının mührü doğru. || ✓ Consistent: the file is intact, the guards are active, the task rules hold, the seals of {} task history and {} audit log records are valid.
+✔ Sorumlu işi tamamladı; departman yöneticisinin onayını bekliyor. || ✔ The owner completed the task; it is waiting for the department manager's approval.
+{} / {} iş bitti || {} / {} tasks finished
+İş kartı · #{} || Task card · #{}
+açan {} || opened by {}
+Açık ({}) || Open ({})
+Bana atanan ({}) || Assigned to me ({})
+Geciken ({}) || Overdue ({})
+Yaklaşan ({}) || Due soon ({})
+Onay bekleyen ({}) || Waiting for approval ({})
+Bana atanan || Assigned to me
+Yaklaşan || Due soon
+Onay bekleyen || Waiting for approval
+tema|Açık || Light
+
+Herkese kendi iş bildirimlerini de gönder || Also send everyone their own task notifications
+İş atandı, yaklaşıyor, gecikti, onaylandı, geri gönderildi… — kullanıcının Kullanıcılar ekranındaki e-posta adresine || Assigned, due soon, overdue, approved, returned… — to the email address on the user's Users screen
+"""

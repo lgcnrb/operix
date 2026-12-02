@@ -1,0 +1,213 @@
+"""Architectural safeguards: database guards, versioned schema migrations, error hierarchy, health check, backups."""
+from datetime import date, timedelta
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from operix import db
+from operix.db import health_check, init_db, make_engine, migrate, schema_version, session_scope
+from operix.errors import DataGuardError, DomainError, SchemaVersionError, guard_message
+from operix.models import AuditLog, Task, TaskLog
+from operix.services import auth, departments, picklists, tasks
+
+
+def _with_task(s, done: bool = False) -> int:
+    u = auth.create_user(s, "admin", "Yönetici", "ADMIN", "abc12345")
+    s.flush()
+    me = auth.user_dict(u)
+    tid = tasks.create_task(s, me, title="Deneme işi", owner_id=u.id, plan_start=date.today() - timedelta(days=3),
+                            plan_end=date.today())
+    if done:
+        tasks.complete_task(s, me, tid)
+    return tid
+
+
+def _raw(engine, sql):
+    with engine.begin() as c:
+        c.exec_driver_sql(sql)
+
+
+def test_history_cannot_be_updated_or_deleted_even_outside_app(engine):
+    with session_scope(engine) as s:
+        _with_task(s)
+    for sql in ("UPDATE task_log SET new = 'x'", "DELETE FROM task_log", "DELETE FROM task",
+                "UPDATE audit_log SET detail = 'x'", "DELETE FROM audit_log"):
+        with pytest.raises(IntegrityError) as e:
+            _raw(engine, sql)
+        assert guard_message(e.value), sql
+    with session_scope(engine) as s:
+        assert s.scalar(select(TaskLog.field)) == "new"
+
+
+def test_orm_update_of_history_is_blocked(engine):
+    with session_scope(engine) as s:
+        _with_task(s)
+    with pytest.raises(DataGuardError, match="değiştirilemez"):     # turned into a business-rule error in the session
+        with session_scope(engine) as s:
+            s.scalar(select(TaskLog)).new = "x"
+
+
+def test_task_rules_hold_even_outside_app(engine):
+    """A code bug or a write from DB Browser: the database refuses what would break the task rules."""
+    with session_scope(engine) as s:
+        tid = _with_task(s)
+    bad = [f"UPDATE task SET status = 'DONE', approved_by = 'x' WHERE id = {tid}",           # done without an end date
+           f"UPDATE task SET status = 'WAITING_APPROVAL' WHERE id = {tid}",
+           f"UPDATE task SET status = 'DONE', actual_end = '2026-01-01' WHERE id = {tid}",   # done without approval
+           f"UPDATE task SET status = 'CANCELLED' WHERE id = {tid}",                         # cancelled without a reason
+           f"UPDATE task SET status = 'HELD' WHERE id = {tid}",                              # unknown status
+           f"UPDATE task SET priority = 'URGENT' WHERE id = {tid}",
+           f"UPDATE task SET plan_start = '2026-02-02', plan_end = '2026-01-01' WHERE id = {tid}",
+           f"UPDATE task SET progress = 140 WHERE id = {tid}"]
+    for sql in bad:
+        with pytest.raises(IntegrityError) as e:
+            _raw(engine, sql)
+        assert guard_message(e.value), sql
+    with session_scope(engine) as s:
+        assert tasks.integrity(s) == []
+
+
+def test_closed_task_is_locked(engine):
+    with session_scope(engine) as s:
+        tid = _with_task(s, done=True)
+    with pytest.raises(IntegrityError) as e:
+        _raw(engine, f"UPDATE task SET title = 'başka', plan_end = '2030-01-01' WHERE id = {tid}")
+    assert "Kapanmış" in guard_message(e.value)
+
+
+def test_department_with_tasks_cannot_be_deleted(engine):
+    with session_scope(engine) as s:
+        u = auth.create_user(s, "admin", "Yönetici", "ADMIN", "abc12345")
+        s.flush()
+        d = departments.create(s, "Bakım")
+        tasks.create_task(s, auth.user_dict(u), title="Pano kontrolü", department_id=d, plan_end=date.today())
+    with pytest.raises(IntegrityError):
+        _raw(engine, f"DELETE FROM department WHERE id = {d}")
+
+
+def test_audit_log_is_append_only(engine):
+    with session_scope(engine) as s:
+        auth.audit(s, "ali", "SETTING", "deneme")
+    with pytest.raises(IntegrityError):
+        _raw(engine, "DELETE FROM audit_log")
+    with session_scope(engine) as s:
+        assert s.scalar(select(AuditLog.detail)) == "deneme"
+
+
+def test_schema_version_and_newer_db_refused(engine):
+    assert schema_version(engine) == db.SCHEMA_VERSION
+    assert migrate(engine) == []                                    # running it again does nothing
+    _raw(engine, f"PRAGMA user_version = {db.SCHEMA_VERSION + 1}")
+    with pytest.raises(SchemaVersionError):
+        init_db(engine)
+
+
+def test_missing_guards_are_rebuilt(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DATA_DIR", tmp_path)
+    eng = make_engine(f"sqlite:///{tmp_path / 'eski.db'}")
+    init_db(eng)
+    with session_scope(eng) as s:
+        _with_task(s)
+    with eng.begin() as c:                                          # guards removed from outside
+        for name in db.GUARDS:
+            c.exec_driver_sql(f"DROP TRIGGER {name}")
+    assert any("korumaları eksik" in p for p in health_check(eng))
+    init_db(eng)
+    assert schema_version(eng) == db.SCHEMA_VERSION and health_check(eng) == []
+    eng.dispose()
+
+
+def test_error_hierarchy():
+    for cls in (tasks.TaskError, departments.DepartmentError, picklists.PickListError, auth.AuthError,
+                DataGuardError, SchemaVersionError):
+        assert issubclass(cls, DomainError)
+
+
+def test_health_check_clean(engine):
+    assert health_check(engine) == []
+
+
+def test_backup_restore_roundtrip(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DATA_DIR", tmp_path)
+    eng = make_engine(f"sqlite:///{tmp_path / 'canli.db'}")
+    init_db(eng)
+    with session_scope(eng) as s:
+        _with_task(s)
+    bak = db.backup_database(eng, tmp_path / "Yedek #1 %20")
+    with session_scope(eng) as s:
+        me = auth.user_dict(s.scalar(select(auth.User).where(auth.User.username == "admin")))
+        tasks.create_task(s, me, title="Sonradan açılan", plan_end=date.today())
+    info = db.inspect_backup(bak)
+    assert info["tasks"] == 1 and info["users"] == 1 and info["history"] == 1
+    safety = db.restore_database(eng, bak)
+    assert safety.exists()
+    with session_scope(eng) as s:
+        assert [t.title for t in s.scalars(select(Task))] == ["Deneme işi"]
+    assert health_check(eng) == []                     # guards rebuilt
+    junk = tmp_path / "x.db"
+    junk.write_bytes(b"not a db")
+    with pytest.raises(ValueError):
+        db.inspect_backup(junk)
+    eng.dispose()
+
+
+def test_schema_matches_models(tmp_path, monkeypatch):
+    """Every table / column in the model exists in the database. If a new column is added and _NEW_COLUMNS / the
+    migration is forgotten, this test and the health check catch it."""
+    monkeypatch.setattr(db, "DATA_DIR", tmp_path)
+    fresh = make_engine(f"sqlite:///{tmp_path / 'yeni.db'}")
+    init_db(fresh)
+    assert db.missing_columns(fresh) == [] and health_check(fresh) == []
+    old = make_engine(f"sqlite:///{tmp_path / 'eski.db'}")       # a table missing: create_all completes it
+    init_db(old)
+    with old.begin() as c:
+        c.exec_driver_sql("DROP TABLE notification")
+    assert "notification (tablo)" in db.missing_columns(old)
+    assert any("Şema modelle uyumsuz" in p for p in health_check(old))
+    init_db(old)
+    assert db.missing_columns(old) == [] and db.schema_version(old) == db.SCHEMA_VERSION
+    fresh.dispose()
+    old.dispose()
+
+
+def test_network_database_does_not_use_wal(tmp_path, monkeypatch):
+    """WAL is unsafe on a network folder (several computers): there the rollback journal is used."""
+    import sqlite3
+    from contextlib import closing
+    assert db.is_network_path(r"\\server\share\operix\operix.db") and db.is_network_path("//server/share/w.db")
+    assert not db.is_network_path(str(tmp_path / "w.db")) and not db.is_network_path(":memory:")
+    for net, want in ((False, "wal"), (True, "delete")):
+        monkeypatch.setattr(db, "is_network_path", lambda p, net=net: net)
+        f = tmp_path / f"{want}.db"
+        e = db.make_engine(f"sqlite:///{f.as_posix()}")
+        db.init_db(e)
+        e.dispose()
+        with closing(sqlite3.connect(f)) as c:
+            assert c.execute("PRAGMA journal_mode").fetchone()[0] == want
+
+
+def test_failed_restore_trial_keeps_live_data(engine, tmp_path, monkeypatch):
+    with session_scope(engine) as s:
+        _with_task(s)
+    backup = db.backup_database(engine, tmp_path)
+    before = db.inspect_backup(engine.url.database)
+    monkeypatch.setattr(db, "health_check", lambda trial: ["trial failed"])
+    with pytest.raises(ValueError, match="trial failed"):
+        db.restore_database(engine, backup)
+    assert db.inspect_backup(engine.url.database) == before
+
+
+def test_tampered_history_blocks_restore(engine, tmp_path):
+    """A backup whose history was changed from outside (guards removed, a record edited) is not restored."""
+    import sqlite3
+    from contextlib import closing
+    with session_scope(engine) as s:
+        _with_task(s)
+    bak = db.backup_database(engine, tmp_path)
+    with closing(sqlite3.connect(bak)) as c:
+        c.execute("DROP TRIGGER trg_task_log_no_update")
+        c.execute("UPDATE task_log SET new = 'sahte'")
+        c.commit()
+    with pytest.raises(ValueError, match="mühr"):
+        db.restore_database(engine, bak)

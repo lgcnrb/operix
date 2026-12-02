@@ -1,0 +1,114 @@
+# Copyright (c) 2026 Selim Birincioğlu. MIT License.
+# OPERIX — Digital Operations Management Platform. See LICENSE.
+# SPDX-License-Identifier: MIT
+"""Lists texts left untranslated in the English UI: opens every page, the task form and the task card with sample data
+and prints the visible label / button / title / tooltip texts that contain Turkish characters.
+
+Usage:  python tools/i18n_check.py          (task titles and names in the sample data are Turkish; they are data)
+Exit code 0; --json prints a machine-readable list (used by the test)."""
+import json
+import os
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+TR = re.compile(r"[çğıöşüÇĞİÖŞÜ]")
+
+
+def main():
+    os.environ.setdefault("OPERIX_NO_ANIM", "1")
+    tmp = Path(tempfile.mkdtemp())
+    os.environ["OPERIX_HOME"] = str(tmp)
+    from PyQt6.QtWidgets import (QAbstractButton, QApplication, QComboBox, QGroupBox, QLabel, QLineEdit,
+                                 QTableWidget, QTabWidget)
+    from sqlalchemy import select
+    from operix import i18n
+    app = QApplication.instance() or QApplication([])
+    i18n.install("en")
+    from operix.db import init_db, make_engine, session_scope
+    from operix.models import Department, Task, TaskComment, User
+    from operix.services import auth, demo
+    from operix.ui.base import Context
+    from operix.ui.main_window import NAV, MainWindow
+
+    eng = make_engine(f"sqlite:///{tmp / 'i18n.db'}")
+    init_db(eng)
+    with session_scope(eng) as s:
+        demo.seed_demo(s)
+        user = auth.user_dict(s.scalar(select(User).where(User.username == "admin")))
+        from operix.config import AUTHOR
+        data = {"Türkçe", AUTHOR}                            # data: task titles, people, departments, notes
+        for x in s.scalars(select(Task)):
+            data.update(filter(None, (x.title, x.description, x.cancel_reason)))
+        data.update(c.text for c in s.scalars(select(TaskComment)))
+        data.update(u.full_name for u in s.scalars(select(User)))
+        data.update(d.name for d in s.scalars(select(Department)))
+        tid = s.scalar(select(Task.id).where(Task.status == "WAITING_APPROVAL"))
+    left: dict[str, str] = {}
+
+    def is_data(txt: str) -> bool:
+        return any(d and d in txt for d in data if TR.search(d))
+
+    def scan(root, where):
+        texts = []
+        for w in root.findChildren(QLabel):
+            texts.append(w.text())
+        for w in root.findChildren(QAbstractButton):
+            texts.append(w.text())
+        for w in root.findChildren(QGroupBox):
+            texts.append(w.title())
+        for w in root.findChildren(QLineEdit):
+            texts.append(w.placeholderText())
+        for w in root.findChildren(QComboBox):
+            texts.append(w.placeholderText())
+        for w in root.findChildren(QTabWidget):
+            texts += [w.tabText(i) for i in range(w.count())]
+        for w in root.findChildren(QTableWidget):
+            texts += [w.horizontalHeaderItem(i).text() for i in range(w.columnCount()) if w.horizontalHeaderItem(i)]
+        for w in root.findChildren(QAbstractButton) + root.findChildren(QLabel):
+            texts.append(w.toolTip())
+        for txt in texts:
+            plain = re.sub(r"<[^>]+>", " ", txt or "")
+            for line in plain.split("\n"):
+                line = line.strip()
+                # contains Turkish letters, or is in the dictionary but not translated (e.g. "Tema", "Marka")
+                if line and (TR.search(line) or i18n.t(line) != line) and not is_data(line):
+                    left.setdefault(line, where)
+
+    w = MainWindow(Context(eng, user), app)
+    w.show()
+    for item in NAV:
+        w.go(item[0])
+        app.processEvents()
+        page = w.stack.currentWidget()
+        scan(page, item[0])
+        for seg in [x for x in vars(page).values() if type(x).__name__ == "Segmented"]:   # every view / tab
+            for key in list(seg.buttons):
+                seg.set_current(key)
+                app.processEvents()
+                scan(page, f"{item[0]}:{key}")
+    scan(w, "main")
+    from operix.ui.task_dialogs import AskDialog, TaskDialog, TaskFormDialog
+    for dlg, where in ((TaskFormDialog(w.ctx), "task form"), (TaskDialog(w.ctx, tid), "task card"),
+                       (AskDialog(w, "İşi onayla", "İş kapanır, raporlara ve arşive geçer.", ok_text="Onayla",
+                                  date_label="Bitiş tarihi", progress=40, note="Onay notu"), "action")):
+        scan(dlg, where)
+        if isinstance(dlg, TaskDialog):
+            for i in range(dlg.tabs.count()):
+                dlg.tabs.setCurrentIndex(i)
+                scan(dlg, f"{where}:{i}")
+        dlg.close()
+    w.close()
+    if "--json" in sys.argv:
+        print(json.dumps(left, ensure_ascii=False))
+    else:
+        for k, v in sorted(left.items(), key=lambda x: x[1]):
+            print(f"{v}\t{k}")
+        print(f"# {len(left)} çevrilmemiş metin", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

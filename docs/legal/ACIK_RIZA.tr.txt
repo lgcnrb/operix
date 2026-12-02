@@ -1,0 +1,55 @@
+﻿KİŞİSEL VERİLERİN İŞLENMESİ — AYDINLATMA VE AÇIK RIZA METNİ
+OPERIX — Dijital Operasyon Yönetim Platformu
+
+6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca, OPERIX uygulamasının kullanımı sırasında
+işlenen kişisel veriler hakkında bilgilendirilmek ve gerekli durumlarda açık rızanızı almak amacıyla hazırlanmıştır.
+
+1. Veri sorumlusu
+Kişisel verilerin veri sorumlusu, bu yazılımı kuran ve çalışanlarına kullandıran kuruluştur (kurulumda girilen
+firma). Yazılımın geliştiricisi verilere erişmez; veriler geliştiriciye otomatik olarak gönderilmez.
+
+2. İşlenen kişisel veriler
+  • Kimlik ve hesap bilgileri: ad soyad, kullanıcı adı, rol / yetki, parolanın geri döndürülemez özeti
+    (parolanın kendisi saklanmaz), son giriş zamanı, hatalı giriş sayısı.
+  • İş kayıtları: kişiye atanan işler, departmanı, işin tarihleri ve durumu; işi kimin açtığı, başlattığı,
+    tamamladığı, onayladığı veya geri gönderdiği; işlere yazılan notlar (değiştirilemez iş geçmişi ve denetim kaydı).
+  • Web arayüzü erişim kaydı: kullanıcı adı, IP adresi, cihaz / tarayıcı türü, tarih-saat, yapılan işlem ve sonucu.
+  • E-posta bildirimleri açılırsa: kullanıcıların ve özet alıcılarının e-posta adresleri.
+  • İşlere eklenen fotoğraf ve belgeler (yalnızca kullanıcının eklediği; kişileri göstermemesi önerilir).
+
+3. İşleme amaçları
+  • İşlerin planlanması, sorumlusuna atanması ve zamanında, izlenebilir ve denetlenebilir biçimde takip edilmesi,
+  • Kullanıcıların yetkilerine göre giriş yapması ve hesap güvenliğinin sağlanması (hatalı girişte hesap kilidi),
+  • Hatalı veya yetkisiz işlemlerin tespiti, geri alınması ve iç denetim,
+  • Departman ve personel bazlı iş raporlarının hazırlanması, gecikme ve hatırlatma bildirimleri,
+  • Uygulama sorunlarının giderilmesi (destek).
+
+4. Hukuki sebepler
+KVKK m.5/2 kapsamında: sözleşmenin ve iş ilişkisinin ifası (c), veri sorumlusunun hukuki yükümlülüğü (ç), bir
+hakkın tesisi, kullanılması veya korunması (e) ve meşru menfaat (f). Bu sebeplerin kapsamına girmeyen işlemeler
+için açık rızanız alınır.
+
+5. Saklama yeri ve süresi
+Veriler yalnızca kuruluşun bilgisayarında veya kuruluşun seçtiği ağ klasöründe saklanır. Web arayüzü erişim kaydı
+90 gün sonra kendiliğinden silinir. İş geçmişi ve denetim kaydı, izlenebilirlik ve denetim için değiştirilemez
+biçimde, kuruluşun belirlediği süre boyunca saklanır; yedekler kuruluşun yedekleme düzenine tabidir.
+
+6. Aktarım
+Veriler üçüncü kişilere aktarılmaz. Yalnızca kuruluşun isteğiyle:
+  • e-posta açılırsa, özet ve iş bildirimleri kuruluşun kendi e-posta sunucusu üzerinden ilgili kişilere gönderilir;
+  • destek gerektiğinde kuruluşun kendi oluşturup ilettiği "destek paketi" (işlem ve hata günlükleri; parola özetleri
+    hariç) yazılım geliştiricisine yalnızca sorunun giderilmesi amacıyla iletilir.
+
+7. Haklarınız (KVKK m.11)
+Kişisel verilerinizin işlenip işlenmediğini öğrenme, bilgi talep etme, amacını öğrenme, aktarıldığı kişileri bilme,
+eksik veya yanlış işlenmişse düzeltilmesini, şartları oluşmuşsa silinmesini veya yok edilmesini isteme, itiraz etme
+ve zarara uğramanız hâlinde giderilmesini talep etme haklarına sahipsiniz. Başvurularınızı veri sorumlusu olan
+kuruluşa yapabilirsiniz.
+
+8. Açık rıza
+Kurulumdaki "Okudum, onaylıyorum" kutusunu işaretleyerek; yukarıda açıklanan kişisel verilerin, belirtilen amaçlarla
+ve belirtilen kapsamda işlenmesine ve 6. maddedeki durumlarda aktarılmasına özgür irademle açık rıza verdiğimi
+beyan ederim. Açık rızamı veri sorumlusu kuruluşa başvurarak her zaman geri alabileceğimi biliyorum; geri alma,
+önceki işlemleri etkilemez.
+
+Bu metin bir şablondur; kuruluşun kendi KVKK süreçlerine ve hukuk danışmanının görüşüne göre uyarlanmalıdır.
