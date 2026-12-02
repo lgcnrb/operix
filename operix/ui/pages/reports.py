@@ -12,7 +12,7 @@ from ...services import tasks
 from ..base import Cell, Page, make_table, selected_key, set_rows
 from ..widgets import Card, KpiCard, Segmented, TileRow, button, label
 
-REPORTS = [("department", "Departman"), ("owner", "Personel"), ("category", "Kategori"),
+REPORTS = [("department", "Departman"), ("place", "Birim / hat"), ("owner", "Personel"), ("category", "Kategori"),
            ("variance", "Plan / gerçek süre")]
 
 

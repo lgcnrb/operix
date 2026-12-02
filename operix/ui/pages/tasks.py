@@ -42,6 +42,10 @@ class TasksPage(Page):
             new = button("Yeni iş", "plus", variant="primary")
             new.clicked.connect(lambda: self.new_task())
             self.actions.addWidget(new)
+        if ctx.can("task_create"):
+            imp = button("Excel'den aktar", "upload", tip="Excel iş planındaki işleri önizleyip aktarın")
+            imp.clicked.connect(self.import_excel)
+            self.actions.addWidget(imp)
         xl = button("Excel'e aktar", "download")
         xl.clicked.connect(self.export)
         self.actions.addWidget(xl)
@@ -59,7 +63,9 @@ class TasksPage(Page):
         bar.addWidget(self.search, 1)
         filters = flow_host(8)                       # a narrow window: the filters go on in the next line
         self.f_dept, self.f_owner, self.f_prio, self.f_cat = QComboBox(), QComboBox(), QComboBox(), QComboBox()
-        for box, w in ((self.f_dept, 190), (self.f_owner, 190), (self.f_prio, 150), (self.f_cat, 190)):
+        self.f_place = QComboBox()
+        for box, w in ((self.f_dept, 190), (self.f_place, 190), (self.f_owner, 190), (self.f_prio, 150),
+                       (self.f_cat, 190)):
             box.setMinimumHeight(38)
             box.setFixedWidth(w)
             filters.layout().addWidget(box)
@@ -72,8 +78,8 @@ class TasksPage(Page):
         filters.layout().addWidget(clear)
         card.body.addLayout(bar)
         card.body.addWidget(filters)
-        self.table = make_table(["No", "İş tanımı", "Departman", "Sorumlu", "Öncelik", "Durum", "İlerleme",
-                                 "Plan bitiş", "Süre durumu"], stretch=[1], keep=[0, 5, 7, 8])
+        self.table = make_table(["No", "İş tanımı", "Departman", "Birim / hat", "Sorumlu", "Öncelik", "Durum",
+                                 "İlerleme", "Plan bitiş", "Süre durumu"], stretch=[1], keep=[0, 6, 8, 9])
         self.table.doubleClicked.connect(lambda _: self.open_task(selected_key(self.table)))
         card.body.addWidget(self.table, 1)
         foot = QHBoxLayout()
@@ -85,19 +91,21 @@ class TasksPage(Page):
         card.body.addLayout(foot)
         self.body.addWidget(card, 1)
         self._fill_filters()
-        for box in (self.f_dept, self.f_owner, self.f_prio, self.f_cat):
+        for box in (self.f_dept, self.f_place, self.f_owner, self.f_prio, self.f_cat):
             box.currentIndexChanged.connect(self._fill)
 
     # ---- filters ----
     def _fill_filters(self):
-        keep = {b: b.currentData() for b in (self.f_dept, self.f_owner, self.f_cat)}
+        keep = {b: b.currentData() for b in (self.f_dept, self.f_owner, self.f_cat, self.f_place)}
         with self.ctx.scope() as s:
             depts = departments.names(s, active_only=False)
             users = tasks.assignable_users(s, self.ctx.user)
             cats = picklists.values(s, picklists.CATEGORY, with_inactive=True)
+            places = picklists.values(s, picklists.PLACE, with_inactive=True)
         for box, first, items in ((self.f_dept, "Tüm departmanlar", depts),
                                   (self.f_owner, "Tüm sorumlular", [(u["id"], u["name"]) for u in users]),
-                                  (self.f_cat, "Tüm kategoriler", [(c, c) for c in cats])):
+                                  (self.f_cat, "Tüm kategoriler", [(c, c) for c in cats]),
+                                  (self.f_place, "Tüm birimler / hatlar", [(c, c) for c in places])):
             box.blockSignals(True)
             box.clear()
             box.addItem(first, None)
@@ -107,9 +115,10 @@ class TasksPage(Page):
             box.setCurrentIndex(max(0, i))
             box.blockSignals(False)
         self.f_dept.setVisible(self.ctx.can("task_all") or len(depts) > 1)
+        self.f_place.setVisible(bool(places))
 
     def clear_filters(self):
-        for box in (self.f_dept, self.f_owner, self.f_prio, self.f_cat):
+        for box in (self.f_dept, self.f_place, self.f_owner, self.f_prio, self.f_cat):
             box.blockSignals(True)
             box.setCurrentIndex(0)
             box.blockSignals(False)
@@ -160,15 +169,17 @@ class TasksPage(Page):
     def _visible_rows(self) -> list[dict]:
         d, o, p, c = (self.f_dept.currentData(), self.f_owner.currentData(), self.f_prio.currentData(),
                       self.f_cat.currentData())
+        pl = self.f_place.currentData()
         q = picklists.key(self.search.text())
         out = []
         for r in self.rows:
-            if d and r["department_id"] != d or o and r["owner_id"] != o or c and r["category"] != c:
+            if d and r["department_id"] != d or o and r["owner_id"] != o or c and r["category"] != c \
+                    or pl and r["place"] != pl:
                 continue
             if p == "HIGH+" and r["priority"] == "NORMAL" or p and p != "HIGH+" and r["priority"] != p:
                 continue
             if q and q not in picklists.key(f"{r['id']} {r['title']} {r['description']} {r['owner']} "
-                                            f"{r['department']} {r['category']}"):
+                                            f"{r['department']} {r['category']} {r['place']}"):
                 continue
             out.append(r)
         return out
@@ -177,6 +188,7 @@ class TasksPage(Page):
         rows = self._visible_rows()
         set_rows(self.table, [[Cell(f"#{r['id']}", num=r["id"], align="left"),
                                Cell(r["title"], bold=r["priority"] != "NORMAL"), r["department"] or "—",
+                               r["place"] or "—",
                                r["owner"] or Cell("atanmadı", "warning"),
                                Cell(r["priority_label"], PRIORITY_TONE[r["priority"]] if r["priority"] != "NORMAL"
                                     else None, num=tasks.PRIORITY_ORDER[r["priority"]]),
@@ -205,10 +217,17 @@ class TasksPage(Page):
         if dlg.changed:
             self.refresh()
 
+    def import_excel(self):
+        from ..task_import_dialog import TaskImportDialog
+        dlg = TaskImportDialog(self.ctx, self)
+        if dlg.exec() and dlg.result_:
+            self.seg.set_current("all")
+
     def new_task(self):
         if not self.ctx.can("task_create"):
             return
-        preset = {"department_id": self.f_dept.currentData(), "owner_id": self.f_owner.currentData()}
+        preset = {"department_id": self.f_dept.currentData(), "owner_id": self.f_owner.currentData(),
+                  "place": self.f_place.currentData() or ""}
         dlg = TaskFormDialog(self.ctx, None, self, preset)
         if dlg.exec():
             self.ctx.ok(f"İş açıldı: #{dlg.task_id}", action=("Aç", lambda: self.open_task(dlg.task_id)))

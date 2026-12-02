@@ -1205,4 +1205,85 @@ tema|Açık || Light
 
 Herkese kendi iş bildirimlerini de gönder || Also send everyone their own task notifications
 İş atandı, yaklaşıyor, gecikti, onaylandı, geri gönderildi… — kullanıcının Kullanıcılar ekranındaki e-posta adresine || Assigned, due soon, overdue, approved, returned… — to the email address on the user's Users screen
+aktarılacak || to import
+atlanacak || to skip
+düzeltilerek || with fixes
+{} işin sorumlusu eşlenmedi || {} tasks have no owner mapped
+{} sayfası || {} sheet
+tanınan sütunlar: {} || recognised columns: {}
+Aktar ({} iş) || Import ({} tasks)
+Aktarılamayan satır || Row not imported
+Aktarılmayacak || Will not be imported
+Aktarımın tanıdığı sütunlar ve açılır listelerle boş bir iş planı || An empty task plan with the columns the import recognises and drop-down lists
+Aynı adla bir iş zaten var (#{}) — atlandı || A task with the same name already exists (#{}) — skipped
+Aynı tanım {}. satırda da var — tekrar sayıldı, atlandı (farklı bir işse işaretleyin) || The same description is also in row {} — counted as a repeat and skipped (tick it if it is a different task)
+Aynı şeyin farklı yazımları. Kalacak yazımı seçip Birleştir deyin: o değeri kullanan işler de güncellenir. || Different spellings of the same thing. Select the spelling to keep and press Merge: the tasks using that value are updated too.
+Başlangıç ({}) plan bitişinden ({}) sonra; başlangıç boş bırakıldı || The start ({}) is after the planned end ({}); the start was left empty
+Boş iş planı || Empty task plan
+Boş iş planı kaydedildi || Empty task plan saved
+Boş şablon indir || Download an empty template
+Bu birimdeki işler || Tasks of this unit
+Bu satır daha önce aktarıldı || This row was imported before
+Bunları kullanan işler de güncellenir. Devam edilsin mi? || The tasks using them are updated too. Continue?
+Departman içindeki fabrika, birim veya hat. Listeden seçilir; işler ve raporlar buna göre süzülür ve gruplanır. || The plant, unit or line within the department. Picked from a list; tasks and reports are filtered and grouped by it.
+Değerler || Values
+Dosya seçilmedi || No file selected
+Dosyada aktarılacak iş satırı yok || The file has no task rows to import
+Dosyada iş listesi bulunamadı: 'İş tanımı' (veya 'Projenin Tanımı') başlıklı bir sütun olmalı || No task list found in the file: it needs a column headed 'İş tanımı' (or 'Projenin Tanımı')
+Dosyada sorumlu sütunu yok; işler sorumlusuz aktarılır. || The file has no owner column; the tasks are imported without an owner.
+Dosyayı seçin: her satırın ne olacağı aşağıda gösterilir, siz 'Aktar' diyene kadar hiçbir şey kaydedilmez. Aynı dosyayı yeniden aktarmak iş çoğaltmaz. || Choose the file: what happens to every row is shown below, nothing is saved until you press 'Import'. Importing the same file again creates no duplicates.
+Düzeltilerek aktarılacak || Will be imported with fixes
+Excel dosyası açılamadı: {} || The Excel file could not be opened: {}
+Excel dosyası seç… || Choose Excel file…
+Excel iş planındaki işleri önizleyip aktarın || Preview and import the tasks of an Excel task plan
+Excel'de iptal edilmiş || Cancelled in Excel
+Excel'deki her sorumlu kodunu bir kullanıcıya eşleyin; seçiminiz sonraki aktarımda hatırlanır || Map each owner code in the Excel file to a user; your choice is remembered for the next import
+Excel'den aktarıldı || Imported from Excel
+Excel'den aktarım || Excel import
+Excel'den iş aktar || Import tasks from Excel
+Excel'den aktar || Import from Excel
+Fabrika, birim ve hat adlarını tek tip yazın (örn. Fabrika 1 · Hat 2); iş formunda ve Excel aktarımında bu liste kullanılır. || Write plant, unit and line names in one way (e.g. Fabrika 1 · Hat 2); the task form and the Excel import use this list.
+Gerçek bitiş başlangıçtan önce; başlangıç bitiş günü sayıldı || The actual end is before the start; the start is taken as the end day
+Gerçek bitiş ileri bir tarih; Devam ediyor olarak aktarılır || The actual end is a future date; imported as In progress
+Gerçekleşen bitiş || Actual end
+Hazır değerler değiştirilemez, pasif yapılabilir. Pasif değer yeni işlerde çıkmaz; kullanan işlerde kalır. Birimleri fabrika ve hatla adlandırın (örn. Fabrika 1 · Hat 2). || Built-in values cannot be changed but can be made inactive. An inactive value is not offered for new tasks; the tasks using it keep it. Name units by plant and line (e.g. Fabrika 1 · Hat 2).
+Mevcut iş planı Excel'ini seçin: her satırın ne olacağı önceden gösterilir, siz 'Aktar' diyene kadar hiçbir şey kaydedilmez. Sorumlu kodlarını kullanıcılara eşleyin, plan bitişi eksik satırlara tarih verin. Aynı dosya yeniden aktarılırsa iş çoğalmaz. || Choose your current task plan in Excel: what happens to every row is shown first, nothing is saved until you press 'Import'. Map the owner codes to users and give a date to rows without a planned end. Importing the same file again creates no duplicates.
+Plandan {} gün geç bitmiş || Finished {} days later than planned
+Planlanan bitiş || Planned end
+Seçilen değeri kullanan son işler || The latest tasks using the selected value
+Tüm birimler / hatlar || All units / lines
+Tüm satırlar bu departmana girer; birim / hat Excel'de yoksa buradaki kullanılır || Every row goes into this department; this unit / line is used where the Excel file has none
+Yalnız uyarılı ve atlanan satırları göster || Show only rows with warnings or skipped
+Yazımı düzelt || Correct the spelling
+{} iş aktarıldı ({}) || {} tasks imported ({})
+{}. satır ({}): {} || Row {} ({}): {}
+{}. satır: plan bitişi başlangıçtan önce olamaz || Row {}: the planned end cannot be before the start
+{}: {} iş aktarıldı || {}: {} tasks imported
+{} · {}. satır || {} · row {}
+İş kategorileri || Task categories
+İş kategorileri ve birimler / hatlar elle yazılmaz, listeden seçilir. Böylece 'Bakım / bakim / BAKIM' raporda üç ayrı grup olmaz. || Task categories and units / lines are never typed, they are picked from a list. So 'Bakım / bakim / BAKIM' never become three groups in a report.
+İş kategorileri ve birimler / hatlar: iş formunda listeden seçilir, raporlar buna göre gruplanır || Task categories and units / lines: picked from a list in the task form; the reports are grouped by them
+İş planı (Excel) || Task plan (Excel)
+— atanmasın — || — no owner —
+— birim / hat seçilmedi — || — no unit / line chosen —
+— birim / hat yok — || — no unit / line —
+Birim / hat || Unit / line
+Birimler / hatlar || Units / lines
+Yeni birim / hat || New unit / line
+Tüm satırlar bu departmana girer || Every row goes into this department
+Nereye || Where to
+Sorumlular || Owners
+Olacak durum || Resulting status
+Ad: || Name:
+Eklendi || Added
+Eklendi: {} || Added: {}
+Aktif yapıldı || Activated
+Pasif yapıldı || Deactivated
+Sorumlu yok || No owner
+Birim || Unit
+Aktarılmaya hazır || Ready to import
+
+'Tamamlandı' ama bitiş tarihi yok → Devam ediyor; sorumlusu gerçek tarihle kapatır || 'Completed' but without an end date → In progress; the owner closes it with the real date
+{} gün gecikmiş || {} days overdue
+Plan bitişi yoktu: {} önerildi, değiştirebilirsiniz || There was no planned end: {} suggested, you can change it
 """

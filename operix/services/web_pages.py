@@ -129,7 +129,7 @@ def dashboard(s, user, p):
     return {"summary": tasks.summary(s, user),
             "trend": {"labels": [d.isoformat() for d in trend["labels"]], "created": trend["created"],
                       "finished": trend["finished"], "late": trend["late"]},
-            "groups": {k: tasks.group_counts(s, user, k) for k in ("department", "owner")},
+            "groups": {k: tasks.group_counts(s, user, k) for k in ("department", "place", "owner")},
             "attention": {k: [_row(r) for r in v[:20]] for k, v in att.items()},
             "counts": {k: len(v) for k, v in att.items()},
             "recent": [_row(r) for r in recent]}
@@ -160,7 +160,7 @@ def report(s, user, p):
            "avg_variance": (round(sum(r["variance_days"] for r in finished) / len(finished), 1) if finished else None)}
     if key == "variance":
         out["rows"] = [_row(r) for r in sorted(finished, key=lambda r: -r["variance_days"])]
-    elif key in ("department", "owner", "category"):
+    elif key in ("department", "owner", "category", "place"):
         out["rows"] = tasks.group_counts(s, user, key)
     else:
         raise PageError("Bilinmeyen rapor")
@@ -168,7 +168,7 @@ def report(s, user, p):
 
 
 # ================================================================ tasks
-ROW_KEYS = ("id", "title", "category", "department_id", "department", "owner_id", "owner", "priority",
+ROW_KEYS = ("id", "title", "category", "place", "department_id", "department", "owner_id", "owner", "priority",
             "priority_label", "status", "status_label", "tone", "progress", "plan_start", "plan_end", "actual_start",
             "actual_end", "overdue", "due_soon", "days_left", "late_days", "plan_days", "actual_days",
             "variance_days", "updated_at")
@@ -185,7 +185,7 @@ def task_list(s, user, p):
         raise PageError("Geçersiz görünüm")
     rows = tasks.list_tasks(s, user, view=view, department_id=_oi(p, "department_id"), owner_id=_oi(p, "owner_id"),
                             priority=p.get("priority", "") if p.get("priority") in tasks.PRIORITY_LABELS else "",
-                            category=p.get("category", ""), text=p.get("q", ""))
+                            category=p.get("category", ""), place=p.get("place", ""), text=p.get("q", ""))
     if p.get("priority") == "HIGH+":
         rows = [r for r in rows if r["priority"] != "NORMAL"]
     counts = {v: len(tasks.list_tasks(s, user, view=v)) for v in ("open", "mine", "overdue", "due_soon", "waiting")}
@@ -204,6 +204,7 @@ def task_options(s, user, p):
     return {"departments": [{"id": i, "name": n} for i, n in depts],
             "form_departments": [{"id": i, "name": n} for i, n in (depts if me.role == "ADMIN" else own)],
             "users": tasks.assignable_users(s, user), "categories": picklists.values(s, picklists.CATEGORY),
+            "places": picklists.values(s, picklists.PLACE),
             "priorities": [{"key": k, "label": v} for k, v in tasks.PRIORITY_LABELS.items()],
             "my_department": me.department_id, "admin": me.role == "ADMIN"}
 
@@ -219,6 +220,7 @@ def task_get(s, user, p):
 
 def _fields(p: dict) -> dict:
     return {"title": p.get("title", ""), "description": p.get("description", ""), "category": p.get("category", ""),
+            "place": p.get("place", ""),
             "department_id": _oi(p, "department_id"), "owner_id": _oi(p, "owner_id"),
             "priority": p.get("priority") or "NORMAL", "plan_start": _d(p, "plan_start"), "plan_end": _d(p, "plan_end")}
 
@@ -326,14 +328,22 @@ def department_active(s, user, p):
     return {"text": "Departman " + ("kullanıma alındı" if p.get("active") else "kullanımdan kaldırıldı")}
 
 
+def _kind(p: dict) -> str:
+    kind = p.get("kind") or picklists.CATEGORY
+    if kind not in picklists.KINDS:
+        raise PageError("Bilinmeyen liste")
+    return kind
+
+
 @read("picklists", "lists")
 def picklist_rows(s, user, p):
-    return {"rows": picklists.rows(s, picklists.CATEGORY), "similar": picklists.similar_groups(s, picklists.CATEGORY)}
+    kind = _kind(p)
+    return {"rows": picklists.rows(s, kind), "similar": picklists.similar_groups(s, kind)}
 
 
 @write("picklist_edit", "lists")
 def picklist_edit(s, user, p):
-    act, kind = p.get("action"), picklists.CATEGORY
+    act, kind = p.get("action"), _kind(p)
     if act == "add":
         name = picklists.add(s, kind, str(p.get("name", "")), user["username"], bool(p.get("confirm")))
         return {"text": f"Eklendi: {name}"}
@@ -501,7 +511,8 @@ def export_file(s, name: str, p: dict, user: dict | None = None) -> tuple[str, b
                             [[r["id"], r["title"], r["department"], r["owner"], r["plan_days"], r["actual_days"],
                               r["variance_days"], r["late_days"], r["actual_end"]] for r in data["rows"]])
             else:
-                excel.write(str(f), {"department": "Departman", "owner": "Personel", "category": "Kategori"}[key],
+                excel.write(str(f), {"department": "Departman", "owner": "Personel", "category": "Kategori",
+                                     "place": "Birim - hat"}[key],
                             ["Ad", "Toplam", "Tamamlanan", "Devam eden", "Geciken", "İptal", "Tamamlanma",
                              "Zamanında", "Gecikme (gün)"],
                             [[g["name"], g["total"], g["done"], g["ongoing"], g["overdue"], g["cancelled"],

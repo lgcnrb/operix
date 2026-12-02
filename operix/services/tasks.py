@@ -53,11 +53,12 @@ OVERDUE_LABEL = "Gecikti"
 PRIORITY_LABELS = {"NORMAL": "Normal", "HIGH": "Öncelikli", "CRITICAL": "Kritik"}
 PRIORITY_ORDER = {"CRITICAL": 0, "HIGH": 1, "NORMAL": 2}
 FIELD_LABELS = {
-    "new": "İş oluşturuldu", "title": "Başlık", "description": "Açıklama", "category": "Kategori",
+    "new": "İş oluşturuldu", "title": "Başlık", "description": "Açıklama", "category": "Kategori", "place": "Birim / hat",
     "department": "Departman", "owner": "Sorumlu", "priority": "Öncelik", "status": "Durum", "progress": "İlerleme",
     "plan_start": "Plan başlangıç", "plan_end": "Plan bitiş", "actual_start": "Gerçek başlangıç",
     "actual_end": "Gerçek bitiş", "comment": "Not eklendi", "file": "Dosya eklendi", "file_removed": "Dosya kaldırıldı",
     "approved": "Onaylandı", "returned": "Geri gönderildi", "cancelled": "İptal edildi", "reopened": "Yeniden açıldı",
+    "imported": "Excel'den aktarıldı",
 }
 NOTIFY_LABELS = {"ASSIGNED": "Size iş atandı", "DUE_SOON": "Bitiş tarihi yaklaşıyor", "OVERDUE": "İş gecikti",
                  "APPROVAL": "Onay bekleyen iş", "APPROVED": "İşiniz onaylandı", "RETURNED": "İşiniz geri gönderildi",
@@ -175,6 +176,7 @@ def _names(s: Session) -> tuple[dict, dict]:
 
 def to_dict(t: Task, users: dict, depts: dict, on: date | None = None, due_soon: int = DUE_SOON_DAYS) -> dict:
     d = {"id": t.id, "no": f"#{t.id}", "title": t.title, "description": t.description or "", "category": t.category,
+         "place": t.place or "", "import_ref": t.import_ref or "",
          "department_id": t.department_id, "department": depts.get(t.department_id, ""),
          "owner_id": t.owner_id, "owner": users.get(t.owner_id, ""), "priority": t.priority,
          "priority_label": PRIORITY_LABELS.get(t.priority, t.priority), "status": t.status, "progress": t.progress,
@@ -232,7 +234,7 @@ def _stamp() -> str:
 
 # ---------------------------------------------------------------- reading
 def list_tasks(s: Session, who: dict, *, view: str = "open", department_id: int | None = None,
-               owner_id: int | None = None, priority: str = "", text: str = "", category: str = "",
+               owner_id: int | None = None, priority: str = "", text: str = "", category: str = "", place: str = "",
                since: date | None = None, until: date | None = None, limit: int = 2000) -> list[dict]:
     """Tasks the user may see. view: open | overdue | due_soon | waiting | mine | done | cancelled | all."""
     u = actor(s, who)
@@ -261,6 +263,8 @@ def list_tasks(s: Session, who: dict, *, view: str = "open", department_id: int 
         q = q.where(Task.priority == priority)
     if category:
         q = q.where(Task.category == category)
+    if place:
+        q = q.where(Task.place == place)
     if since:
         q = q.where(or_(Task.plan_end >= since, Task.actual_end >= since))
     if until:
@@ -270,7 +274,7 @@ def list_tasks(s: Session, who: dict, *, view: str = "open", department_id: int 
     t_low = picklists.key(text) if text else ""
     for t in s.scalars(q.order_by(Task.id.desc())):
         d = to_dict(t, users, depts, on, soon)
-        if t_low and t_low not in picklists.key(f"{t.id} {t.title} {t.description} {t.category} {d['owner']} "
+        if t_low and t_low not in picklists.key(f"{t.id} {t.title} {t.description} {t.category} {t.place} {d['owner']} "
                                                 f"{d['department']}"):
             continue
         out.append(d)
@@ -355,7 +359,8 @@ def _check_priority(p: str) -> str:
 
 def create_task(s: Session, who: dict, *, title: str, description: str = "", category: str = "",
                 department_id: int | None = None, owner_id: int | None = None, priority: str = "NORMAL",
-                plan_start: date | None = None, plan_end: date | None = None) -> int:
+                plan_start: date | None = None, plan_end: date | None = None, place: str = "",
+                import_ref: str = "", notify_owner: bool = True) -> int:
     u = actor(s, who)
     if not can(u.role, "task_create"):
         raise TaskError("İş oluşturma yetkiniz yok")
@@ -364,19 +369,21 @@ def create_task(s: Session, who: dict, *, title: str, description: str = "", cat
         raise TaskError("Planlanan bitiş tarihi girilmeli (gecikme buna göre hesaplanır)")
     t = Task(title=_clean_title(title), description=(description or "").strip()[:TEXT_MAX],
              category=picklists.canonical(s, picklists.CATEGORY, category) if category else "",
+             place=picklists.canonical(s, picklists.PLACE, place) if place else "", import_ref=import_ref[:160],
              department_id=_check_dept(s, u, department_id), owner_id=_check_owner(s, owner_id),
              priority=_check_priority(priority), status=PLANNED, plan_start=plan_start, plan_end=plan_end,
              created_by=u.username, created_at=datetime.now(), updated_at=datetime.now())
     s.add(t)
     s.flush()
     _log_change(s, t, u, "new", "", t.title)
-    if t.owner_id and t.owner_id != u.id:
+    if notify_owner and t.owner_id and t.owner_id != u.id:
         notify(s, t.owner_id, t, "ASSIGNED", f"#{t.id} {t.title} · bitiş {_txt(t.plan_end)}", f"assigned|{t.id}|{_stamp()}")
     _log.info("TASK CREATE | #%s | %s | by %s", t.id, t.title, u.username)
     return t.id
 
 
-EDITABLE = ("title", "description", "category", "department_id", "owner_id", "priority", "plan_start", "plan_end")
+EDITABLE = ("title", "description", "category", "place", "department_id", "owner_id", "priority", "plan_start",
+            "plan_end")
 
 
 def update_task(s: Session, who: dict, task_id: int, **fields) -> list[str]:
@@ -398,6 +405,9 @@ def update_task(s: Session, who: dict, task_id: int, **fields) -> list[str]:
     if "category" in fields:
         c = fields["category"]
         new["category"] = picklists.canonical(s, picklists.CATEGORY, c) if c else ""
+    if "place" in fields:
+        c = fields["place"]
+        new["place"] = picklists.canonical(s, picklists.PLACE, c) if c else ""
     if "department_id" in fields:
         new["department_id"] = (_check_dept(s, u, fields["department_id"]) if fields["department_id"] is not None
                                 else None)
@@ -548,7 +558,7 @@ def return_task(s: Session, who: dict, task_id: int, note: str):
         notify(s, t.owner_id, t, "RETURNED", f"#{t.id} {t.title}: {note.strip()}", f"returned|{t.id}|{_stamp()}")
 
 
-def cancel_task(s: Session, who: dict, task_id: int, reason: str):
+def cancel_task(s: Session, who: dict, task_id: int, reason: str, notify_owner: bool = True):
     u = actor(s, who)
     t = _get(s, u, task_id)
     if not manages(u, t):
@@ -561,7 +571,7 @@ def cancel_task(s: Session, who: dict, task_id: int, reason: str):
     old = t.status
     t.status, t.cancel_reason, t.updated_at = CANCELLED, reason[:200], datetime.now()
     _log_change(s, t, u, "cancelled", STATUS_LABELS[old], reason)
-    if t.owner_id and t.owner_id != u.id:
+    if notify_owner and t.owner_id and t.owner_id != u.id:
         notify(s, t.owner_id, t, "CANCELLED", f"#{t.id} {t.title}: {reason}", f"cancelled|{t.id}|{_stamp()}")
 
 
@@ -685,7 +695,7 @@ def summary(s: Session, who: dict, department_id: int | None = None, owner_id: i
 
 def group_counts(s: Session, who: dict, by: str = "department") -> list[dict]:
     """Per department / owner: total, done, ongoing, overdue, cancelled, completion and on-time rates."""
-    key = {"department": "department", "owner": "owner", "category": "category"}[by]
+    key = {"department": "department", "owner": "owner", "category": "category", "place": "place"}[by]
     groups: dict[str, dict] = {}
     for r in list_tasks(s, who, view="all", limit=10 ** 9):
         name = r[key] or "—"

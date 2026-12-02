@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Selim Birincioğlu. MIT License.
 # OPERIX — Digital Operations Management Platform. See LICENSE.
 # SPDX-License-Identifier: MIT
-"""Shared lists: task categories. The task form only picks from this list, so the same category is never written two
-ways (reports group by it). Similar spellings already in the data can be merged."""
+"""Shared lists: task categories and units / lines. The task form only picks from these lists, so the same name is
+never written two ways (reports group by them). Similar spellings already in the data can be merged."""
 from PyQt6.QtWidgets import QHBoxLayout, QInputDialog, QMessageBox
 
 from ...errors import DomainError
@@ -13,15 +13,22 @@ from ..widgets import Card, Segmented, button, label, search_edit
 
 class PickListsPage(Page):
     title = "Listeler"
-    subtitle = "İş kategorileri: iş formunda bu listeden seçilir, raporlar buna göre gruplanır"
+    subtitle = "İş kategorileri ve birimler / hatlar: iş formunda listeden seçilir, raporlar buna göre gruplanır"
 
     def __init__(self, ctx):
         super().__init__(ctx)
         self.kind = picklists.CATEGORY
         self.items: dict[str, dict] = {}
-        self.seg = Segmented([("values", "Kategoriler"), ("similar", "Benzer yazımlar")], "values")
+        self.kinds = Segmented([(picklists.CATEGORY, "İş kategorileri"), (picklists.PLACE, "Birimler / hatlar")],
+                               picklists.CATEGORY)
+        self.kinds.changed.connect(self._set_kind)
+        self.seg = Segmented([("values", "Değerler"), ("similar", "Benzer yazımlar")], "values")
         self.seg.changed.connect(lambda _: self.refresh())
-        self.body.addWidget(self.seg)
+        top = QHBoxLayout()
+        top.addWidget(self.kinds)
+        top.addStretch(1)
+        top.addWidget(self.seg)
+        self.body.addLayout(top)
         row = QHBoxLayout()
         row.setSpacing(14)
         left = Card()
@@ -47,13 +54,29 @@ class PickListsPage(Page):
         bar.addStretch(1)
         left.body.addLayout(bar)
         row.addWidget(left, 3)
-        right = Card("Bu kategorideki işler", "Seçili kategoriyi kullanan son işler")
+        right = Card("Bu kategorideki işler", "Seçilen değeri kullanan son işler")
+        self.right = right
         self.tasks = make_table(["No", "İş tanımı", "Durum"], stretch=[1])
         self.tasks.doubleClicked.connect(lambda _: self.ctx.navigate.emit(
             "tasks", {"task_id": selected_key(self.tasks)}) if selected_key(self.tasks) else None)
         right.body.addWidget(self.tasks, 1)
         row.addWidget(right, 2)
         self.body.addLayout(row, 1)
+
+    def _set_kind(self, kind: str):
+        self.kind = kind
+        place = kind == picklists.PLACE
+        self.b_add.setText("Yeni birim / hat" if place else "Yeni kategori")
+        self.search.setPlaceholderText("Birim / hat ara…" if place else "Kategori ara…")
+        from ...i18n import t as _t
+        self.table.horizontalHeaderItem(0).setText(_t("Birim / hat" if place else "Kategori"))
+        self.right.title.setText("Bu birimdeki işler" if place else "Bu kategorideki işler")
+        self.refresh()
+
+    def open_with(self, kind: str | None = None, **kw):
+        super().open_with(**kw)
+        if kind in self.kinds.buttons:
+            self.kinds.set_current(kind)
 
     def refresh(self, *_):
         super().refresh()
@@ -72,10 +95,10 @@ class PickListsPage(Page):
                                      "Hazır" if r["builtin"] else "Kullanımda" if r["active"] else "Pasif"),
                                     "muted" if not r["active"] else None)] for r in rows],
                  [r["name"] for r in rows], preserve_selection=True)
-        self.hint.setText("Aynı şeyin farklı yazımları. Kalacak yazımı seçip Birleştir deyin: o kategoriyi "
-                          "kullanan işler de güncellenir." if similar else
-                          "Hazır kategoriler değiştirilemez, pasif yapılabilir. Pasif kategori yeni işlerde "
-                          "çıkmaz; kullanan işlerde kalır.")
+        self.hint.setText("Aynı şeyin farklı yazımları. Kalacak yazımı seçip Birleştir deyin: o değeri kullanan "
+                          "işler de güncellenir." if similar else
+                          "Hazır değerler değiştirilemez, pasif yapılabilir. Pasif değer yeni işlerde çıkmaz; "
+                          "kullanan işlerde kalır. Birimleri fabrika ve hatla adlandırın (örn. Fabrika 1 · Hat 2).")
         if similar and not rows:
             self.hint.setText("Benzer yazım bulunmadı. ✓")
         can = self.ctx.can("lists")
@@ -113,37 +136,38 @@ class PickListsPage(Page):
         return True
 
     def add(self):
-        text, ok = QInputDialog.getText(self, "Yeni kategori", "Kategori adı:")
+        title = "Yeni birim / hat" if self.kind == picklists.PLACE else "Yeni kategori"
+        text, ok = QInputDialog.getText(self, title, "Ad:")
         if not ok or not text.strip():
             return
         try:
             with self.ctx.scope() as s:
                 name = picklists.add(s, self.kind, text, self.ctx.username)
         except picklists.SimilarExists as e:
-            if QMessageBox.question(self, "Benzer kategori var", f"{e}\n\nYine de yeni kategori olarak eklensin mi?") \
+            if QMessageBox.question(self, "Benzer kayıt var", f"{e}\n\nYine de yeni olarak eklensin mi?") \
                     != QMessageBox.StandardButton.Yes:
                 return
             return self._run(lambda s: picklists.add(s, self.kind, text, self.ctx.username, confirm_similar=True),
-                             "Kategori eklendi")
+                             "Eklendi")
         except DomainError as e:
             return self.ctx.fail(str(e))
-        self.ctx.ok(f"Kategori eklendi: {name}")
+        self.ctx.ok(f"Eklendi: {name}")
         self.ctx.data_changed.emit()
 
     def rename(self):
         r = self._sel()
         if not r:
             return
-        text, ok = QInputDialog.getText(self, "Kategoriyi düzelt", "Yeni yazım:", text=r["name"])
+        text, ok = QInputDialog.getText(self, "Yazımı düzelt", "Yeni yazım:", text=r["name"])
         if ok and text.strip() and text.strip() != r["name"]:
             self._run(lambda s: picklists.rename(s, self.kind, r["name"], text, self.ctx.username),
-                      "Kategori düzeltildi")
+                      "Düzeltildi")
 
     def toggle(self):
         r = self._sel()
         if r:
             self._run(lambda s: picklists.set_active(s, self.kind, r["name"], not r["active"], self.ctx.username),
-                      "Kategori " + ("aktif" if not r["active"] else "pasif") + " yapıldı")
+                      ("Aktif" if not r["active"] else "Pasif") + " yapıldı")
 
     def merge(self):
         r = self._sel()
@@ -152,8 +176,8 @@ class PickListsPage(Page):
         others = [n for n, x in self.items.items() if x.get("group") == r.get("group") and n != r["name"]]
         if not others:
             return
-        if QMessageBox.question(self, "Birleştir", f"{', '.join(others)} → {r['name']}\n\nBu kategorileri kullanan "
-                                                   "işler de güncellenir. Devam edilsin mi?") \
+        if QMessageBox.question(self, "Birleştir", f"{', '.join(others)} → {r['name']}\n\nBunları kullanan işler de "
+                                                   "güncellenir. Devam edilsin mi?") \
                 != QMessageBox.StandardButton.Yes:
             return
         self._run(lambda s: picklists.merge(s, self.kind, r["name"], others, self.ctx.username), "Birleştirildi")

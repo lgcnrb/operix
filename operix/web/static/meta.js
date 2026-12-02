@@ -288,7 +288,11 @@ const META = {
    "help": [
     [
      "Neden liste",
-     "İş kategorileri elle yazılmaz, listeden seçilir. Böylece 'Bakım / bakim / BAKIM' raporda üç ayrı grup olmaz."
+     "İş kategorileri ve birimler / hatlar elle yazılmaz, listeden seçilir. Böylece 'Bakım / bakim / BAKIM' raporda üç ayrı grup olmaz."
+    ],
+    [
+     "Birimler / hatlar",
+     "Fabrika, birim ve hat adlarını tek tip yazın (örn. Fabrika 1 · Hat 2); iş formunda ve Excel aktarımında bu liste kullanılır."
     ],
     [
      "Benzer adlar",
@@ -297,7 +301,7 @@ const META = {
    ],
    "icon": "list",
    "menu": "Listeler",
-   "subtitle": "İş kategorileri: iş formunda bu listeden seçilir, raporlar buna göre gruplanır",
+   "subtitle": "İş kategorileri ve birimler / hatlar: iş formunda listeden seçilir, raporlar buna göre gruplanır",
    "title": "Listeler"
   },
   "reports": {
@@ -349,6 +353,14 @@ const META = {
     [
      "Excel",
      "Görünen liste, özet sayfasıyla birlikte Excel'e aktarılır."
+    ],
+    [
+     "Excel'den aktar",
+     "Mevcut iş planı Excel'ini seçin: her satırın ne olacağı önceden gösterilir, siz 'Aktar' diyene kadar hiçbir şey kaydedilmez. Sorumlu kodlarını kullanıcılara eşleyin, plan bitişi eksik satırlara tarih verin. Aynı dosya yeniden aktarılırsa iş çoğalmaz."
+    ],
+    [
+     "Birim / hat",
+     "Departman içindeki fabrika, birim veya hat. Listeden seçilir; işler ve raporlar buna göre süzülür ve gruplanır."
     ]
    ],
    "icon": "check-square",
@@ -438,6 +450,7 @@ const META = {
   "Açıklama",
   "Bana atanan işler",
   "Başlık",
+  "Birim / hat",
   "Biten işlerin planlanan ve gerçekleşen süreleri",
   "Bitiş tarihi yaklaşan işler",
   "Bitiş tarihi yaklaşıyor",
@@ -459,6 +472,7 @@ const META = {
   "Durum",
   "Excel aktardı",
   "Excel indirildi",
+  "Excel'den aktarıldı",
   "Eğitim",
   "Geciken işler",
   "Gecikti",

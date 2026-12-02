@@ -21,6 +21,8 @@ Object.assign(L, {
   vOpen: "Açık", vMine: "Bana atanan", vDone: "Tamamlanan", vCancelled: "İptal", searchTasks: "İş no, tanım, kişi, departman ara…",
   allDepts: "Tüm departmanlar", allOwners: "Tüm sorumlular", allPrios: "Tüm öncelikler", highPlus: "Öncelikli + kritik",
   allCats: "Tüm kategoriler", colNo: "No", colTitle: "İş tanımı", colDept: "Departman", colOwner: "Sorumlu",
+  colPlace: "Birim / hat", allPlaces: "Tüm birimler / hatlar", noPlace: "— birim / hat yok —", rPlace: "Birim / hat",
+  places: "Birimler / hatlar", newPlace: "Yeni birim / hat", values: "Değerler", placeH: "Birim / hat",
   colPrio: "Öncelik", colStatus: "Durum", colProgress: "İlerleme", colPlanEnd: "Plan bitiş", colWhen: "Süre durumu",
   unassigned: "atanmadı", nTasks: "{n} iş", nLate: "{n} geciken", excel: "Excel'e aktar", openTask: "İşi aç",
   editTask: "İşi düzenle", fTitle: "İş tanımı", fDesc: "Açıklama", fCat: "Kategori", fStart: "Plan başlangıç",
@@ -174,7 +176,7 @@ ROUTES.dashboard = async root => {
   const views = [["overdue", t("vOverdue")], ["due_soon", t("vDueSoon")], ...(can("task_approve") ? [["waiting", t("vWaiting")]] : [])];
   const attSeg = seg(views, attView, v => { attView = v; drawAttention(); });
   const att = h("div", { class: "list" }), donut = h("div"), rates = h("div", { class: "row" }), trend = h("div"), groups = h("div"), rec = h("div", { class: "list" });
-  const grpSeg = seg([["department", t("depts")], ["owner", t("people")]], groupBy, v => { groupBy = v; drawGroups(); });
+  const grpSeg = seg([["department", t("depts")], ["place", t("places")], ["owner", t("people")]], groupBy, v => { groupBy = v; drawGroups(); });
   root.append(h("div", { class: "kpis" }, Object.values(K)),
     h("div", { class: "row" }, h("div", { class: "w3" }, card(t("attention"), t("attentionSub"), [attSeg], att)),
       h("div", { class: "w2" }, card(t("statusCard"), t("statusSub"), [], donut, rates))),
@@ -241,20 +243,22 @@ ROUTES.tasks = async (root, view = "open", arg = "") => {
   const owner = sel([["", t("allOwners")], ...opt.users.map(u => [u.id, u.name])]);
   const prio = sel([["", t("allPrios")], ...opt.priorities.map(p => [p.key, tr(p.label)]), ["HIGH+", t("highPlus")]]);
   const cat = sel([["", t("allCats")], ...opt.categories.map(c => [c, tr(c)])]);
+  const place = sel([["", t("allPlaces")], ...opt.places.map(c => [c, c])]);
+  if (!opt.places.length) place.hidden = true;
   if (arg.startsWith("dept-")) dept.value = arg.slice(5);                // #/tasks/all/dept-3 (Departments page)
   if (arg.startsWith("owner-")) owner.value = arg.slice(6);
   if (arg === "HIGH+") prio.value = "HIGH+";                              // the dashboard's "Öncelikli iş" card
   const count = h("span", { class: "muted" });
-  const tb = table([{ t: t("colNo") }, { t: t("colTitle"), b: 1, wrap: 1 }, { t: t("colDept") }, { t: t("colOwner") }, { t: t("colPrio") },
+  const tb = table([{ t: t("colNo") }, { t: t("colTitle"), b: 1, wrap: 1 }, { t: t("colDept") }, { t: t("colPlace") }, { t: t("colOwner") }, { t: t("colPrio") },
     { t: t("colStatus") }, { t: t("colProgress"), n: 1 }, { t: t("colPlanEnd") }, { t: t("colWhen") }], [],
     { select: "single", onOpen: id => taskCard(id) });
-  root.append(h("div", { class: "bar" }, vSeg), card(null, null, null, h("div", { class: "bar" }, s, dept, owner, prio, cat), tb.el,
+  root.append(h("div", { class: "bar" }, vSeg), card(null, null, null, h("div", { class: "bar" }, s, dept, place, owner, prio, cat), tb.el,
     h("div", { class: "bar" }, count, h("span", { class: "grow" }), btn(t("openTask"), "check-square", "", () => selRow(tb, id => taskCard(id))))));
   root.lastChild.classList.add("fill");
   async function load() {
-    const d = await rd("tasks", { view, q: s.input.value, department_id: dept.value, owner_id: owner.value, priority: prio.value, category: cat.value });
+    const d = await rd("tasks", { view, q: s.input.value, department_id: dept.value, owner_id: owner.value, priority: prio.value, category: cat.value, place: place.value });
     vSeg.redraw(VIEWS.map(([k, l]) => [k, d.counts[k] !== undefined ? `${l} (${d.counts[k]})` : l]));
-    tb.setRows(d.rows.map(r => ({ key: r.id, cls: r.status === "CANCELLED" ? "dim" : "", cells: [{ t: "#" + r.id, v: r.id }, r.title, r.department, r.owner || { node: h("span", { class: "tone-warning", text: t("unassigned") }), v: "" },
+    tb.setRows(d.rows.map(r => ({ key: r.id, cls: r.status === "CANCELLED" ? "dim" : "", cells: [{ t: "#" + r.id, v: r.id }, r.title, r.department, r.place, r.owner || { node: h("span", { class: "tone-warning", text: t("unassigned") }), v: "" },
       { node: r.priority === "NORMAL" ? h("span", { text: tr(r.priority_label) }) : pill(r.priority_label, PRIO_TONE[r.priority]), v: { CRITICAL: 0, HIGH: 1, NORMAL: 2 }[r.priority] },
       { node: pill(r.status_label, toneOf(r)), v: r.status_label }, { t: "%" + r.progress, v: r.progress },
       { t: day(r.plan_end), v: r.plan_end || "9999" }, whenCell(r)] })), true);
@@ -264,7 +268,7 @@ ROUTES.tasks = async (root, view = "open", arg = "") => {
   }
   live(() => load());
   s.input.addEventListener("input", debounce(load));
-  for (const x of [dept, owner, prio, cat]) x.addEventListener("change", load);
+  for (const x of [dept, place, owner, prio, cat]) x.addEventListener("change", load);
   await load();
 };
 
@@ -290,13 +294,15 @@ async function taskForm(task, preset = {}) {
   const prio = sel(opt.priorities.map(p => [p.key, tr(p.label)]), x.priority || "NORMAL");
   const cats = [...opt.categories]; if (x.category && !cats.includes(x.category)) cats.push(x.category);
   const cat = sel([["", t("noCat")], ...cats.map(c => [c, tr(c)])], x.category || "");
+  const plc = [...opt.places]; if (x.place && !plc.includes(x.place)) plc.push(x.place);
+  const place = sel([["", t("noPlace")], ...plc.map(c => [c, c])], x.place || preset.place || "");
   const start = inp("date", x.plan_start || (task ? "" : iso(new Date())));
   const end = inp("date", x.plan_end || iso(new Date()), { required: true });
   dialog(task ? `${t("editTask")} · #${task.id}` : t("newTask"), h("div", { class: "col" }, form([[t("fTitle"), title], [t("fDesc"), desc],
-    [t("colDept"), dept], [t("colOwner"), owner], [t("colPrio"), prio], [t("fCat"), cat], [t("fStart"), start], [t("fEnd"), end]]),
+    [t("colDept"), dept], [t("colPlace"), place], [t("colOwner"), owner], [t("colPrio"), prio], [t("fCat"), cat], [t("fStart"), start], [t("fEnd"), end]]),
     h("p", { class: "muted small", text: t("formHint") })), [{ text: t("save"), icon: "check", onclick: async () => {
       const body = { title: title.value, description: desc.value, department_id: dept.value, owner_id: owner.value, priority: prio.value,
-        category: cat.value, plan_start: start.value, plan_end: end.value };
+        category: cat.value, place: place.value, plan_start: start.value, plan_end: end.value };
       const r = task ? await act("task_update", { id: task.id, ...body }) : await act("task_create", body);
       if (!task && r.id) setTimeout(() => taskCard(r.id), 0);
       if (typeof LIVE === "function") LIVE();
@@ -393,7 +399,7 @@ async function taskCard(id) {
       if (v) await run("task_cancel", { note: v.note }); });
     put(body,
       h("div", { class: "bar" }, h("div", { class: "col grow" }, h("h3", { text: `#${x.id}  ${x.title}` }),
-        h("div", { class: "muted small", text: [x.department, x.category ? tr(x.category) : "", `${t("opener")} ${x.created_by} · ${dt(x.created_at)}`].filter(Boolean).join(" · ") })),
+        h("div", { class: "muted small", text: [x.department, x.place, x.category ? tr(x.category) : "", `${t("opener")} ${x.created_by} · ${dt(x.created_at)}`].filter(Boolean).join(" · ") })),
         x.priority !== "NORMAL" ? pill(x.priority_label, PRIO_TONE[x.priority]) : null, pill(x.status_label, toneOf(x))),
       prog(x.progress, x.overdue ? "danger" : x.status === "DONE" ? "success" : "primary"),
       h("div", { class: "task-info" }, info_.map(([k, v]) => h("div", {}, h("div", { class: "muted small", text: t(k) }),
@@ -464,7 +470,7 @@ ROUTES.calendar = async root => {
 
 // ================================================================ Reports
 ROUTES.reports = async (root, key = "department") => {
-  const KEYS = [["department", t("rDept")], ["owner", t("rOwner")], ["category", t("rCat")], ["variance", t("rVar")]];
+  const KEYS = [["department", t("rDept")], ["place", t("rPlace")], ["owner", t("rOwner")], ["category", t("rCat")], ["variance", t("rVar")]];
   if (!KEYS.some(([k]) => k === key)) key = "department";
   header(root, "reports", [linkBtn(t("excel"), "download", "/api/x/report?key=" + key)]);
   const K = [kpi(t("kRate"), "check", "success"), kpi(t("kOnTime"), "clock", "primary"), kpi(t("kLateSum"), "alert", "danger"), kpi(t("kVar"), "activity", "warning")];
@@ -527,24 +533,26 @@ ROUTES.departments = async root => {
 };
 
 // ================================================================ Lists (task categories)
-ROUTES.picklists = async (root, tab = "values") => {
+ROUTES.picklists = async (root, tab = "values", kind = "category") => {
+  if (!["category", "place"].includes(kind)) kind = "category";
   header(root, "picklists");
-  const d = await rd("picklists");
+  const d = await rd("picklists", { kind });
   const similar = tab === "similar";
   const rows = similar ? d.similar.flatMap((g, i) => g.map(r => ({ ...r, group: i }))) : d.rows;
-  const tb = table([{ t: t("catH"), b: 1 }, { t: t("usesH"), n: 1 }, { t: t("status") }], rows.map(r => ({ key: r.name, cells: [tr(r.name), r.uses,
+  const tb = table([{ t: kind === "place" ? t("placeH") : t("catH"), b: 1 }, { t: t("usesH"), n: 1 }, { t: t("status") }], rows.map(r => ({ key: r.name, cells: [kind === "place" ? r.name : tr(r.name), r.uses,
     similar ? `${t("group")} ${r.group + 1}` : r.builtin ? t("builtin") : r.active ? t("active") : t("passive")] })), { select: "single" });
-  const ed = async (body, after) => { try { await act("picklist_edit", body); render(); } catch (e) { if (after) return after(e); fail(e); } };
+  const ed = async (body, after) => { try { await act("picklist_edit", { kind, ...body }); render(); } catch (e) { if (after) return after(e); fail(e); } };
   const nameDialog = (title, value, onSave) => { const i = inp("text", value || ""); dialog(title, form([[t("catName"), i]]), [{ text: t("save"), onclick: () => onSave(i.value) }]); };
   const bar = similar ? [btn(t("merge"), "copy", "primary", () => selRow(tb, async name => {
     const r = rows.find(x => x.name === name), others = rows.filter(x => x.group === r.group && x.name !== name).map(x => x.name);
     if (others.length && await ask(`${others.join(", ")} → ${name}`)) ed({ action: "merge", name, others }); }))]
-    : [btn(t("newCat"), "plus", "primary", () => nameDialog(t("newCat"), "", v => ed({ action: "add", name: v }, async e => {
+    : [btn(kind === "place" ? t("newPlace") : t("newCat"), "plus", "primary", () => nameDialog(kind === "place" ? t("newPlace") : t("newCat"), "", v => ed({ action: "add", name: v }, async e => {
       if (/Benzer|Similar/.test(e.message) && await ask(e.message + "\n\n" + t("similarQ"))) ed({ action: "add", name: v, confirm: true }); else fail(e); }))),
       btn(t("fix"), "edit", "", () => selRow(tb, name => { const r = rows.find(x => x.name === name); if (r.builtin) return fail(new Error(tr("Hazır seçenekler değiştirilemez")));
         nameDialog(t("fix"), name, v => ed({ action: "rename", old: name, name: v })); })),
       btn(t("makePassive") + " / " + t("makeActive"), "archive", "", () => selRow(tb, name => { const r = rows.find(x => x.name === name); ed({ action: "active", name, active: !r.active }); }))];
-  root.append(h("div", { class: "bar" }, seg([["values", t("cats")], ["similar", t("similar")]], tab, v => go("#/picklists/" + v))),
+  root.append(h("div", { class: "bar" }, seg([["category", t("cats")], ["place", t("places")]], kind, v => go(`#/picklists/${tab}/${v}`)),
+    h("span", { class: "grow" }), seg([["values", t("values")], ["similar", t("similar")]], tab, v => go(`#/picklists/${v}/${kind}`))),
     card(null, similar ? (rows.length ? t("mergeHint") : t("noSimilar")) : null, null, tb.el, can("lists") ? h("div", { class: "bar" }, ...bar) : null));
   root.lastChild.classList.add("fill");
 };

@@ -63,7 +63,8 @@ def _buttons(dlg: QDialog, ok_text: str, ok_icon: str = "check", variant: str = 
 
 # ------------------------------------------------------------------ new / edit
 class TaskFormDialog(QDialog):
-    """New task or the plan of an open task: description, department, owner, priority, category, planned dates."""
+    """New task or the plan of an open task: description, department, unit / line, owner, priority, category,
+    planned dates."""
 
     def __init__(self, ctx, task: dict | None = None, parent=None, preset: dict | None = None):
         super().__init__(parent)
@@ -91,6 +92,7 @@ class TaskFormDialog(QDialog):
         for k, v in tasks.PRIORITY_LABELS.items():
             self.priority.addItem(v, k)
         self.category = PickCombo(ctx, picklists.CATEGORY, none_text="— kategori yok —")
+        self.place = PickCombo(ctx, picklists.PLACE, none_text="— birim / hat yok —")
         self.start_on = QCheckBox("Başlangıç tarihi")
         self.start = date_edit()
         self.end = date_edit()
@@ -121,6 +123,7 @@ class TaskFormDialog(QDialog):
         form.addRow("Departman", self.dept)
         form.addRow("Sorumlu", self.owner)
         form.addRow("Öncelik", self.priority)
+        form.addRow("Birim / hat", self.place)
         form.addRow("Kategori", self.category)
         form.addRow("Plan", dates)
         lay.addLayout(form)
@@ -138,6 +141,7 @@ class TaskFormDialog(QDialog):
         self._fill_owners(keep=t.get("owner_id", preset.get("owner_id")))
         self.priority.setCurrentIndex(max(0, self.priority.findData(t.get("priority", "NORMAL"))))
         self.category.set_value(t.get("category", ""))
+        self.place.set_value(t.get("place", preset.get("place", "")))
         self.start_on.setChecked(bool(t.get("plan_start")) or not task)
         self.start.setEnabled(self.start_on.isChecked())
         self.start.setDate(_qdate(t.get("plan_start")))
@@ -167,7 +171,8 @@ class TaskFormDialog(QDialog):
 
     def values(self) -> dict:
         return {"title": self.title.text(), "description": self.desc.toPlainText(),
-                "category": self.category.value(), "department_id": self.dept.currentData(),
+                "category": self.category.value(), "place": self.place.value(),
+                "department_id": self.dept.currentData(),
                 "owner_id": self.owner.currentData(), "priority": self.priority.currentData(),
                 "plan_start": _pydate(self.start.date()) if self.start_on.isChecked() else None,
                 "plan_end": _pydate(self.end.date())}
@@ -355,7 +360,7 @@ class TaskDialog(QDialog):
         t = self.t
         self.setWindowTitle(f"İş kartı · #{t['id']}")
         self.h.setText(f"#{t['id']}  {escape(t['title'])}")
-        self.sub.setText(" · ".join(x for x in (t["department"], t["category"],
+        self.sub.setText(" · ".join(x for x in (t["department"], t["place"], t["category"],
                                                 f"açan {t['created_by']} · {fmt.stamp(t['created_at'])}") if x))
         while self.badges.count():
             w = self.badges.takeAt(0).widget()

@@ -76,7 +76,10 @@ class NestedTransactionError(RuntimeError):
 #   - New COLUMN  → add to models.py + a row in _NEW_COLUMNS below + a MIGRATIONS step calling `_add_missing_columns`
 #                   (create_all does not add columns to an existing table).
 #   - If forgotten: `missing_columns()` finds the difference; the health check reports it and a test fails.
-_NEW_COLUMNS: list[tuple[str, str, str]] = []
+_NEW_COLUMNS: list[tuple[str, str, str]] = [
+    ("task", "place", "VARCHAR(120) NOT NULL DEFAULT ''"),
+    ("task", "import_ref", "VARCHAR(160) NOT NULL DEFAULT ''"),
+]
 
 
 def missing_columns(engine) -> list[str]:
@@ -109,6 +112,8 @@ def _add_missing_columns(engine, *, backup: bool = True):
         c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_dept_status ON task(department_id, status)")
         c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_owner_status ON task(owner_id, status)")
         c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_notification_user_read ON notification(user_id, read_at)")
+        if any(r[1] == "import_ref" for r in c.exec_driver_sql("PRAGMA table_info(task)")):
+            c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_import_ref ON task(import_ref)")
 
 
 # ---------------- database-level guards ----------------
@@ -210,6 +215,7 @@ def install_guards(engine):
 MIGRATIONS = [
     (1, "OPERIX first schema: departments, tasks, history, comments, files, notifications", lambda e: None),
 ]
+MIGRATIONS.append((2, "Unit / line of a task and the reference of an imported task", lambda e: _add_missing_columns(e)))
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 

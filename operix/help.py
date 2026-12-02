@@ -42,6 +42,11 @@ HELP: dict[str, tuple[str, list[tuple[str, str]]]] = {
          "yapabileceğiniz işlemlerin düğmeleri görünür: Başlat, İlerleme, Tamamlandı, Onayla, Geri gönder, İptal, "
          "Yeniden aç."),
         ("Excel", "Görünen liste, özet sayfasıyla birlikte Excel'e aktarılır."),
+        ("Excel'den aktar", "Mevcut iş planı Excel'ini seçin: her satırın ne olacağı önceden gösterilir, siz 'Aktar' "
+         "diyene kadar hiçbir şey kaydedilmez. Sorumlu kodlarını kullanıcılara eşleyin, plan bitişi eksik satırlara "
+         "tarih verin. Aynı dosya yeniden aktarılırsa iş çoğalmaz."),
+        ("Birim / hat", "Departman içindeki fabrika, birim veya hat. Listeden seçilir; işler ve raporlar buna göre "
+         "süzülür ve gruplanır."),
     ]),
     "CalendarPage": ("Takvim", [
         ("Zaman çizelgesi", "Her iş bir satır: açık renkli çubuk planlanan, koyu çubuk gerçekleşen süredir. Kırmızı "
@@ -69,8 +74,10 @@ HELP: dict[str, tuple[str, list[tuple[str, str]]]] = {
          "kullanımdan kaldırılır, geçmişi korunur."),
     ]),
     "PickListsPage": ("Listeler", [
-        ("Neden liste", "İş kategorileri elle yazılmaz, listeden seçilir. Böylece 'Bakım / bakim / BAKIM' raporda üç "
-         "ayrı grup olmaz."),
+        ("Neden liste", "İş kategorileri ve birimler / hatlar elle yazılmaz, listeden seçilir. Böylece 'Bakım / bakim "
+         "/ BAKIM' raporda üç ayrı grup olmaz."),
+        ("Birimler / hatlar", "Fabrika, birim ve hat adlarını tek tip yazın (örn. Fabrika 1 · Hat 2); iş formunda ve "
+         "Excel aktarımında bu liste kullanılır."),
         ("Benzer adlar", "Aynı şeyin farklı yazılışları birleştirilir; o kategoriyi kullanan işler tek yazılışa geçer."),
     ]),
     "UsersPage": ("Kullanıcılar", [

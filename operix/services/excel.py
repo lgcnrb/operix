@@ -43,15 +43,15 @@ def write(path: str, title: str, headers: list[str], rows: list[list], widths: l
     return path
 
 
-TASK_HEADERS = ["No", "İş tanımı", "Kategori", "Departman", "Sorumlu", "Öncelik", "Durum", "İlerleme %",
+TASK_HEADERS = ["No", "İş tanımı", "Kategori", "Departman", "Birim / hat", "Sorumlu", "Öncelik", "Durum", "İlerleme %",
                 "Plan başlangıç", "Plan bitiş", "Gerçek başlangıç", "Gerçek bitiş", "Plan süresi (gün)",
                 "Gerçek süre (gün)", "Sapma (gün)", "Gecikme (gün)", "Onaylayan", "Oluşturan", "Açıklama"]
-TASK_WIDTHS = [7, 40, 18, 18, 20, 11, 15, 10, 13, 13, 13, 13, 11, 11, 10, 10, 14, 14, 50]
+TASK_WIDTHS = [7, 40, 18, 18, 20, 20, 11, 15, 10, 13, 13, 13, 13, 11, 11, 10, 10, 14, 14, 50]
 
 
 def task_row(r: dict) -> list:
-    return [r["id"], r["title"], r["category"], r["department"], r["owner"], r["priority_label"], r["status_label"],
-            r["progress"], r["plan_start"], r["plan_end"], r["actual_start"], r["actual_end"], r["plan_days"],
+    return [r["id"], r["title"], r["category"], r["department"], r["place"], r["owner"], r["priority_label"],
+            r["status_label"], r["progress"], r["plan_start"], r["plan_end"], r["actual_start"], r["actual_end"], r["plan_days"],
             r["actual_days"], r["variance_days"], r["late_days"] or None, r["approved_by"], r["created_by"],
             r["description"]]
 

@@ -66,6 +66,7 @@ class Task(Base):
     title: Mapped[str] = mapped_column(String(160))
     description: Mapped[str] = mapped_column(Text, default="", server_default="")
     category: Mapped[str] = mapped_column(String(120), default="", server_default="")      # list: task categories
+    place: Mapped[str] = mapped_column(String(120), default="", server_default="")         # list: unit / line / plant
     department_id: Mapped[int | None] = mapped_column(ForeignKey("department.id"), nullable=True, index=True)
     owner_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"), nullable=True, index=True)  # responsible
     priority: Mapped[str] = mapped_column(String(12), default="NORMAL", server_default="NORMAL")
@@ -81,6 +82,8 @@ class Task(Base):
     created_by: Mapped[str] = mapped_column(String(40), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    # where the task came from when it was imported ("<file>#<row>"): importing the same file again adds nothing twice
+    import_ref: Mapped[str] = mapped_column(String(160), default="", server_default="", index=True)
 
 
 class TaskLog(Base):

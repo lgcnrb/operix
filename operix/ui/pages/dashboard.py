@@ -132,7 +132,8 @@ class DashboardPage(Page):
         self.grid.addWidget(self.trend_card, 2, 0, 1, 7)
 
         self.dept_card = Card("Departmanlar", "Açık ve geciken iş sayısı")
-        self.dept_seg = Segmented([("department", "Departman"), ("owner", "Personel")], "department")
+        self.dept_seg = Segmented([("department", "Departman"), ("place", "Birim / hat"), ("owner", "Personel")],
+                                  "department")
         self.dept_seg.changed.connect(lambda _: self._fill_groups())
         self.dept_card.actions.addWidget(self.dept_seg)
         self.open_bar = HBarChart(0)
@@ -190,7 +191,7 @@ class DashboardPage(Page):
             self._sum = tasks.summary(s, u)
             self._rows = tasks.list_tasks(s, u, view="all", limit=10 ** 6)
             tr = tasks.trend(s, u)
-            self._groups = {k: tasks.group_counts(s, u, k) for k in ("department", "owner")}
+            self._groups = {k: tasks.group_counts(s, u, k) for k in ("department", "place", "owner")}
         sm = self._sum
         self.kpis["total"].set(fmt.num(sm["total"]), "kayıtlı iş")
         self.kpis["done"].set(fmt.num(sm["done"]), f"oran {fmt.pct(sm['completion_rate'])}", "success")
@@ -218,7 +219,8 @@ class DashboardPage(Page):
 
     def _fill_groups(self):
         gs = self._groups.get(self.dept_seg.current, [])
-        self.dept_card.title.setText("Departmanlar" if self.dept_seg.current == "department" else "Personel")
+        self.dept_card.title.setText({"department": "Departmanlar", "place": "Birimler / hatlar"}.get(
+            self.dept_seg.current, "Personel"))
         self.open_bar.set_data(sorted(((g["name"], float(g["ongoing"] + g["overdue"])) for g in gs
                                        if g["ongoing"] + g["overdue"]), key=lambda x: -x[1])[:8])
         self.late_bar.set_data(sorted(((g["name"], float(g["overdue"])) for g in gs if g["overdue"]),

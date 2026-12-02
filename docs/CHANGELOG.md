@@ -16,3 +16,10 @@ Newest first. "Schema N" means the database is upgraded to version N automatical
 - **Notifications:** assigned, due soon, overdue, waiting for approval, approved, returned, cancelled — in the app,
   in the web UI and by email; daily management summary and weekly Excel report.
 - Roles: system administrator, top management, department manager, staff.
+- **Excel import** (schema 2): bring an existing task plan in from Excel on the desktop (Tasks → Import from Excel).
+  Every row is previewed first with what it will become; owner codes are mapped to users (remembered for next
+  time), missing planned ends get an editable suggestion, "Completed" rows without an end date come in as In
+  progress, repeated rows are skipped, and importing the same file again creates no duplicates. An empty template
+  with drop-down lists can be downloaded.
+- **Unit / line** (schema 2): the plant, unit or line within a department, picked from a list (Lists → Units /
+  lines); tasks, reports and the dashboard can be filtered and grouped by it, on the desktop and on the web.

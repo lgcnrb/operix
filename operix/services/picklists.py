@@ -1,8 +1,9 @@
 # Copyright (c) 2026 Selim Birincioğlu. MIT License.
 # OPERIX — Digital Operations Management Platform. See LICENSE.
 # SPDX-License-Identifier: MIT
-"""Shared lists: task categories (Bakım, Kurulum / montaj, Eğitim…). Nobody types these names freely in a task — they
-are picked from one list, so "Bakım / bakim / BAKIM" never become three groups in the reports.
+"""Shared lists: task categories (Bakım, Kurulum / montaj, Eğitim…) and units / lines (Fabrika 1 · Hat 2…). Nobody
+types these names freely in a task — they are picked from one list, so "Bakım / bakim / BAKIM" never become three
+groups in the reports.
 
 - `canonical()` turns any spelling into the one in the list (letter case, Turkish letters, spaces, dots and dashes do
   not count), so every way in (task form, Excel import, web) stores the same spelling.
@@ -19,8 +20,8 @@ from .. import authz
 from ..errors import DomainError
 from ..models import PickValue
 
-CATEGORY = "category"
-KIND_LABELS = {CATEGORY: "İş kategorisi"}
+CATEGORY, PLACE = "category", "place"
+KIND_LABELS = {CATEGORY: "İş kategorisi", PLACE: "Birim / hat"}
 KINDS = tuple(KIND_LABELS)
 # offered from the start; more can be added on the Lists page
 CATEGORIES = ("Arıza / onarım", "Periyodik bakım", "Kurulum / montaj", "Proje", "İyileştirme", "İş güvenliği",
@@ -74,13 +75,17 @@ def values(s: Session, kind: str, with_inactive: bool = False) -> list[str]:
     return list(dict.fromkeys([*builtin, *sorted((n for n in names if key(n) not in keys), key=key)]))
 
 
+def _column(kind: str):
+    from ..models import Task
+    return {CATEGORY: Task.category, PLACE: Task.place}.get(kind)
+
+
 def usage(s: Session, kind: str) -> dict[str, int]:
     """{name: task count}."""
-    from ..models import Task
-    if kind == CATEGORY:
-        return {c: n for c, n in s.execute(select(Task.category, func.count()).where(Task.category != "")
-                                           .group_by(Task.category)).all()}
-    return {}
+    col = _column(kind)
+    if col is None:
+        return {}
+    return {c: n for c, n in s.execute(select(col, func.count()).where(col != "").group_by(col)).all()}
 
 
 def rows(s: Session, kind: str) -> list[dict]:
@@ -95,10 +100,11 @@ def rows(s: Session, kind: str) -> list[dict]:
 
 def tasks_using(s: Session, kind: str, name: str, limit: int = 200) -> list[dict]:
     from ..models import Task
-    if kind != CATEGORY:
+    col = _column(kind)
+    if col is None:
         return []
     return [{"id": t.id, "title": t.title, "status": t.status}
-            for t in s.scalars(select(Task).where(Task.category == name).order_by(Task.id.desc()).limit(limit))]
+            for t in s.scalars(select(Task).where(col == name).order_by(Task.id.desc()).limit(limit))]
 
 
 def find(s: Session, kind: str, text: str) -> str | None:
@@ -241,10 +247,11 @@ def _apply(s: Session, kind: str, old: str, new: str) -> int:
     """Writes `new` into every open task using `old`; returns the count. Closed tasks are locked by a DB guard only for
     their plan fields, the category may follow the list."""
     from ..models import Task
+    col = _column(kind)
     n = 0
-    if kind == CATEGORY:
-        for t in s.scalars(select(Task).where(Task.category == old)):
-            t.category = new
+    if col is not None:
+        for t in s.scalars(select(Task).where(col == old)):
+            setattr(t, col.key, new)
             n += 1
     s.flush()
     return n
