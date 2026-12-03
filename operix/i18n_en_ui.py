@@ -2113,4 +2113,152 @@ Termin ({}) geçmiş: yeniden açılan iş için yeni termin girin || The deadli
 İş tamamlandı; talep geçersiz || Task completed; the request no longer applies
 Termin geçmiş: yeniden yapılacak iş için yeni termin seçin. || The deadline has passed: pick a new deadline for the rework.
 Sorumluya bildirilir. || The owner is notified.
+İşi yapan kişi. || The person who does the work.
+Panelim'i açın: 'Yapmanız gerekenler' size bugün ne yapacağınızı söyler. || Open My panel: 'Your to-do' tells you what to do today.
+Yeni işinizi açıp okuyun; başladığınızda 'Başlat' deyin. || Open and read your new task; press 'Start' when you begin.
+İş ilerledikçe 'Güncelle' ile yüzdeyi, sıradaki adımı ve takip tarihini girin. || As the work goes on, use 'Update' to enter the percentage, the next step and the follow-up date.
+Bitince 'Tamamlandı' deyin: gerçek bitiş tarihi ve ne yaptığınızı yazın. || When finished, press 'Completed': enter the actual end date and what you did.
+İşi planlayan, atayan ve onaylayan kişi. || The person who plans, assigns and approves the work.
+Panelim'de 'Yapmanız gerekenler' ve 'Kararımı bekleyenler'e bakın: onaylar ve talepler. || On My panel, check 'Your to-do' and 'Waiting for my decision': approvals and requests.
+'Yeni iş' ile işi açın: sorumlu, öncelik, plan başlangıcı ve termin; kapanış onayınıza gelsin mi seçin. || Open the task with 'New task': owner, priority, planned start and deadline; choose whether closing needs your approval.
+'Atadığım işler'de sorumlunun işi görüp görmediğini izleyin. || In 'Tasks I assigned', see whether the owner has seen the task.
+Tamamlanan işi kontrol edin: onaylayın ya da nedenini yazarak geri gönderin. || Check the completed task: approve it, or return it with the reason.
+Haftada bir Yönetim paneli ve Raporlar'a bakın: gecikmeler, nedenleri, iş yükü. || Once a week, look at the Management dashboard and Reports: delays, their reasons, workload.
+Bütün birimleri izleyen kişi. || The person who follows every unit.
+Yönetim paneli ile açılır: açık, geciken, yaklaşan işler ve önceki dönemle farkı. || Opens on the Management dashboard: open, overdue and upcoming tasks and the change from the previous period.
+Gecikme nedenleri (Pareto) raporuyla en sık nedeni görün. || See the most frequent reason in the delay reasons (Pareto) report.
+Risk ve aksiyon sayfasında kritik riskleri ve bekleyen kararları izleyin. || Follow the critical risks and pending decisions on the Risks and actions page.
+Raporları Excel, CSV veya PDF olarak alın; bir sürümü kaydedip sonra karşılaştırın. || Download reports as Excel, CSV or PDF; save a version and compare it later.
+Programı kuran ve ayakta tutan kişi. || The person who sets up the program and keeps it running.
+Birimler: birimleri açın ve her birime bir birim yöneticisi seçin. || Units: create the units and choose a unit manager for each.
+Kullanıcılar: yöneticileri ve personeli ekleyin, birimini ve rolünü seçin. || Users: add the managers and staff, choose their unit and role.
+Listeler: kategoriler, hatlar / bölgeler ve makineler. || Lists: categories, lines / areas and machines.
+Panelim'deki kurulum maddeleri bitince program kullanıma hazırdır. || When the setup items on My panel are done, the program is ready to use.
+Personelin önerdiği iş; birim yöneticisi planı onaylayınca planlanır. || A task a staff member proposed; it becomes planned when the unit manager approves the plan.
+İş açıldı, sorumlusu belli, ilk termin sabitlendi. || The task is open, its owner is set, the first deadline is fixed.
+Sorumlu: Başlat || Owner: Start
+İş yapılıyor; sorumlu ilerlemeyi, sıradaki adımı ve takip tarihini girer. || The work is being done; the owner enters the progress, the next step and the follow-up date.
+Sorumlu: Güncelle, Tamamlandı || Owner: Update, Completed
+Yönetici kararıyla durduruldu; nedeni yazılıdır. || Stopped by a manager's decision; the reason is written down.
+Birim yöneticisi: Devam ettir || Unit manager: Resume
+Sorumlu bitirdi; kapanış onayı istenmişse yöneticiye gider. || The owner finished; if closing approval was asked for, it goes to the manager.
+Birim yöneticisi: Onayla / Geri gönder || Unit manager: Approve / Return
+İş kapandı, raporlara ve arşive geçti. Gerekirse nedeniyle yeniden açılır. || The task is closed and in the reports and archive. It can be reopened with a reason.
+İş silinmez, nedeni yazılarak iptal edilir. Gerekirse yeniden açılır. || A task is never deleted; it is cancelled with a reason. It can be reopened.
+İş açmak || Open a task
+öneri || proposal
+Sorumlu atamak, planı ve termini değiştirmek || Assign the owner, change the plan and the deadline
+Başlatmak, güncellemek, bekletmek, tamamlamak || Start, update, put on hold, complete
+kendi işi || own tasks
+Gecikme nedeni girmek, talep açmak || Enter a delay reason, make a request
+Onaylamak, geri göndermek, askıya almak, iptal etmek, yeniden açmak || Approve, return, suspend, cancel, reopen
+Bütün birimlerin işlerini görmek || See the tasks of every unit
+Yönetim paneli ve raporlar || Management dashboard and reports
+Birimler, kullanıcılar, ayarlar, yedekleme || Units, users, settings, backup
+Plan başlangıcından sonra 'Başlat' denince || When 'Start' is pressed after the planned start
+Neden kodu ve açıklama || Reason code and explanation
+Takip tarihi geçmiş işte bir sonraki güncellemede || At the next update of a task whose follow-up date passed
+Termin geçti || Deadline passed
+Termini geçmiş işte bir sonraki güncellemede || At the next update of a task whose deadline passed
+Neden, sıradaki adım ve yeni takip tarihi || Reason, next step and new follow-up date
+İlk terminden sonra 'Tamamlandı' denince || When 'Completed' is pressed after the first deadline
+Gecikme nedeni (önceden girilmediyse) || Delay reason (if not entered before)
+Askıya alma, iptal, geri gönderme, yeniden açma || Suspending, cancelling, returning, reopening
+Yazılı neden || A written reason
+İş atanınca sabitlenen bitiş tarihi. Hiç değişmez; zamanında bitirme oranı buna göre hesaplanır. || The end date fixed when the task is assigned. It never changes; the on-time rate is computed from it.
+Nedeni yazılarak değiştirilmiş termin. Gecikme buna göre de gösterilir. || A deadline changed with a written reason. Delays are also shown against it.
+Sıradaki adımın hedef tarihi; işin ara hedefidir. Geçerse nedeni sorulur. || The target date of the next step: the task's intermediate target. If it passes, the reason is asked for.
+Bütün süreler ve gecikmeler çalışma günüyle sayılır (Ayarlar → İş kuralları); aynı gün 0'dır. || Every duration and delay is counted in work days (Settings → Task rules); the same day is 0.
+Beklemede / Askıda || On hold / Suspended
+Beklemede: işi yapan engel bildirdi. Askıda: yönetici durdurdu. İkisinde de ilk termin değişmez. || On hold: the person doing the work reported an obstacle. Suspended: a manager stopped it. The first deadline changes in neither.
+İşe yardım eden kişi: işi görür, not ve dosya ekler; iş sorumlusunda kalır. || A person who helps with the task: sees it, adds notes and files; the task stays its owner's.
+Kalıcı / geçici çözüm || Permanent / temporary solution
+Kapanışta seçilir; geçici çözümle kapanan işler kapanış kalitesi raporunda görünür. || Chosen at closing; tasks closed with a temporary solution appear in the closing quality report.
+Mühür || Seal
+Geçmiş, notlar ve denetim kaydı değiştirilemez; değiştirilmeye çalışılırsa bütünlük kontrolü bunu gösterir. || The history, notes and audit log cannot be changed; if anyone tries, the integrity check shows it.
+İşi yanlışlıkla tamamlandı yaptım. || I marked a task completed by mistake.
+Onay bekliyorsa yöneticinize geri göndermesini, onaylandıysa yeniden açmasını söyleyin; ikisi de geçmişe nedeniyle yazılır. || If it is waiting for approval, ask your manager to return it; if it was approved, ask them to reopen it. Both are written to the history with the reason.
+Termin yetişmeyecek, ne yapayım? || The deadline cannot be met. What should I do?
+İşte 'Talep' → Termin değişikliği açın, yeni tarihi ve nedenini yazın; yöneticiniz karar verir. İlk termin değişmez. || In the task, open 'Request' → Deadline change, enter the new date and the reason; your manager decides. The first deadline does not change.
+Neden bir işi silemiyorum? || Why can't I delete a task?
+İşler silinmez ki geçmiş kaybolmasın. Gereksiz işi yöneticiniz nedeniyle iptal eder. || Tasks are never deleted so the history is never lost. Your manager cancels an unneeded task with a reason.
+Evet: web adresini tarayıcıda açın. Sistem yöneticisi web erişiminizi açmış olmalıdır. || Yes: open the web address in a browser. The system administrator must have given you web access.
+Panelim'deki bildirimler her zaman gelir. E-posta için adresiniz kayıtlı ve e-posta ayarlanmış olmalı; web'de 'Masaüstü bildirimlerini aç' deyin. || Notifications on My panel always arrive. For email, your address must be saved and email set up; on the web, press 'Turn on desktop notifications'.
+Yapmanız gerekenler || Your to-do
+En üstteki liste sizi bekleyenleri önce yapılacak sırayla, her biri için ne yapacağınızı tek cümleyle gösterir: gecikme nedeni, takip tarihi, onaylar, talepler, aksiyonlar; sistem yöneticisine kurulum eksikleri (birim yöneticisi, tatiller, yedek, e-posta). Satıra tıklayınca ilgili sayfa açılır. Liste boşsa sizi bekleyen bir şey yoktur. || The list at the top shows what waits for you in the order to do it, each with one sentence on what to do: delay reasons, follow-up dates, approvals, requests, actions; for the system administrator also what the setup still needs (unit managers, holidays, backup, email). Click a row to open its page. An empty list means nothing waits for you.
+'Kararımı bekleyenler' plan onayı, kapanış onayı ve talepleri; 'Atadığım işler' başkasına verdiğiniz açık işleri ve kişinin işi görüp görmediğini gösterir. Kendine ait işi olmayan yöneticide kişisel kartlar ve grafikler gösterilmez, kararlar öne çıkar. || 'Waiting for my decision' shows plan approvals, closing approvals and requests; 'Tasks I assigned' shows the open tasks you gave to others and whether the person has seen them. A manager with no tasks of their own sees no personal tiles and charts: the decisions come first.
+Süzgeçler || Filters
+Dönem (bu hafta, bu ay, son 3 ay…), sorumlu, makine ve kategori seçin; bütün kartlar ve grafikler buna göre hesaplanır. || Choose the period (this week, this month, last 3 months…), owner, machine and category; every tile and chart is computed for it.
+Açık işler, tamamlanan, geciken, yaklaşan terminler, karar bekleyenler ve gecikme nedeni eksik işler; altında önceki dönemle farkı. Karta tıklayınca o işlerin listesi açılır. || Open tasks, completed, overdue, upcoming deadlines, waiting for a decision and tasks missing a delay reason, with the change from the previous period below. Click a tile to open the list of those tasks.
+Haftalık faaliyet (açılan, biten, hafta sonunda açık iş), personel / birim / hat / makineye göre iş yükü, açık yüksek ve kritik işlerin zaman çizelgesi, dönem performansı ve veri kalitesi. || Weekly activity (opened, finished, open at week end), workload per person / unit / line / machine, a timeline of the open high and critical tasks, period performance and data quality.
+Yönetici: 'Yeni iş' — tanım, birim, sorumlu, öncelik (düşük / normal / yüksek / kritik), hat, makine, kategori, plan başlangıcı ve termin; 'Tamamlanınca onayıma gelsin' kutusuyla kapanış onayını seçer. İş hemen planlanır, sorumluya bildirim gider. Personel: 'İş öner' — plan ve kapanış birim yöneticisinin onayına gider. || Manager: 'New task' — description, unit, owner, priority (low / normal / high / critical), line, machine, category, planned start and deadline; the 'Send it to me for approval when completed' box chooses closing approval. The task is planned at once and the owner is notified. Staff: 'Propose task' — the plan and the closing go to the unit manager for approval.
+İşi kim yürütür || Who does the work
+İşi yalnız sorumlusu başlatır, günceller, bekletir, gecikme bildirir, talep açar ve tamamlar. Yönetici planlar, atar, askıya alır, karar verir, onaylar, geri gönderir, iptal eder ve yeniden açar. || Only the owner starts, updates, holds, reports a delay, makes a request and completes a task. A manager plans, assigns, suspends, decides, approves, returns, cancels and reopens.
+Termini geçen işinize nedenini, sıradaki adımı ve takip tarihini girin. || Enter the reason, the next step and the follow-up date for your overdue task.
+İşi açıp 'Güncelle' ile sıradaki adımı ve yeni takip tarihini girin. || Open the task and use 'Update' to enter the next step and a new follow-up date.
+Geri gönderilen iş || Returned task
+Yöneticinin notuna göre eksiği tamamlayıp işi yeniden 'Tamamlandı' yapın. || Finish what is missing according to the manager's note and mark the task 'Completed' again.
+Başlaması gereken iş || Task to start
+Plan başlangıcı geldi: işe başladıysanız 'Başlat' deyin. || The planned start has come: if you have started, press 'Start'.
+Termini bugün || Due today
+Bugün bitirin ya da durumunu güncelleyin. || Finish it today or update its status.
+Yeni atanan iş || Newly assigned task
+Size verilen işi açıp inceleyin; açtığınızda yöneticiniz gördüğünüzü bilir. || Open and review the task given to you; when you open it, your manager knows you have seen it.
+Aksiyonu yapıp 'Yapıldı' deyin (Risk ve aksiyon sayfası). || Do the action and press 'Done' (Risks and actions page).
+Plan onayı bekleyen öneri || Proposal waiting for plan approval
+Personelin önerdiği işi inceleyip planını onaylayın ya da reddedin. || Review the task a staff member proposed and approve or reject its plan.
+Kapanış onayı bekleyen iş || Task waiting for closing approval
+Tamamlanan işi kontrol edip onaylayın ya da nedenini yazarak geri gönderin. || Check the completed task and approve it, or return it with the reason.
+Termin, devir, destek, parça… taleplerine onay ya da ret verin. || Approve or reject the deadline, handover, support, part… requests.
+Termini geçmiş ve nedeni girilmemiş işleri sorumlusundan isteyin. || Ask the owners of overdue tasks without a reason to enter it.
+Sorumlusu olmayan iş || Task without an owner
+Açık işlere sorumlu atayın; sorumlusuz iş takip edilemez. || Assign owners to open tasks; a task without an owner cannot be followed.
+Doğrulanacak aksiyon || Action to verify
+'Yapıldı' denen aksiyonları kontrol edip doğrulayın. || Check and verify the actions marked 'Done'.
+Gecikmiş yönetim kararı || Overdue management decision
+Hedef tarihi geçen kararları kaydedin (Risk ve aksiyon sayfası). || Record the decisions past their target date (Risks and actions page).
+Birim tanımlı değil || No units defined
+Önce birimleri açın (Mekanik, Elektrik…); işler birimlere bağlanır. || Create the units first (Mechanical, Electrical…); tasks belong to units.
+Her birime bir birim yöneticisi seçin: iş açar, atar ve onaylar. || Choose a unit manager for each unit: they open, assign and approve tasks.
+Kullanıcı yok || No users
+Birim yöneticilerini ve personeli ekleyin; her kullanıcıya birimini seçin. || Add the unit managers and staff; choose each user's unit.
+Birimi seçilmemiş kullanıcı || User without a unit
+Personel ve birim yöneticilerine birimini seçin; görecekleri işler buna göre belirlenir. || Choose the unit of staff and unit managers; it decides which tasks they see.
+Tatiller girilmemiş || Holidays not entered
+Bu yılın resmî tatillerini girin; gecikme ve süreler iş günüyle sayılır. || Enter this year's public holidays; delays and durations are counted in work days.
+Veritabanının yedeğini alın ve yedeğin başka bir diske de kopyalandığını kontrol edin. || Back up the database and check that the backup is also copied to another disk.
+E-posta ayarlanmamış || Email not set up
+İsterseniz e-posta sunucusunu girin: atama, gecikme ve onay bildirimleri e-postayla da gider. || If you like, enter the email server: assignment, delay and approval notifications are then also sent by email.
+İşlerin planlanması, sorumlusuna atanması, zamanında bitirilmesi ve yönetim tarafından anlık izlenmesi için kısa rehber. || A short guide to planning tasks, assigning them to their owners, finishing them on time and following them as management.
+Kılavuzda ara… (örn. termin, onay, yedek) || Search the guide… (e.g. deadline, approval, backup)
+Yazdır / PDF || Print / PDF
+İçindekiler || Contents
+Programı açtığınızda Panelim gelir. En üstteki Yapmanız gerekenler listesi, sizi bekleyenleri önce yapılacak sırayla gösterir; satıra tıklamanız yeter. || The program opens on My panel. The 'Your to-do' list at the top shows what waits for you in the order to do it; just click a row.
+İpucu: Ctrl+K ile her yerden iş, kişi, birim ve sayfa arayabilirsiniz. Her sayfadaki ⓘ düğmesi o sayfanın kısa yardımını açar. || Tip: Ctrl+K searches tasks, people, units and pages from anywhere. The ⓘ button on every page opens that page's short help.
+Rolünüze göre ilk adımlar || First steps for your role
+Rolünüzü bulun ve sırayla yapın. || Find your role and follow the steps in order.
+Bir işin yolculuğu || The life of a task
+Her işin bir durumu vardır; durumu yalnız yetkili kişi, düğmesine basarak değiştirir. || Every task has a state; only the person allowed to changes it, with its button.
+İşi yapan kişi işin alanlarını doldurur; yönetici planlar, karar verir ve onaylar. || The person doing the work fills in the work; the manager plans, decides and approves.
+Her kaymanın bir nedeni olur ve o anda sorulur; nedenler raporlarda Pareto olarak görünür. || Every slip has a reason, asked for at that moment; the reasons appear in the reports as a Pareto.
+İlk termin hiçbir zaman değişmez: termin revize edilse de zamanında bitirme oranı ilk termine göre hesaplanır. || The first deadline never changes: even when the deadline is revised, the on-time rate is computed from the first one.
+Sözlük || Glossary
+Her sayfanın ne işe yaradığı ve nasıl kullanıldığı. Size açık olmayan sayfalar menünüzde görünmez. || What each page is for and how to use it. Pages not open to you do not appear in your menu.
+Sık sorulanlar || Frequently asked questions
+Sizi bekleyen işler, önce yapılacaklar üstte · satıra tıklayınca ilgili sayfa açılır || What waits for you, the first things first · click a row to open its page
+Şu an sizi bekleyen bir şey yok. ✓ || Nothing is waiting for you right now. ✓
+{} gecikmiş || {} late
+Ne || What
+Başlarken || Getting started
+Sayfa sayfa || Page by page
+Kim ne yapar || Who does what
+Gecikme ve nedenleri || Delays and their reasons
+Yan durumlar: || Side states:
+Ne demek || What it means
+Kim ilerletir || Who moves it on
+Ne oldu || What happened
+Ne zaman sorulur || When it is asked
+Ne girilir || What is entered
+Ekipte nedeni eksik gecikme || Team delays without a reason
+Yedek eski || Backup is old
 """

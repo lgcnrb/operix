@@ -341,10 +341,25 @@ class MainWindow(QMainWindow):
                  ("Ctrl+C", "Tabloda seçili satırları kopyala")]
 
     def show_manual(self):
-        """The short user guide (help.py: the same texts as the ⓘ page help), can be saved as HTML."""
+        """The user guide (help.py: the same page as the web's /api/guide) opens in the browser — its design, search
+        and print need one; the in-app window is the fallback."""
         from ..help import manual_html
+        from ..i18n import LANG
+        from ..paths import data_home
+        html = manual_html()
+        try:
+            from PyQt6.QtCore import QUrl
+            from PyQt6.QtGui import QDesktopServices
+            folder = data_home() / "guide"
+            folder.mkdir(parents=True, exist_ok=True)
+            path = folder / f"OPERIX_Kullanim_Kilavuzu_{LANG}.html"
+            path.write_text(html, encoding="utf-8")
+            if QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
+                return
+        except OSError:
+            pass
         from .base import show_html
-        show_html(self, "Kullanım kılavuzu", manual_html(), export=True)
+        show_html(self, "Kullanım kılavuzu", html, export=True)
 
     def show_shortcuts(self):
         from PyQt6.QtWidgets import QDialog, QGridLayout

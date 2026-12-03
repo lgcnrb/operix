@@ -21,6 +21,17 @@ Newest first. "Schema N" means the database is upgraded to version N automatical
   time), missing planned ends get an editable suggestion, "Completed" rows without an end date come in as In
   progress, repeated rows are skipped, and importing the same file again creates no duplicates. An empty template
   with drop-down lists can be downloaded.
+- **Panelim says what to do:** a "Yapmanız gerekenler" list on top, in the order to do it, one plain sentence per
+  item and a click to the page that does it — missing delay reasons, passed follow-up dates, returned tasks, tasks to
+  start, due today, new tasks and actions for the person doing the work; plans and closings to approve, requests,
+  team delays without a reason, tasks without an owner, actions to verify and late decisions for managers; and for
+  the system administrator what the setup still needs (units, unit managers, users without a unit, holidays, an old
+  backup, email). A manager without tasks of their own no longer sees empty personal tiles and charts: the decisions
+  and notifications come first. On the desktop and the web.
+- **New user guide:** one page with a cover, contents, first steps for every role, the life of a task (states and who
+  moves them on), who does what, every slip and its reason, a glossary, every page's help and frequent questions,
+  with a search box and print / PDF; in English when the program is. The desktop opens it in the browser, the web at
+  the same address as before. The page help of Panelim, the dashboard and the task list is up to date.
 - **No loose ends in the workflow:**
   - reopening a task whose deadline passed asks for a new deadline (the reopening reason is its reason; the first
     deadline stays), the owner is notified, and a task cancelled before it started comes back as planned;

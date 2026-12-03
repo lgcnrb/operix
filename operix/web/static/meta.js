@@ -251,16 +251,20 @@ const META = {
   "dashboard": {
    "help": [
     [
+     "Süzgeçler",
+     "Dönem (bu hafta, bu ay, son 3 ay…), sorumlu, makine ve kategori seçin; bütün kartlar ve grafikler buna göre hesaplanır."
+    ],
+    [
      "Kartlar",
-     "Toplam, tamamlanan, devam eden, geciken, iptal edilen ve yüksek / kritik iş sayıları. Karta tıklayınca o işlerin listesi açılır. Toplam = tamamlanan + devam eden + geciken + iptal + öneri."
+     "Açık işler, tamamlanan, geciken, yaklaşan terminler, karar bekleyenler ve gecikme nedeni eksik işler; altında önceki dönemle farkı. Karta tıklayınca o işlerin listesi açılır."
+    ],
+    [
+     "Grafikler",
+     "Haftalık faaliyet (açılan, biten, hafta sonunda açık iş), personel / birim / hat / makineye göre iş yükü, açık yüksek ve kritik işlerin zaman çizelgesi, dönem performansı ve veri kalitesi."
     ],
     [
      "Oranlar",
      "Tamamlanma oranı tamamlanan ÷ (tamamlanan + açık) işlerdir; iptal ayrı. İlk termin başarısı biten işlerin yüzde kaçının İLK terminde ya da önce bittiğidir: termin revizyonu bu oranı iyileştirmez. Hiç iş yoksa '—' görünür."
-    ],
-    [
-     "Listeler",
-     "Geciken işler, bitişi yaklaşanlar ve onay bekleyenler. Satıra çift tıklayınca iş açılır."
     ]
    ],
    "icon": "activity",
@@ -291,6 +295,10 @@ const META = {
   "home": {
    "help": [
     [
+     "Yapmanız gerekenler",
+     "En üstteki liste sizi bekleyenleri önce yapılacak sırayla, her biri için ne yapacağınızı tek cümleyle gösterir: gecikme nedeni, takip tarihi, onaylar, talepler, aksiyonlar; sistem yöneticisine kurulum eksikleri (birim yöneticisi, tatiller, yedek, e-posta). Satıra tıklayınca ilgili sayfa açılır. Liste boşsa sizi bekleyen bir şey yoktur."
+    ],
+    [
      "Size özel",
      "Program bu sayfayla açılır ve yalnız sizi ilgilendirenleri gösterir: açık, tamamlanan, geciken, bugün biten, bekleyen ve yeni işleriniz; önce yapılacaklar sırasıyla işleriniz (gecikme nedeni eksik, takibi gelen, geciken, bugün biten, yeni); bu haftaki yoğunluğunuz ve okunmamış bildirimleriniz."
     ],
@@ -300,7 +308,7 @@ const META = {
     ],
     [
      "Yöneticiler için",
-     "'Atadığım işler' başkasına verdiğiniz açık işleri ve kişinin işi görüp görmediğini gösterir; 'Kararımı bekleyenler' plan onayı, kapanış onayı ve termin / devir taleplerini gösterir."
+     "'Kararımı bekleyenler' plan onayı, kapanış onayı ve talepleri; 'Atadığım işler' başkasına verdiğiniz açık işleri ve kişinin işi görüp görmediğini gösterir. Kendine ait işi olmayan yöneticide kişisel kartlar ve grafikler gösterilmez, kararlar öne çıkar."
     ],
     [
      "Web'de Windows bildirimi",
@@ -412,7 +420,11 @@ const META = {
     ],
     [
      "Yeni iş",
-     "Yönetici: 'Yeni iş' — tanım, birim, sorumlu, talep eden, öncelik (düşük / normal / yüksek / kritik), hat, makine, kategori, plan başlangıcı ve termin; 'Tamamlanınca onayıma gelsin' kutusuyla kapanış onayını seçer. Personel: 'İş öner' — plan ve kapanış birim yöneticisinin onayına gider."
+     "Yönetici: 'Yeni iş' — tanım, birim, sorumlu, öncelik (düşük / normal / yüksek / kritik), hat, makine, kategori, plan başlangıcı ve termin; 'Tamamlanınca onayıma gelsin' kutusuyla kapanış onayını seçer. İş hemen planlanır, sorumluya bildirim gider. Personel: 'İş öner' — plan ve kapanış birim yöneticisinin onayına gider."
+    ],
+    [
+     "İşi kim yürütür",
+     "İşi yalnız sorumlusu başlatır, günceller, bekletir, gecikme bildirir, talep açar ve tamamlar. Yönetici planlar, atar, askıya alır, karar verir, onaylar, geri gönderir, iptal eder ve yeniden açar."
     ],
     [
      "İş kartı",

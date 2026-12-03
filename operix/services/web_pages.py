@@ -125,8 +125,14 @@ def notifications_read(s, user, p):
 @read("home")
 def home(s, user, p):
     """The user's own panel (same data as the desktop's Panelim)."""
+    from . import todo
+    from sqlalchemy import func, select
+    from ..models import Task
     d = tasks.my_panel(s, user)
-    return {"notices": d["notices"], "counts": d["counts"], "week_end": d["week_end"],
+    works = user["role"] == "STAFF" or bool(s.scalar(select(func.count()).select_from(Task)
+                                                    .where(Task.owner_id == user["id"])))
+    items = [{k: x[k] for k in ("key", "count", "late", "title", "hint", "tone", "web")} for x in todo.todo(s, user, d)]
+    return {"todo": items, "works": works, "notices": d["notices"], "counts": d["counts"], "week_end": d["week_end"],
             "week_start": d["week_start"], "week": d["week"], "status": d["status"], "requests": d["requests"],
             "mine": [_row(r) | {"new": r["new"]} for r in d["mine"]],
             "approve": [_row(r) for r in d["approve"]],

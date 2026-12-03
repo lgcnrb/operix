@@ -561,7 +561,7 @@ def test_panel_on_the_web_and_the_management_dashboard_for_managers_only(org):
         tid = _new(s, u["mudur"], u["ali"])
         d = web_pages.call(s, u["ali"], "home", "r", {})
         assert d["mine"][0]["id"] == tid and d["mine"][0]["new"] and d["counts"]["new"] == 1
-        assert "path" not in str(d) and set(d) == {"notices", "counts", "week_end", "week_start", "week", "status", "requests", "mine",
+        assert "path" not in str(d) and set(d) == {"todo", "works", "notices", "counts", "week_end", "week_start", "week", "status", "requests", "mine",
                                                "approve", "assigned"}
         assert web_pages.call(s, u["mudur"], "home", "r", {})["assigned"][0]["seen"] is False
         with pytest.raises(web_pages.PageError):
@@ -1159,3 +1159,26 @@ def test_the_workflow_leaves_no_loose_ends(org):
         assert all(x["task_id"] != tid3 for x in page["risks"] + page["actions"] + page["decisions"])
     with session_scope(eng) as s:
         assert tasks.integrity(s) == []
+
+
+def test_my_panel_tells_each_role_what_to_do(org, monkeypatch, tmp_path):
+    """'Yapmanız gerekenler': the owner is told to give the missing reason, the manager to approve and decide, the
+    administrator also what the setup still needs; every item says what to do and where."""
+    from operix.services import todo
+    eng, u, _ = org
+    monkeypatch.setattr(todo, "last_backup", lambda: None)
+    with session_scope(eng) as s:
+        late = _new(s, u["mudur"], u["ali"], start=-6, end=-2)
+        tasks.start_task(s, u["ali"], late, TODAY - timedelta(days=6))
+        done = _new(s, u["mudur"], u["ali"], start=-1, end=3, title="Pano kontrolü")
+        tasks.complete_task(s, u["ali"], done, result="Yapıldı, kontrol edildi")
+        tasks.request_change(s, u["ali"], late, "PART", "Rulman 6204", "Stokta yok")
+        keys = lambda who: {x["key"]: x for x in todo.todo(s, who)}
+        mine = keys(u["ali"])
+        assert mine["reason"]["count"] == 1 and mine["reason"]["page"] == "tasks" and mine["reason"]["hint"]
+        mgr = keys(u["mudur"])
+        assert mgr["closing"]["count"] == 1 and mgr["requests"]["count"] == 1 and mgr["team_reason"]["count"] == 1
+        assert "reason" not in mgr and not {"units", "backup", "holidays"} & set(mgr)      # setup: the admin's
+        adm = keys(u["admin"])
+        assert {"backup", "holidays", "mail"} <= set(adm) and adm["backup"]["params"] == {"section": "data"}
+        assert todo.todo(s, u["emre"]) == []                     # nothing waits for him

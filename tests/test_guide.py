@@ -53,3 +53,28 @@ def test_page_help_is_themed_and_every_page_has_real_content(monkeypatch):
         assert "yedekleme" in seen["text"]
     finally:
         apply_theme(app, "light")
+
+
+def test_the_guide_is_one_finished_page_in_both_languages():
+    """The guide: contents, quick start for every role, the life of a task, who does what, slips, words, every page
+    and questions; a search box and print; every text also in English."""
+    import re
+    from operix import help as hp, i18n
+    from operix.config import ROLES
+    html = hp.manual_html()
+    for anchor in ("start", "roles", "flow", "who", "slips", "words", "pages", "faq"):
+        assert f"id='{anchor}'" in html and f"href='#{anchor}'" in html
+    assert {r for r, _w, _s in hp.ROLES_GUIDE} == set(ROLES.values())
+    assert "id='q'" in html and "window.print" in html and "@media print" in html
+    texts = [x for r in hp.ROLES_GUIDE for x in (r[0], r[1], *r[2])]
+    texts += [x for rows in (hp.FLOW_GUIDE, hp.MATRIX_GUIDE, hp.SLIPS_GUIDE, hp.GLOSSARY, hp.FAQ) for r in rows
+              for x in r]
+    texts += re.findall(r"e\('([^']+)'\)", (Path(hp.__file__)).read_text(encoding="utf-8"))
+    i18n.install("en")
+    try:
+        missing = [x for x in texts if re.search(r"[çğıöşüÇĞİÖŞÜ]", x) and i18n.t(x) == x]
+        assert missing == []
+        en = hp.manual_html()
+        assert "The life of a task" in en and "Who does what" in en and "lang='en'" in en
+    finally:
+        i18n.install("tr")
