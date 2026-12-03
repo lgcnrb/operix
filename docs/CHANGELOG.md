@@ -21,6 +21,16 @@ Newest first. "Schema N" means the database is upgraded to version N automatical
   time), missing planned ends get an editable suggestion, "Completed" rows without an end date come in as In
   progress, repeated rows are skipped, and importing the same file again creates no duplicates. An empty template
   with drop-down lists can be downloaded.
+- **The person doing the work fills in the work:** only a task's owner starts it, enters progress, the next step
+  and the follow-up date, puts it on hold, reports a delay, makes a request and completes it. A manager plans,
+  assigns, suspends, decides, approves, returns, cancels and reopens. A task a manager opens is planned at once (no
+  approval, no "requested by" question: the person signed in opens it); a task staff propose waits for the plan
+  approval. The Excel import still records what owners already did.
+- **Excel files as finished reports:** title and what the file holds, the report's indicators, coloured header,
+  striped rows, real numbers and percentages, colours as on screen, the report's note, landscape print on one page
+  wide with the header on every page and page numbers; a chart sheet for delay reasons (Pareto), the cumulative flow
+  and the unit / line / machine / person / category reports. The task list gets the same look (the import still
+  reads it back).
 - **Support staff, more requests, closing evidence, CSV / PDF and saved report versions** (schema 6):
   - a task can have support staff: they see it and add notes and files; the task stays its owner's;
   - staff can ask for a deadline change, handover, support, priority change, spare part, technical service, a stop

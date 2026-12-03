@@ -2036,4 +2036,12 @@ Destek personeli çıkarıldı || Support staff removed
 Destek personeli eklendi || Support staff added
 Yedek parça || Spare part
 Duruş || Stop
+Açan || Opened by
+İşi yalnız sorumlusu başlatır || Only the owner starts the task
+İlerlemeyi yalnız işin sorumlusu girer || Only the task's owner enters progress
+Sıradaki adımı ve takip tarihini yalnız işin sorumlusu girer || Only the task's owner enters the next step and the follow-up date
+İşi yalnız sorumlusu tamamlar || Only the owner completes the task
+İşi yalnız sorumlusu bekletir || Only the owner puts the task on hold
+Gecikme kaydını yalnız işin sorumlusu girer || Only the task's owner records a delay
+Talebi yalnız işin sorumlusu yapar || Only the task's owner makes a request
 """

@@ -140,7 +140,8 @@ class _OptionalDate(QWidget):
 # ------------------------------------------------------------------ new / edit
 class TaskFormDialog(QDialog):
     """New task (a manager assigns it; staff propose their own), or the plan of an open task: description, unit,
-    owner, requester, priority, line / area, machine, category, plan start and deadline, closing approval."""
+    owner, priority, line / area, machine, category, plan start and deadline, closing approval. Who opens it is the
+    signed-in user: never asked."""
 
     def __init__(self, ctx, task: dict | None = None, parent=None, preset: dict | None = None):
         super().__init__(parent)
@@ -166,7 +167,6 @@ class TaskFormDialog(QDialog):
         self.desc.setFixedHeight(84)
         self.dept = QComboBox()
         self.owner = QComboBox()
-        self.requester = QComboBox()
         self.priority = QComboBox()
         for k, v in tasks.PRIORITY_LABELS.items():
             self.priority.addItem(v, k)
@@ -182,7 +182,7 @@ class TaskFormDialog(QDialog):
         self.reason = QLineEdit()
         self.reason.setPlaceholderText("Termin değiştiyse nedeni (ilk termin geçmişte kalır)")
         self.reason.setMinimumHeight(36)
-        for w in (self.dept, self.owner, self.requester, self.priority):
+        for w in (self.dept, self.owner, self.priority):
             w.setMinimumHeight(36)
         with ctx.scope() as s:
             depts = departments.names(s)
@@ -198,8 +198,6 @@ class TaskFormDialog(QDialog):
         self.dept.currentIndexChanged.connect(self._fill_owners)
         self.dept.currentIndexChanged.connect(lambda *_: self.place.set_department(self.dept.currentData()))
         self.place.set_department(self.dept.currentData())
-        for u in self._users:
-            self.requester.addItem(u["name"], u["id"])
         dates = QHBoxLayout()
         dates.addWidget(self.start_on)
         dates.addWidget(self.start)
@@ -211,7 +209,6 @@ class TaskFormDialog(QDialog):
         form.addRow("Açıklama", self.desc)
         form.addRow("Birim", self.dept)
         form.addRow("Sorumlu", self.owner)
-        form.addRow("Talep eden", self.requester)
         form.addRow("Öncelik", self.priority)
         form.addRow("Hat / bölge", self.place)
         form.addRow("Makine / ekipman", self.machine)
@@ -236,7 +233,6 @@ class TaskFormDialog(QDialog):
         i = self.dept.findData(t.get("department_id", preset.get("department_id", ctx.user.get("department_id"))))
         self.dept.setCurrentIndex(max(0, i))
         self._fill_owners(keep=t.get("owner_id", preset.get("owner_id", None if self.manager else ctx.user["id"])))
-        self.requester.setCurrentIndex(max(0, self.requester.findData(t.get("requester_id") or ctx.user["id"])))
         self.priority.setCurrentIndex(max(0, self.priority.findData(t.get("priority", "NORMAL"))))
         self.category.set_value(t.get("category", ""))
         self.place.set_value(t.get("place", preset.get("place", "")))
@@ -275,7 +271,7 @@ class TaskFormDialog(QDialog):
     def values(self) -> dict:
         v = {"title": self.title.text(), "description": self.desc.toPlainText(),
              "category": self.category.value(), "place": self.place.value(), "machine": self.machine.value(),
-             "requester_id": self.requester.currentData(), "priority": self.priority.currentData(),
+             "priority": self.priority.currentData(),
              "plan_start": _pydate(self.start.date()) if self.start_on.isChecked() else None,
              "plan_end": _pydate(self.end.date())}
         if self.manager:
@@ -827,7 +823,7 @@ class TaskDialog(QDialog):
         if t["revisions"]:
             due += f"  ({t['revisions']} revizyon)"
         late = (f"{t['late_first']} iş günü" if t["late_first"] else "yok")
-        cells = [("Sorumlu", t["owner"] or "atanmadı"), ("Talep eden", t["requester"] or dash),
+        cells = [("Sorumlu", t["owner"] or "atanmadı"), ("Açan", t["requester"] or dash),
                  ("İlk termin", fmt.day(t["first_due"]) or dash), ("Güncel termin", due),
                  ("Plan başlangıç", fmt.day(t["plan_start"]) or dash),
                  ("Gerçek başlangıç", fmt.day(t["actual_start"]) or (dash if t["status"] in (

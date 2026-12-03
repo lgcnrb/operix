@@ -29,8 +29,10 @@ Who may do what (row level, on top of the role permissions in config.PERMISSIONS
 
 Every change is written to TaskLog (append-only, sealed) in the same transaction; `version` grows with every change
 and a save made on an older version is refused (two people editing the same task)."""
+import contextvars
 import shutil
 import uuid
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -131,6 +133,27 @@ def manages(u: User, t: Task) -> bool:
 def works(u: User, t: Task) -> bool:
     """May start it, report progress, complete it, comment and attach files."""
     return t.owner_id == u.id or manages(u, t)
+
+
+_IMPORTING = contextvars.ContextVar("operix_task_import", default=False)
+
+
+@contextmanager
+def importing():
+    """Excel import: the manager records what owners already did (started, finished) — the only time someone other
+    than the owner starts or completes a task."""
+    tok = _IMPORTING.set(True)
+    try:
+        yield
+    finally:
+        _IMPORTING.reset(tok)
+
+
+def does(u: User, t: Task) -> bool:
+    """Does the work: starts it, reports progress, holds and resumes it, reports a delay, asks for a change and
+    completes it. Only the owner — the person doing the work fills in the work's fields, a manager plans, decides
+    and approves."""
+    return t.owner_id == u.id or (_IMPORTING.get() and manages(u, t))
 
 
 def _supports(u: User, t: Task) -> bool:
@@ -472,20 +495,20 @@ def _request_dict(r: TaskRequest, v: View) -> dict:
 
 def actions(u: User, t: Task) -> dict:
     """What the user may do with the task now (the UI shows only these buttons; the services check again)."""
-    m, w = manages(u, t), works(u, t)
+    m, w, d = manages(u, t), works(u, t), does(u, t)
     st = t.status
     approver = m and can(u.role, "task_approve")
     proposer = st == PROPOSED and t.created_by == u.username
     return {"edit": (m and st in (PROPOSED, *OPEN)) or proposer,
             "approve_plan": approver and st == PROPOSED,
-            "start": w and st == PLANNED,
-            "progress": w and st in (PLANNED, IN_PROGRESS),
-            "hold": w and st in (PLANNED, IN_PROGRESS),
-            "resume": (w and st == ON_HOLD) or (m and st == SUSPENDED),
+            "start": d and st == PLANNED,
+            "progress": d and st in (PLANNED, IN_PROGRESS),
+            "hold": d and st in (PLANNED, IN_PROGRESS),
+            "resume": (d and st == ON_HOLD) or (m and st == SUSPENDED),
             "suspend": m and st in (PLANNED, IN_PROGRESS, ON_HOLD),
-            "delay": w and st in ACTIVE,
-            "request": w and not m and st in ACTIVE,
-            "complete": w and st in (PLANNED, IN_PROGRESS),
+            "delay": d and st in ACTIVE,
+            "request": d and not m and st in ACTIVE,
+            "complete": d and st in (PLANNED, IN_PROGRESS),
             "approve": approver and st == WAITING,
             "return": approver and st == WAITING,
             "cancel": (m and st in (PROPOSED, *OPEN)) or proposer,
@@ -609,8 +632,9 @@ def approve_plan(s: Session, who: dict, task_id: int, note: str = "", version: i
                f"planok|{t.id}|{_stamp()}")
 
 
+# the plan; the next step, the follow-up date, progress and the work's dates are the owner's (does())
 EDITABLE = ("title", "description", "category", "place", "department_id", "owner_id", "priority", "plan_start",
-            "plan_end", "machine", "requester_id", "next_action", "follow_up", "needs_approval")
+            "plan_end", "machine", "requester_id", "needs_approval")
 
 
 def update_task(s: Session, who: dict, task_id: int, *, reason: str = "", version: int | None = None,
@@ -709,8 +733,8 @@ def start_task(s: Session, who: dict, task_id: int, on: date | None = None, vers
     """unknown_start: imported work that is going on, its real start is not known (left empty, never guessed)."""
     u = actor(s, who)
     t = _get(s, u, task_id, version)
-    if not works(u, t):
-        raise TaskError("Bu işi yalnız sorumlusu veya yöneticisi başlatabilir")
+    if not does(u, t):
+        raise TaskError("İşi yalnız sorumlusu başlatır")
     if t.status != PLANNED:
         raise TaskError("Yalnız planlanmış bir iş başlatılabilir")
     t.actual_start = None if unknown_start else _past_or_today(on, "Başlangıç tarihi")
@@ -725,8 +749,8 @@ def set_progress(s: Session, who: dict, task_id: int, progress: int, note: str =
     """The 'update' event: progress, a note, and (optionally) the next action and its follow-up date."""
     u = actor(s, who)
     t = _get(s, u, task_id, version)
-    if not works(u, t):
-        raise TaskError("İlerlemeyi yalnız sorumlusu veya yöneticisi girebilir")
+    if not does(u, t):
+        raise TaskError("İlerlemeyi yalnız işin sorumlusu girer")
     if t.status not in (PLANNED, IN_PROGRESS):
         raise TaskError("Bu durumdaki işin ilerlemesi değiştirilemez")
     progress = int(progress)
@@ -758,8 +782,8 @@ def update_follow_up(s: Session, who: dict, task_id: int, next_action: str, foll
                      version: int | None = None):
     u = actor(s, who)
     t = _get(s, u, task_id, version)
-    if not works(u, t):
-        raise TaskError("Takip bilgisini yalnız sorumlusu veya yöneticisi girebilir")
+    if not does(u, t):
+        raise TaskError("Sıradaki adımı ve takip tarihini yalnız işin sorumlusu girer")
     if t.status not in ACTIVE:
         raise TaskError("Bu durumdaki işin takibi güncellenemez")
     if follow_up and follow_up < today():
@@ -777,8 +801,8 @@ def complete_task(s: Session, who: dict, task_id: int, on: date | None = None, n
     needs no approval or the person may approve it, WAITING_APPROVAL otherwise (the unit manager is notified)."""
     u = actor(s, who)
     t = _get(s, u, task_id, version)
-    if not works(u, t):
-        raise TaskError("Bu işi yalnız sorumlusu veya yöneticisi tamamlayabilir")
+    if not does(u, t):
+        raise TaskError("İşi yalnız sorumlusu tamamlar")
     if t.status in (ON_HOLD, SUSPENDED):
         raise TaskError("Beklemedeki / askıdaki iş tamamlanamaz; önce devam ettirin")
     if t.status not in (PLANNED, IN_PROGRESS):
@@ -978,8 +1002,8 @@ def hold_task(s: Session, who: dict, task_id: int, reason: str, party: str = "",
     """The work cannot go on (waiting for a part, a service, another unit…): ON_HOLD. The deadline does not stop."""
     u = actor(s, who)
     t = _get(s, u, task_id, version)
-    if not works(u, t):
-        raise TaskError("Bu işi yalnız sorumlusu veya yöneticisi bekletebilir")
+    if not does(u, t):
+        raise TaskError("İşi yalnız sorumlusu bekletir")
     if t.status not in (PLANNED, IN_PROGRESS):
         raise TaskError("Yalnız planlanmış veya devam eden iş bekletilebilir")
     reason = _text(reason, 200)
@@ -1021,7 +1045,7 @@ def resume_task(s: Session, who: dict, task_id: int, note: str, version: int | N
     """The obstacle is gone / the decision is lifted: back to IN_PROGRESS (or PLANNED if it never started)."""
     u = actor(s, who)
     t = _get(s, u, task_id, version)
-    if t.status == ON_HOLD and not works(u, t) or t.status == SUSPENDED and not manages(u, t):
+    if t.status == ON_HOLD and not does(u, t) or t.status == SUSPENDED and not manages(u, t):
         raise TaskError("Bu işi devam ettirme yetkiniz yok")
     if t.status not in (ON_HOLD, SUSPENDED):
         raise TaskError("Yalnız bekleyen veya askıdaki iş devam ettirilir")
@@ -1047,8 +1071,8 @@ def add_delay(s: Session, who: dict, task_id: int, reason: str, note: str, actio
     task (no action / follow-up needed then)."""
     u = actor(s, who)
     t = _get(s, u, task_id, version)
-    if not works(u, t):
-        raise TaskError("Gecikme kaydını yalnız sorumlusu veya yöneticisi girebilir")
+    if not does(u, t):
+        raise TaskError("Gecikme kaydını yalnız işin sorumlusu girer")
     if t.status not in ACTIVE:
         raise TaskError("Bu durumdaki iş için gecikme kaydı girilemez")
     if reason not in DELAY_REASONS:
@@ -1091,8 +1115,8 @@ def request_change(s: Session, who: dict, task_id: int, kind: str, value: str, r
                    version: int | None = None) -> int:
     u = actor(s, who)
     t = _get(s, u, task_id, version)
-    if not works(u, t):
-        raise TaskError("Bu iş için talepte bulunamazsınız")
+    if not does(u, t):
+        raise TaskError("Talebi yalnız işin sorumlusu yapar")
     if t.status not in ACTIVE:
         raise TaskError("Bu durumdaki iş için talep açılamaz")
     if kind not in REQUEST_LABELS:

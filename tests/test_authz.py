@@ -13,14 +13,14 @@ from operix.config import PERMISSIONS, ROLES, can
 from operix.db import init_db, make_engine, session_scope
 from operix.errors import DomainError
 from operix.models import Task
-from operix.services import auth, departments, picklists, tasks
+from operix.services import auth, departments, picklists, report_files, tasks
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_matrix_every_guarded_function_every_role():
     """A role without permission is rejected by every protected function — without touching the database (s=None)."""
-    mods = {"auth": auth, "picklists": picklists, "departments": departments}
+    mods = {"auth": auth, "picklists": picklists, "departments": departments, "report_files": report_files}
     assert len(authz.REGISTRY) >= 14
     checked = 0
     for name, perm in authz.REGISTRY.items():
@@ -44,7 +44,7 @@ def test_every_writing_task_function_checks_the_actor():
     """Every public writing function of tasks.py reads the acting user from the database first (tasks.actor) — this
     catches a new function that forgot the row-level check."""
     tree = ast.parse((ROOT / "operix" / "services" / "tasks.py").read_text(encoding="utf-8"))
-    readonly = {"today", "rate", "facts", "to_dict", "due_soon_days", "reminders", "notify", "manages", "works", "sees",
+    readonly = {"today", "rate", "facts", "to_dict", "due_soon_days", "reminders", "notify", "manages", "works", "does", "importing", "sees",
                 "actions", "actor", "integrity"}
     missing = []
     for n in tree.body:

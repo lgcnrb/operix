@@ -312,7 +312,8 @@ def apply(s: Session, who: dict, preview: Preview, owners: dict[str, int | None]
         if not r.include:
             continue
         try:
-            _import_row(s, who, u, preview, r, owners, department_id, place)
+            with tasks.importing():               # the file records what owners already did
+                _import_row(s, who, u, preview, r, owners, department_id, place)
         except DomainError as e:
             raise ImportError_(f"{r.line}. satır ({r.title[:40]}): {e} — hiçbir satır aktarılmadı") from e
         done += 1

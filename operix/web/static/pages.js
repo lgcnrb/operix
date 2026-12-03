@@ -100,11 +100,11 @@ Object.assign(L, {
   unitsHint: "Yeni hat / bölge bu birime eklenir. Hiçbir birime bağlı olmayan hat tüm birimlerde ortak kullanılır. Çıkarmak işlere dokunmaz.",
   unitH: "Hat", deptH: "Birim", sharedAll: "Ortak (tüm birimler)",
   vHold: "Beklemede", proposeTask: "İş öner", proposeTip: "Kendi işinizi açın; plan yöneticinin onayına gider",
-  colMachine: "Makine", fMachine: "Makine / ekipman", noMachine: "— makine / ekipman yok —", fRequester: "Talep eden",
+  colMachine: "Makine", fMachine: "Makine / ekipman", noMachine: "— makine / ekipman yok —",
   fDue: "Termin", fApproval: "Kapanış", approvalMine: "Tamamlanınca onayıma gelsin", fReason: "Neden",
   reasonPh: "Termin değiştiyse nedeni (ilk termin geçmişte kalır)", sendForApproval: "Onaya gönder",
   proposeHint: "Planınız birim yöneticisinin onayına gider; onaylanınca termin ilk termin olarak sabitlenir. İş bitince kapanışı da onaylanır.",
-  iFirstDue: "İlk termin", iDue: "Güncel termin", iRequester: "Talep eden", iNext: "Sonraki aksiyon", iFollow: "Takip tarihi",
+  iFirstDue: "İlk termin", iDue: "Güncel termin", iRequester: "Açan", iNext: "Sonraki aksiyon", iFollow: "Takip tarihi",
   iApproval: "Kapanış onayı", needed: "gerekli", notNeeded: "gerekmez", unknownW: "bilinmiyor", nRev: "{n} revizyon",
   iLateFirst: "Gecikme (ilk termine göre)", wd: "{n} iş günü",
   tDelays: "Gecikme ve bekleme", tRequests: "Talepler", delayRecs: "Gecikme kayıtları", holdRecs: "Bekleme ve askı dönemleri",
@@ -558,7 +558,6 @@ async function taskForm(task, preset = {}) {
   };
   fillOwners(x.owner_id ?? preset.owner_id ?? (manager ? null : opt.me));
   dept.addEventListener("change", () => fillOwners(Number(owner.value) || null));
-  const requester = sel(opt.users.map(u => [u.id, u.name]), x.requester_id || opt.me);
   const prio = sel(opt.priorities.map(p => [p.key, tr(p.label)]), x.priority || "NORMAL");
   const cats = [...opt.categories]; if (x.category && !cats.includes(x.category)) cats.push(x.category);
   const cat = sel([["", t("noCat")], ...cats.map(c => [c, tr(c)])], x.category || "");
@@ -579,14 +578,14 @@ async function taskForm(task, preset = {}) {
   const approval = h("input", { type: "checkbox" }); approval.checked = x.needs_approval !== false;
   const reason = inp("text", "", { maxlength: 200, placeholder: t("reasonPh") });
   if (!manager) { dept.disabled = true; owner.disabled = true; }
-  const rows = [[t("fTitle"), title], [t("fDesc"), desc], [t("colDept"), dept], [t("colOwner"), owner], [t("fRequester"), requester],
+  const rows = [[t("fTitle"), title], [t("fDesc"), desc], [t("colDept"), dept], [t("colOwner"), owner],
     [t("colPrio"), prio], [t("colPlace"), place], [t("fMachine"), machine], [t("fCat"), cat], [t("fStart"), start], [t("fEnd"), end]];
   if (task && x.status !== "PROPOSED") rows.push([t("fReason"), reason]);
   if (manager) rows.push([t("fApproval"), h("label", { class: "chk" }, approval, " " + t("approvalMine"))]);
   dialog(task ? `${t("editTask")} · #${task.id}` : proposal ? t("proposeTask") : t("newTask"), h("div", { class: "col" }, form(rows),
     h("p", { class: "muted small", text: proposal ? t("proposeHint") : t("formHint") })), [{ text: proposal ? t("sendForApproval") : t("save"), icon: "check", onclick: async () => {
       const body = { title: title.value, description: desc.value, department_id: dept.value, owner_id: owner.value, priority: prio.value,
-        category: cat.value, place: place.value, machine: machine.value, requester_id: requester.value, plan_start: start.value,
+        category: cat.value, place: place.value, machine: machine.value, plan_start: start.value,
         plan_end: end.value, needs_approval: approval.checked ? 1 : 0 };
       const r = task ? await act("task_update", { id: task.id, version: x.version, reason: reason.value, ...body }) : await act("task_create", body);
       if (!task && r.id) setTimeout(() => taskCard(r.id), 0);

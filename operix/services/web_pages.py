@@ -243,7 +243,7 @@ def task_get(s, user, p):
 
 def _fields(p: dict, manager: bool = True) -> dict:
     f = {"title": p.get("title", ""), "description": p.get("description", ""), "category": p.get("category", ""),
-         "place": p.get("place", ""), "machine": p.get("machine", ""), "requester_id": _oi(p, "requester_id"),
+         "place": p.get("place", ""), "machine": p.get("machine", ""),
          "priority": p.get("priority") or "NORMAL", "plan_start": _d(p, "plan_start"), "plan_end": _d(p, "plan_end")}
     if manager:
         f.update(department_id=_oi(p, "department_id"), owner_id=_oi(p, "owner_id"),
@@ -748,7 +748,7 @@ def export_file(s, name: str, p: dict, user: dict | None = None) -> tuple[str, b
                 raise PageError(f"Yetkiniz yok: {PERMISSION_LABELS['reports']}")
             key = p.get("key", "department")
             data = call(s, user, "report", "r", {"key": key})
-            from . import report_files, reports
+            from . import report_files
             if p.get("snap"):                                     # a saved version, as it was
                 data = report_files.version(s, user, _i(p, "snap"))
             fmt_ = p.get("fmt", "xlsx")
@@ -757,8 +757,7 @@ def export_file(s, name: str, p: dict, user: dict | None = None) -> tuple[str, b
                 return f"{stem}.csv", report_files.csv_bytes(data)
             if fmt_ == "pdf":
                 return f"{stem}.pdf", report_files.pdf_bytes(data)
-            heads, values = reports.excel_rows(data)
-            excel.write(str(f), data["title"][:30].replace("/", "-"), heads, values)
+            excel.report_book(data, str(f))
             fname = f"{stem}.xlsx"
         else:
             raise KeyError(name)

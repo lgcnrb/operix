@@ -110,7 +110,8 @@ def test_summary_buckets_add_up(org):
         b = _new(s, u["mudur"], u["ali"], title="Devam eden iş")                  # ongoing
         c = _new(s, u["mudur"], u["ali"], title="Bitecek iş")
         d = _new(s, u["mudur"], u["ali"], title="İptal edilecek iş", priority="CRITICAL")
-        tasks.complete_task(s, u["mudur"], c, result="Yapıldı, kontrol edildi")                                   # manager closes it: DONE
+        tasks.complete_task(s, u["ali"], c, result="Yapıldı, kontrol edildi")
+        tasks.approve_task(s, u["mudur"], c)                                     # DONE
         tasks.cancel_task(s, u["mudur"], d, "Bütçe yok")
         sm = tasks.summary(s, u["admin"])
     assert (sm["done"], sm["ongoing"], sm["overdue"], sm["cancelled"]) == (1, 1, 1, 1)
@@ -143,12 +144,31 @@ def test_full_flow_with_approval_return_and_reopen(org):
     assert fields[0] == "new" and {"status", "progress", "comment", "returned", "approved", "reopened"} <= set(fields)
 
 
-def test_manager_completes_own_department_task_directly(org):
+def test_only_the_owner_does_the_work_the_manager_plans_and_approves(org):
+    """A manager never starts, holds, reports progress or a delay, or completes someone else's task: the person
+    doing it fills in the work's fields. A manager's own task is the manager's to do (and closes directly)."""
     eng, u, _ = org
     with session_scope(eng) as s:
         tid = _new(s, u["mudur"], u["ali"])
-        assert tasks.complete_task(s, u["mudur"], tid, result="Yapıldı, kontrol edildi") == tasks.DONE
-        assert s.get(Task, tid).approved_by == "mudur"
+        t = s.get(Task, tid)
+        can = tasks.actions(tasks.actor(s, u["mudur"]), t)
+        assert not any(can[k] for k in ("start", "progress", "hold", "delay", "complete", "request"))
+        assert can["edit"] and can["cancel"] and can["suspend"]
+        for call in (lambda: tasks.start_task(s, u["mudur"], tid),
+                     lambda: tasks.set_progress(s, u["mudur"], tid, 50, "yarısı"),
+                     lambda: tasks.update_follow_up(s, u["mudur"], tid, "Parça gelecek", TODAY),
+                     lambda: tasks.hold_task(s, u["mudur"], tid, "Parça bekleniyor"),
+                     lambda: tasks.add_delay(s, u["mudur"], tid, "G01", "Parça gelmedi"),
+                     lambda: tasks.complete_task(s, u["mudur"], tid, result="Yapıldı, kontrol edildi")):
+            with pytest.raises(tasks.TaskError, match="yalnız"):
+                call()
+        with pytest.raises(tasks.TaskError, match="Değiştirilemeyen"):
+            tasks.update_task(s, u["mudur"], tid, next_action="Başla")
+        tasks.start_task(s, u["ali"], tid)
+        assert tasks.complete_task(s, u["ali"], tid, result="Yapıldı, kontrol edildi") == tasks.WAITING
+        own = _new(s, u["mudur"], u["mudur"], title="Müdürün kendi işi")
+        assert tasks.complete_task(s, u["mudur"], own, result="Yapıldı, kontrol edildi") == tasks.DONE
+        assert s.get(Task, own).approved_by == "mudur"
 
 
 def test_dates_are_checked(org):
@@ -404,17 +424,46 @@ def test_excel_export_has_the_separate_durations(org, tmp_path):
     with session_scope(eng) as s:
         tid = _new(s, u["mudur"], u["ali"], start=-10, end=-5)
         tasks.start_task(s, u["ali"], tid, TODAY - timedelta(days=9))
-        tasks.complete_task(s, u["mudur"], tid, TODAY - timedelta(days=2), result="Yapıldı, kontrol edildi",
+        tasks.complete_task(s, u["ali"], tid, TODAY - timedelta(days=2), result="Yapıldı, kontrol edildi",
                             delay=LATE)
+        tasks.approve_task(s, u["mudur"], tid)
         rows = tasks.list_tasks(s, u["admin"], view="all")
         path = excel.export_tasks(rows, str(tmp_path / "x.xlsx"), tasks.summary(s, u["admin"]))
     book = load_workbook(path)
-    head = [c.value for c in book["İşler"][1]]
-    row = dict(zip(head, [c.value for c in book["İşler"][2]]))
+    head = [c.value for c in book["İşler"][excel.HEAD_ROW]]
+    row = dict(zip(head, [c.value for c in book["İşler"][excel.HEAD_ROW + 1]]))
     t = lambda n: TODAY + timedelta(days=n)
     assert row["Plan süresi (iş günü)"] == wd(t(-10), t(-5)) and row["Gerçek süre (iş günü)"] == wd(t(-9), t(-2))
     assert row["Gecikme (iş günü)"] == wd(t(-5), t(-2))
-    assert row["Durum"] == "Tamamlandı" and book["Özet"]["B2"].value == 1
+    assert row["Durum"] == "Tamamlandı" and book["Özet"][f"B{excel.HEAD_ROW + 1}"].value == 1
+    assert book["İşler"]["A1"].value == "OPERIX · İş listesi" and book["İşler"].print_title_rows
+
+
+def test_excel_report_is_a_finished_report(org, tmp_path):
+    """A report in Excel: title and facts, the indicators, real numbers and percentages, the note under the table,
+    the header row printed on every page and a native chart where the report has one."""
+    from openpyxl import load_workbook
+    from operix.services import excel, reports
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        tid = _new(s, u["mudur"], u["ali"], start=-10, end=-5)
+        tasks.start_task(s, u["ali"], tid, TODAY - timedelta(days=9))
+        _new(s, u["mudur"], u["ali"], title="Açık iş")
+        rep = reports.build(s, u["mudur"], "owner")
+        excel.report_book(rep, str(tmp_path / "r.xlsx"))
+        excel.report_book(reports.build(s, u["mudur"], "delays"), str(tmp_path / "d.xlsx"))
+    book = load_workbook(tmp_path / "r.xlsx")
+    ws = book.worksheets[0]
+    assert ws["A1"].value == "OPERIX · Personel" and "Formül sürümü" in ws["A2"].value
+    head = [ws.cell(8, k).value for k in range(1, 15)]
+    assert head[:3] == ["Personel", "Toplam", "Tamamlanan"] and ws.print_title_rows == "$8:$8"
+    row = {h: ws.cell(9, k + 1) for k, h in enumerate(head)}
+    assert row["Toplam"].value == 2 and row["Tamamlanma"].number_format == "0.0%" and row["Tamamlanma"].value == 0
+    assert any("iş günü" in str(ws.cell(r, 1).value) for r in range(10, 14))           # the report's note
+    assert "Grafik" in book.sheetnames and book["Grafik"]._charts
+    d = load_workbook(tmp_path / "d.xlsx").worksheets[0]
+    first = [d.cell(9, k).value for k in range(1, 4)]
+    assert first[0] == tid and d.cell(9, 1).number_format == '"#"0'                    # the task number as #12
 
 
 def test_demo_data_is_consistent(engine):

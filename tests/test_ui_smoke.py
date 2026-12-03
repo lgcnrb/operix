@@ -240,7 +240,8 @@ def test_tasks_page_views_filters_and_export(tmp_path, monkeypatch):
         monkeypatch.setattr(w.ctx, "save_file", lambda write, _m: write() or True)
         page.export()
         book = load_workbook(path, read_only=True)
-        assert len(list(book["İşler"].values)) == 2 and "Özet" in book.sheetnames
+        from operix.services.excel import HEAD_ROW
+        assert len(list(book["İşler"].values)) == HEAD_ROW + 1 and "Özet" in book.sheetnames
         book.close()
         w.go("tasks", {"view": "mine"})
         assert page.seg.current == "mine" and page.rows == []        # the administrator owns no task

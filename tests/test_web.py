@@ -247,7 +247,8 @@ def test_dashboard_calendar_reports_and_exports(web):
     from io import BytesIO
     from openpyxl import load_workbook
     book = load_workbook(BytesIO(data), read_only=True)
-    rows = list(book["İşler"].values)[1:]
+    from operix.services.excel import HEAD_ROW
+    rows = list(book["İşler"].values)[HEAD_ROW:]
     book.close()
     assert [r[0] for r in rows] == [ids["bakim"]]                              # only what he may see
 

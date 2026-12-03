@@ -131,9 +131,8 @@ class ReportsPage(Page):
                                               "Excel (*.xlsx)")
         if path:
             from ...services import excel
-            heads, values = reports.excel_rows(self.rep)
-            self.ctx.save_file(lambda: excel.write(path, self.rep["title"][:30].replace("/", "-"), heads, values),
-                               "Rapor Excel'e aktarıldı")
+            rep = self.rep
+            self.ctx.save_file(lambda: excel.report_book(rep, path), "Rapor Excel'e aktarıldı")
 
     def export_file(self, fmt_: str):
         from PyQt6.QtWidgets import QFileDialog
@@ -228,9 +227,8 @@ class VersionsDialog(QDialog):
             return
         from pathlib import Path
         if fmt_ == "xlsx":
-            heads, values = reports.excel_rows(self.rep)
-            self.ctx.save_file(lambda: excel.write(path, self.rep["title"][:30].replace("/", "-"), heads, values),
-                               "Rapor sürümü kaydedildi")
+            rep = self.rep
+            self.ctx.save_file(lambda: excel.report_book(rep, path), "Rapor sürümü kaydedildi")
         else:
             data = report_files.csv_bytes(self.rep) if fmt_ == "csv" else report_files.pdf_bytes(self.rep)
             self.ctx.save_file(lambda: Path(path).write_bytes(data), "Rapor sürümü kaydedildi")
