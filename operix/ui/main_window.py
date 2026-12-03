@@ -341,8 +341,11 @@ class MainWindow(QMainWindow):
                  ("Ctrl+C", "Tabloda seçili satırları kopyala")]
 
     def show_manual(self):
-        """The user guide (help.py: the same page as the web's /api/guide) opens in the browser — its design, search
-        and print need one; the in-app window is the fallback."""
+        """The user guide in a window of the program (guide_window.py: chapters, search, pictures); the browser and
+        then a plain window are the fallbacks when the guide's source is missing."""
+        from .guide_window import open_guide
+        if open_guide(self) is not None:
+            return
         from ..help import manual_html
         from ..i18n import LANG
         from ..paths import data_home

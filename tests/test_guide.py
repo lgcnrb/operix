@@ -113,3 +113,43 @@ def test_the_illustrated_guide_is_built_from_its_source_in_both_languages(monkey
         i18n.install("tr")
     monkeypatch.setattr(hp, "guide_file", lambda lang=None: root / "docs" / "missing" / "USER_GUIDE.tr.html")
     assert hp.manual_html() == hp.builtin_html()
+
+
+def test_the_guide_opens_in_a_window_of_the_program(monkeypatch):
+    """Kullanım kılavuzu opens in the program (not the browser): every chapter in the list, pictures from the files,
+    chapter links and previous / next, search narrows the list; the same window is raised when opened again, and
+    without the guide's source the browser takes over."""
+    from PyQt6.QtCore import QUrl
+    from PyQt6.QtWidgets import QApplication, QWidget
+    from operix import guide
+    from operix.ui import guide_window as gw
+    app = QApplication.instance() or QApplication([])
+    host = QWidget()
+    win = gw.open_guide(host, "tr")
+    try:
+        doc = guide.load("tr")
+        assert win is not None and win.isVisible() and gw.open_guide(host, "tr") is win
+        assert set(win._items) == {0} | {c["num"] for c in doc["chapters"]}
+        win.show_page(4)
+        html = win.view.toHtml()
+        assert "file:///" in html and "02_home_staff.png" in html and doc["chapters"][3]["title"] in html
+        win._step(1)
+        assert win.current == 5
+        win._link(QUrl("#ch-8-3"))
+        assert win.current == 8
+        win.search.setText("kanıt")
+        shown = [n for n, it in win._items.items() if n and not it.isHidden()]
+        assert shown and all("kanıt" in win.words[n] for n in shown) and len(shown) < len(doc["chapters"])
+        win.search.setText("zzzz yok")
+        assert win.none.isVisibleTo(win)
+    finally:
+        win.close()
+        app.processEvents()
+    opened = []
+    monkeypatch.setattr(guide, "load", lambda lang: None)
+    assert gw.open_guide(QWidget(), "tr") is None
+    from operix.ui import main_window
+    monkeypatch.setattr("PyQt6.QtGui.QDesktopServices.openUrl", lambda url: opened.append(url) or True)
+    fake = type("W", (QWidget,), {"show_manual": main_window.MainWindow.show_manual})()
+    fake.show_manual()
+    assert opened and opened[0].toLocalFile().endswith(".html")

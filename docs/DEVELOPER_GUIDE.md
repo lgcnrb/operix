@@ -24,6 +24,7 @@ operix/
   seal.py                  history / audit-log seal
   fmt.py                   Turkish number / date / rate formats
   help.py                  page help (ⓘ); serves docs/USER_GUIDE.<lang>.html (the short guide as fallback)
+  guide.py                 reader of docs/USER_GUIDE.<lang>.md (guide window + tools/guide_build.py)
   i18n.py, i18n_en*.py     Turkish UI, English dictionary
   services/
     tasks.py               THE task rules: flow, who, facts, history, notifications, attachments, summaries
@@ -35,6 +36,7 @@ operix/
   ui/
     main_window.py         sidebar, top bar, banners, bell, page stack
     task_dialogs.py        task form, task card, action dialogs
+    guide_window.py        the user guide in a window: chapters, search, pictures
     pages/                 dashboard, tasks, calendar, reports, departments, picklists, users, settings, …
     background.py          background jobs, tray, single instance, app controller
   web/                     server.py, tls.py, static/ (app.js shell, pages.js, settings.js, meta.js generated)
@@ -84,4 +86,4 @@ data in a temporary folder, light theme). `tests/test_guide.py` fails while the 
 ## Packaging
 
 Not set up yet. When it is: a separate installer with its own AppId, executable name and signing / seal keys — never
-the warehouse app's. Ship `docs/USER_GUIDE.*.html` (the guide the app opens).
+the warehouse app's. Ship `docs/USER_GUIDE.*.md`, `docs/guide/` (the desktop's guide window) and `docs/USER_GUIDE.*.html` (web, printing).

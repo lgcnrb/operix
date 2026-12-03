@@ -37,8 +37,9 @@ Newest first. "Schema N" means the database is upgraded to version N automatical
   with 35 screenshots — a quick start with five golden rules and a menu map, a lesson that follows one task from
   opening to approval, the states, dates, work days and delay codes, every dialog of the task card, approvals,
   reports, first setup, Excel import, backup / email / web, a manager checklist, common messages, shortcuts and a
-  glossary. One self-contained file with a sidebar, section search, light / dark theme and print / PDF; the desktop
-  and the web open it, the short guide stays as a fallback.
+  glossary. On the desktop it opens in a window of the program (chapters with search on the left, the chapter with
+  its pictures on the right, previous / next); the web and "Open in the browser / print" show one self-contained
+  file with a sidebar, section search, light / dark theme and print / PDF. The short guide stays as a fallback.
 - Fixed: the request dialog of the task card could not be saved. English UI: "Cancel task" (was "Cancel order"),
   "— no owner —", "— no category —", weekday names on My panel, "1 work day" in the singular.
 - **No loose ends in the workflow:**

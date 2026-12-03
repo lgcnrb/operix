@@ -2235,6 +2235,12 @@ E-posta ayarlanmamış || Email not set up
 Kılavuzda ara… (örn. termin, onay, yedek) || Search the guide… (e.g. deadline, approval, backup)
 Yazdır / PDF || Print / PDF
 İçindekiler || Contents
+Önceki || Previous
+Sonraki || Next
+Tarayıcıda aç / yazdır || Open in the browser / print
+Bölüm ara… || Search sections…
+Bölüm bulunamadı || No section found
+{} bölüm · {} ekran görüntüsü || {} chapters · {} screenshots
 Programı açtığınızda Panelim gelir. En üstteki Yapmanız gerekenler listesi, sizi bekleyenleri önce yapılacak sırayla gösterir; satıra tıklamanız yeter. || The program opens on My panel. The 'Your to-do' list at the top shows what waits for you in the order to do it; just click a row.
 İpucu: Ctrl+K ile her yerden iş, kişi, birim ve sayfa arayabilirsiniz. Her sayfadaki ⓘ düğmesi o sayfanın kısa yardımını açar. || Tip: Ctrl+K searches tasks, people, units and pages from anywhere. The ⓘ button on every page opens that page's short help.
 Rolünüze göre ilk adımlar || First steps for your role
