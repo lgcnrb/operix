@@ -21,6 +21,16 @@ Newest first. "Schema N" means the database is upgraded to version N automatical
   time), missing planned ends get an editable suggestion, "Completed" rows without an end date come in as In
   progress, repeated rows are skipped, and importing the same file again creates no duplicates. An empty template
   with drop-down lists can be downloaded.
+- **Reports, dashboard and data quality** (the standard's stage 2):
+  - one report engine for the desktop, the web and Excel: per unit / line / machine / person / category (open by
+    state, completion, first-deadline success, given time, time to finish), plan versus actual, the delay and action
+    report (first and current overrun, reason, source, action, follow-up; missing reasons in red) and delay reasons
+    as a Pareto (each task counted once, cumulative share);
+  - data quality center: ten rules with what to do, completeness (fields) and validity (records) kept apart;
+  - management dashboard after the 'Genel durum' design: period / owner / machine / category filters, tiles with the
+    previous period, weekly flow with open tasks, workload by state per person / unit / line / machine, a Gantt
+    summary of the open high / critical tasks with the first plan, period performance and data quality;
+  - the calendar marks the first deadline of a revised task.
 - **Deadlines, delays and holds** (schema 4; the equipment team's tracking standard, stage 1):
   - first deadline fixed at assignment and never changed (DB guard); the current deadline changes only with a reason;
     on-time rates use the first deadline, so a revision never makes a late task on time;

@@ -736,3 +736,63 @@ def test_durations_are_work_days_with_holidays(org):
         assert d["plan_days"] == 3                                        # Tue, Thu, Fri (Wed is a holiday)
     assert workdays.WorkCalendar().between(mon, mon) == 0 and workdays.WorkCalendar().between(mon + timedelta(4),
                                                                                              mon + timedelta(7)) == 1
+
+
+# ---------------------------------------------------------------- stage 2: data quality, report engine, dashboard
+def test_data_quality_findings_and_the_two_rates(org):
+    from operix.services import quality
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        assert quality.findings(s, u["admin"])["completeness"] is None          # nothing to check: "—", not 0
+        late = _new(s, u["mudur"], u["ali"], start=-6, end=-2, category="Arıza / onarım")
+        tasks.start_task(s, u["ali"], late, TODAY - timedelta(days=5))
+        _new(s, u["mudur"], None, start=-1, end=5, title="Sahipsiz iş", category="Proje")
+        _new(s, u["mudur"], u["ali"], start=0, end=9, title="Kompresör bakımı ", category="Proje")
+        q = quality.findings(s, u["admin"])
+        codes = {(x["code"], x["task_id"]) for x in q["items"]}
+        assert ("Q01", late) in codes and ("Q03", late) in codes                 # reason and follow-up missing
+        assert any(c == "Q04" for c, _ in codes) and sum(c == "Q07" for c, _ in codes) == 2   # no owner; twins
+        assert q["checked"] == 3 and q["with_issue"] == 3 and q["validity"] == 0.0
+        assert 0 < q["completeness"] < 100                                       # field rate ≠ record rate
+        tasks.add_delay(s, u["ali"], late, "G01", "Parça yok", "Sipariş takibi", TODAY + timedelta(days=1))
+        q2 = quality.findings(s, u["admin"])
+        assert not any(x["task_id"] == late and x["code"] in ("Q01", "Q03") for x in q2["items"])
+
+
+def test_report_engine_delays_and_pareto_count_a_task_once(org):
+    from operix.services import reports
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        a = _new(s, u["mudur"], u["ali"], start=-9, end=-4, title="Pompa değişimi")
+        b = _new(s, u["mudur"], u["ali"], start=-9, end=-3, title="Fan bakımı")
+        tasks.add_delay(s, u["ali"], a, "G01", "Parça yok", "Sipariş", TODAY + timedelta(days=1))
+        tasks.add_delay(s, u["ali"], a, "G03", "Tedarikçi geç", "Teyit", TODAY + timedelta(days=1))
+        rep = reports.build(s, u["admin"], "delays")
+        assert [r["task"] for r in rep["rows"]] == [a, b]                        # the latest first by delay
+        reason = {r["task"]: r["cells"][9]["t"] for r in rep["rows"]}
+        assert reason[a].startswith("G03") and reason[b] == "neden girilmedi"
+        par = reports.build(s, u["admin"], "pareto")
+        counts = {r["key"]: r["cells"][1]["v"] for r in par["rows"]}
+        assert counts == {"G03": 1, "—": 1}                                     # G01 is replaced, never counted twice
+        assert par["rows"][-1]["cells"][2]["t"] == "%100"
+        heads, values = reports.excel_rows(reports.build(s, u["admin"], "owner"))
+        assert heads[0] == "Personel" and isinstance(values[0][1], int)          # numbers stay numbers in Excel
+        with pytest.raises(tasks.TaskError):
+            reports.build(s, u["admin"], "olmayan")
+
+
+def test_dashboard_periods_and_previous_period(org):
+    from operix.services import analytics
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        a, b, pa, pb = analytics.period_range("prev_month", date(2026, 3, 15))
+        assert (a, b, pa, pb) == (date(2026, 2, 1), date(2026, 2, 28), date(2026, 1, 4), date(2026, 1, 31))
+        done = _new(s, u["mudur"], u["ali"], start=-3, end=2)
+        tasks.complete_task(s, u["ali"], done, result="Bitti")
+        _new(s, u["mudur"], u["ayse"], start=-1, end=20, priority="CRITICAL", title="Kritik iş")
+        d = analytics.dashboard(s, u["admin"], "month")
+        assert d["tiles"]["done"]["n"] == 1 and d["tiles"]["open"]["n"] == 2 and d["performance"]["finished"] == 1
+        assert [g["title"] for g in d["gantt"]] == ["Kritik iş"] and d["workload"]
+        assert analytics.dashboard(s, u["admin"], "all")["tiles"]["done"]["prev"] is None
+        mine = analytics.dashboard(s, u["admin"], "month", owner_id=u["ayse"]["id"])
+        assert mine["tiles"]["open"]["n"] == 1

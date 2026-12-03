@@ -68,8 +68,9 @@ HELP: dict[str, tuple[str, list[tuple[str, str]]]] = {
          "süzülür ve gruplanır."),
     ]),
     "CalendarPage": ("Takvim", [
-        ("Zaman çizelgesi", "Her iş bir satır: açık renkli çubuk planlanan, koyu çubuk gerçekleşen süredir. Kırmızı "
-         "çubuk gecikmeyi, dikey çizgi bugünü gösterir."),
+        ("Zaman çizelgesi", "Her iş bir satır: açık renkli çubuk planlanan, koyu çubuk gerçekleşen süredir. Termin "
+         "revize edildiyse gri çizgi ilk termini gösterir. Kırmızı kesikli çizgi gecikmeyi, dikey çizgi bugünü "
+         "gösterir."),
         ("Aralık", "Haftalık, aylık veya üç aylık görünüm; oklarla ileri geri gidin, 'Bugün' ile dönün. Birim ve "
          "sorumlu seçerek daraltın."),
         ("İşi açmak", "Çubuğa veya iş adına çift tıklayınca iş kartı açılır."),

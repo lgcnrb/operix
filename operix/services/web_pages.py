@@ -14,7 +14,6 @@ import tempfile
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from .. import fmt
 from ..config import PERMISSION_LABELS, PERMISSIONS, ROLE_INFO, ROLES, can
 from . import auth, departments, picklists, tasks
 
@@ -136,19 +135,24 @@ def home(s, user, p):
 
 @read("dashboard", "reports")
 def dashboard(s, user, p):
-    rows = tasks.list_tasks(s, user, view="all", limit=10 ** 6)
-    trend = tasks.trend(s, user)
-    att = {"overdue": sorted((r for r in rows if r["overdue"]), key=lambda r: -r["late_days"]),
-           "due_soon": sorted((r for r in rows if r["due_soon"]), key=lambda r: r["plan_end"]),
-           "waiting": [r for r in rows if r["status"] == tasks.WAITING] if can(user["role"], "task_approve") else []}
-    recent = sorted(rows, key=lambda r: r["updated_at"] or datetime.min, reverse=True)[:8]
-    return {"summary": tasks.summary(s, user),
-            "trend": {"labels": [d.isoformat() for d in trend["labels"]], "created": trend["created"],
-                      "finished": trend["finished"], "late": trend["late"]},
-            "groups": {k: tasks.group_counts(s, user, k) for k in ("department", "place", "owner")},
-            "attention": {k: [_row(r) for r in v[:20]] for k, v in att.items()},
-            "counts": {k: len(v) for k, v in att.items()},
-            "recent": [_row(r) for r in recent]}
+    """The management dashboard (services/analytics.py): the same numbers as the desktop."""
+    from . import analytics
+    d = analytics.dashboard(s, user, str(p.get("period") or "month"), owner_id=_oi(p, "owner_id"),
+                            machine=str(p.get("machine") or ""), category=str(p.get("category") or ""),
+                            group_by=str(p.get("group_by") or "owner"))
+    tr = d["trend"]
+    return {"summary": d["summary"], "tiles": d["tiles"], "range": d["range"], "group_by": d["group_by"],
+            "periods": analytics.PERIODS, "groups_by": analytics.GROUP_BY,
+            "trend": {"labels": [x.isoformat() for x in tr["labels"]], "created": tr["created"],
+                      "finished": tr["finished"], "late": tr["late"], "open": tr["open"]},
+            "workload": d["workload"], "gantt": d["gantt"], "gantt_range": d["gantt_range"],
+            "performance": d["performance"], "quality": d["quality"],
+            "attention": {k: [_row(r) for r in v[:20]] for k, v in d["attention"].items()},
+            "counts": {k: len(v) for k, v in d["attention"].items()},
+            "recent": [_row(r) for r in d["recent"]],
+            "options": {"users": tasks.assignable_users(s, user),
+                        "machines": picklists.values(s, picklists.MACHINE, with_inactive=True),
+                        "categories": picklists.values(s, picklists.CATEGORY, with_inactive=True)}}
 
 
 @read("calendar")
@@ -168,19 +172,12 @@ def calendar(s, user, p):
 
 @read("report", "reports")
 def report(s, user, p):
-    key = p.get("key", "department")
-    rows = tasks.list_tasks(s, user, view="all", limit=10 ** 9)
-    sm = tasks.summary(s, user)
-    finished = [r for r in rows if r["status"] in (tasks.DONE, tasks.WAITING) and r["variance_days"] is not None]
-    out = {"summary": sm, "late_days": sum(r["late_days"] for r in rows if r["status"] != tasks.CANCELLED),
-           "avg_variance": (round(sum(r["variance_days"] for r in finished) / len(finished), 1) if finished else None)}
-    if key == "variance":
-        out["rows"] = [_row(r) for r in sorted(finished, key=lambda r: -r["variance_days"])]
-    elif key in ("department", "owner", "category", "place"):
-        out["rows"] = tasks.group_counts(s, user, key)
-    else:
-        raise PageError("Bilinmeyen rapor")
-    return out
+    """Every report table comes from the report engine (services/reports.py): the same numbers as the desktop."""
+    from . import reports
+    try:
+        return reports.build(s, user, p.get("key", "department"))
+    except tasks.TaskError:
+        raise PageError("Bilinmeyen rapor") from None
 
 
 # ================================================================ tasks
@@ -636,19 +633,9 @@ def export_file(s, name: str, p: dict, user: dict | None = None) -> tuple[str, b
                 raise PageError(f"Yetkiniz yok: {PERMISSION_LABELS['reports']}")
             key = p.get("key", "department")
             data = call(s, user, "report", "r", {"key": key})
-            if key == "variance":
-                excel.write(str(f), "Plan - gerçek", ["No", "İş tanımı", "Birim", "Sorumlu", "Plan (gün)",
-                                                      "Gerçek (gün)", "Sapma (gün)", "Gecikme (gün)", "Bitiş"],
-                            [[r["id"], r["title"], r["department"], r["owner"], r["plan_days"], r["actual_days"],
-                              r["variance_days"], r["late_days"], r["actual_end"]] for r in data["rows"]])
-            else:
-                excel.write(str(f), {"department": "Birim", "owner": "Personel", "category": "Kategori",
-                                     "place": "Hat - bölge"}[key],
-                            ["Ad", "Toplam", "Tamamlanan", "Devam eden", "Geciken", "İptal", "Tamamlanma",
-                             "Zamanında", "Gecikme (gün)"],
-                            [[g["name"], g["total"], g["done"], g["ongoing"], g["overdue"], g["cancelled"],
-                              fmt.pct(g["completion_rate"]), fmt.pct(g["on_time_rate"]), g["late_days"]]
-                             for g in data["rows"]])
+            from . import reports
+            heads, values = reports.excel_rows(data)
+            excel.write(str(f), data["title"][:30].replace("/", "-"), heads, values)
             fname = f"rapor_{key}_{datetime.now():%Y%m%d}.xlsx"
         else:
             raise KeyError(name)

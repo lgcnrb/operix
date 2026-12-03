@@ -1066,7 +1066,7 @@ yönetici değişti || manager changed
 {} iş Excel'e aktarıldı || {} tasks exported to Excel
 {} iş kayıtlarında geçiyor; geçmiş korunsun diye silinemez. Pasife alabilirsiniz || {} appears in the task records and cannot be deleted to keep the history. You can deactivate the account
 {} iş · {} geçmiş kaydı · {} dosya · {} birim · {} kullanıcı · {} bildirim || {} tasks · {} history records · {} files · {} units · {} users · {} notifications
-{} iş şu an gecikmede || {} tasks are overdue now
+{} iş şu an gecikmede || {} tasks overdue now
 {} kullanıcı · {} birim · {} iş || {} users · {} units · {} tasks
 {} · ekteki Excel dosyasında || {} · in the attached Excel file
 {} · {} yeni iş bildirimi || {} · {} new task notifications
@@ -1672,4 +1672,107 @@ Her birim / kişi için toplam, tamamlanan, açık (başlanmamış, devam eden, 
 Biten her işin planlanan süresi, gerçekleşen süresi ve aradaki fark (sapma) ayrı ayrı, iş günüyle hesaplanır. || The planned duration, the actual duration and their difference (variance) of every finished task are computed separately, in work days.
 Görünüm ve dil, iş kuralları (çalışma günleri, tatiller, yaklaşan iş ve gecikme uyarıları), yedekleme ve geri yükleme, e-posta bildirimleri, arka planda çalışma, web sunucusu, destek. || Appearance and language, task rules (work days, holidays, due-soon and delay alerts), backup and restore, email notifications, running in the background, web server, support.
 Kapanış || Closing
+<span style='color:{}; font-weight:700'>⛔ Gecikme:</span> <b>{}</b> iş termini geçti{} || <span style='color:{}; font-weight:700'>⛔ Overdue:</span> <b>{}</b> tasks are past their deadline{}
+iş termini geçti || tasks are past their deadline
+Aktarım bulgusu || Import finding
+Aynı tanımlı işlerden fazla olanı iptal edin || Cancel the extra one of the tasks with the same description
+Açık yüksek / kritik işler · gri: ilk plan · kırmızı çizgi: bugün || Open high / critical tasks · grey: first plan · red line: today
+Açık yüksek / kritik işler · gri: ilk plan · kırmızı: gecikme || Open high / critical tasks · grey: first plan · red: delay
+Açık yüksek / kritik iş yok || No open high / critical task
+Açılan ve biten işler, hafta sonunda açık iş (son 12 hafta) || Tasks opened and finished, open at the end of the week (last 12 weeks)
+Başlanmamış || Not started
+Biten (veya onay bekleyen) ve plan başlangıcı olan işler. Sapma = gerçekleşen süre − planlanan süre (iş günü); artı değer işin planından uzun sürdüğünü gösterir. Çift tıklayınca iş açılır. || Finished (or waiting for approval) tasks with a plan start. Variance = actual duration − planned duration (work days); a plus means the task took longer than planned. Double-click opens the task.
+Bu ay || This month
+Bu yıl || This year
+Geçen ay || Last month
+Son 3 ay || Last 3 months
+Dönem performansı || Period performance
+Dönemde biten + bugün açık işler, duruma göre || Finished in the period + open today, by state
+Düzeltilmesi gereken kayıtlar || Records to fix
+Eksiksizlik {} · {} / {} işte bulgu || Completeness {} · findings on {} / {} tasks
+Gantt özeti || Gantt summary
+Geciken iş || Late tasks
+Geciken iş sayısına göre, en çok görülen önce || By the number of late tasks, the most frequent first
+Gecikme bildir ile neden, aksiyon ve takip tarihi girin || Enter the reason, action and follow-up date with 'Report a delay'
+Gecikmeli işler en son girilen nedenlerine göre; her iş bir kez sayılır. Kümülatif yüzde, en çok görülen nedenlerin gecikmelerin ne kadarını açıkladığını gösterir. || Late tasks by their latest reason; every task counts once. The cumulative share shows how much of the delays the most frequent reasons explain.
+Gecikme nedenleri || Delay reasons
+Gecikmeler || Delays
+Gerçek (iş günü) || Actual (work days)
+Plan (iş günü) || Plan (work days)
+Güncel aşım || Current overrun
+İlk termin aşımı || First-deadline overrun
+Güncelle ile sıradaki adımı ve takip tarihini girin || Enter the next step and the follow-up date with 'Update'
+Güncelle ile yeni takip tarihini ve sıradaki adımı girin || Enter the new follow-up date and the next step with 'Update'
+Hafta sonunda açık iş: {} || Open at the end of the week: {}
+Haftalık faaliyet || Weekly activity
+Açık (hafta sonu) || Open (week end)
+Kapanış sonucu eksik || Closing result missing
+Kümülatif % || Cumulative %
+Kümülatif % (gün) || Cumulative % (days)
+Ne yapılmalı || What to do
+Bulgu || Finding
+Olası mükerrer iş || Possible duplicate task
+Ort. gecikme süresi || Avg. delay
+Ort. sonuçlandırma || Avg. time to finish
+Ort. tamamlama süresi || Avg. time to complete
+Ort. verilen süre || Avg. given time
+Personel iş yükü || Staff workload
+İş yükü dağılımı || Workload
+Plan başlangıcı geçti, başlanmadı || Plan start passed, not started
+Sonucu iş notlarına yazın || Write the result in the task's notes
+Tamamlanma = tamamlanan ÷ (tamamlanan + açık); iptal ayrı. İlk termin başarısı = ilk terminde ya da önce biten işlerin oranı (revizyon iyileştirmez). Verilen süre = ilk termin − atama; sonuçlandırma = bitiş − atama; hepsi iş günü. İş sayısı performans puanı değildir. || Completion = completed ÷ (completed + open); cancelled apart. First-deadline success = share finished by the first deadline or earlier (a revision never improves it). Given time = first deadline − assignment; time to finish = end − assignment; all in work days. Task counts are not a performance score.
+Termin, plan başlangıcından önce olamaz || The deadline cannot be before the plan start
+Termini geçmiş açık işler || Open tasks past their deadline
+Termini geçmiş açık işler ve ilk terminden sonra biten işler. İlk termin aşımı revizyonla sıfırlanmaz; güncel aşım ayrıca gösterilir (iş günü). Nedeni girilmemiş gecikme kırmızı görünür ve gizlenmez. || Open tasks past a deadline and tasks finished after their first deadline. A revision never resets the first-deadline overrun; the current overrun is shown apart (work days). A delay without a reason is shown in red, never hidden.
+Termini yaklaşan iş yok. || No task due soon.
+Tüm makineler || All machines
+Uzun süredir güncellenmedi || Not updated for a long time
+Veri eksiksizliği || Data completeness
+Veri kalitesi || Data quality
+Yaklaşan terminler || Upcoming deadlines
+Yüksek / kritik açık || Open high / critical
+açık · yüksek / kritik || open · high / critical
+bugün açık || open today
+bulgu (bir işte birden çok olabilir) || findings (a task can have several)
+bulgulu iş · {} iş denetlendi || tasks with findings · {} tasks checked
+dönemde biten || finished in the period
+geçerlilik {} || validity {}
+geçerlilik: bulgusuz işler || validity: tasks without findings
+eksiksizlik: dolu zorunlu alanlar || completeness: required fields filled
+hepsi kayıtlı || all recorded
+ilk terminde ya da önce biten || finished by the first deadline or earlier
+iş günü (biten işler) || work days (finished tasks)
+iş günü (geciken işler) || work days (late tasks)
+plan başlangıcı {} || plan start {}
+plan, kapanış, talep || plan, closing, request
+son değişiklik {} || last change {}
+{} biten iş içinde || among {} finished tasks
+{} iş günü gecikme || {} work days late
+{} iş denetlendi, {} işte en az bir bulgu var. Eksiksizlik = dolu zorunlu alanlar ÷ uygulanabilir zorunlu alanlar ({}); geçerlilik = bulgusuz işler ÷ denetlenen işler ({}). Satıra çift tıklayınca iş açılır. || {} tasks checked, {} have at least one finding. Completeness = filled required fields ÷ applicable required fields ({}); validity = tasks without findings ÷ tasks checked ({}). Double-click opens the task.
+önceki dönem: {} · değişmedi || previous period: {} · unchanged
+önceki dönem: {} · {} {} || previous period: {} · {} {}
+İş kartındaki veri kalitesi notuna göre düzeltin || Fix it as the data quality note on the task card says
+İşi başlatın ya da planı güncelleyin || Start the task or update the plan
+İşi bir kişiye atayın || Assign the task to someone
+İşin durumunu güncelleyin || Update the task's status
+İşin kategorisini ve makinesini seçin || Choose the task's category and machine
+Kategori / makine eksik || Category / machine missing
+Sonraki aksiyon / takip tarihi yok || No next action / follow-up date
+✓ Bulgu yok. || ✓ No findings.
+neden girilmedi || no reason entered
+Neden girilmedi || No reason entered
+önümüzdeki 7 gün || next 7 days
+geciken işte neden yok || late tasks without a reason
+Karar bekleyen || Waiting for a decision
+termin {} || deadline {}
+{} · termin {} || {} · deadline {}
+İş ve süreç performansı, gecikmeler ve nedenleri, veri kalitesi · bütün süreler iş günü || Task and process performance, delays and their reasons, data quality · all durations in work days
+bulgulu iş · || tasks with findings ·
+{} iş · {} işte bulgu || {} tasks · findings on {}
+Hesaplanamadı || Not computable
+{} – {} · süreler iş günü || {} – {} · durations in work days
+açık çubuk: plan · koyu çubuk: gerçekleşen · gri çizgi: ilk termin · kesikli kırmızı: gecikme · kırmızı çizgi: bugün || light bar: plan · dark bar: actual · grey line: first deadline · dashed red: delay · red line: today
+{} iş · <span style='color:{}'>{} geciken</span> &nbsp;·&nbsp; açık çubuk: plan · koyu çubuk: gerçekleşen · gri çizgi: ilk termin · kesikli kırmızı: gecikme · kırmızı dikey çizgi: bugün · çift tıklayınca iş açılır || {} tasks · <span style='color:{}'>{} overdue</span> &nbsp;·&nbsp; light bar: plan · dark bar: actual · grey line: first deadline · dashed red: delay · red vertical line: today · double-click opens the task
+Her iş bir satır: açık renkli çubuk planlanan, koyu çubuk gerçekleşen süredir. Termin revize edildiyse gri çizgi ilk termini gösterir. Kırmızı kesikli çizgi gecikmeyi, dikey çizgi bugünü gösterir. || One row per task: the light bar is the planned span, the dark bar the actual one. If the deadline was revised, a grey line marks the first deadline. The dashed red line is the delay, the vertical line today.
+İlk termin: {} || First deadline: {}
 """

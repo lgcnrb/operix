@@ -95,7 +95,7 @@ class TaskImportDialog(QDialog):
         sumrow.addWidget(self.summary, 1)
         sumrow.addWidget(self.only_warn)
         bl.addLayout(sumrow)
-        self.table = make_table(["Aktar", "", "Satır", "İş tanımı", "Sorumlu", "Başlangıç", "Plan bitiş", "Olacak durum",
+        self.table = make_table(["Aktar", "", "Satır", "İş tanımı", "Sorumlu", "Başlangıç", "Termin", "Olacak durum",
                                  "Açıklama"], stretch=[3, 8], widths={0: 64, 1: 36, 2: 60, 6: 130})
         self.table.setSortingEnabled(False)
         self.table.setWordWrap(True)

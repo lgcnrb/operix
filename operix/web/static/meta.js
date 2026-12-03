@@ -46,7 +46,7 @@ const META = {
    "title": "Bana atanan işler"
   },
   {
-   "desc": "Plan bitiş tarihi geçmiş açık işler",
+   "desc": "Termini geçmiş açık işler",
    "href": "#/tasks/overdue",
    "icon": "alert",
    "keywords": "geciken geciken isler gecikme suresi asildi",
@@ -232,7 +232,7 @@ const META = {
    "help": [
     [
      "Zaman çizelgesi",
-     "Her iş bir satır: açık renkli çubuk planlanan, koyu çubuk gerçekleşen süredir. Kırmızı çubuk gecikmeyi, dikey çizgi bugünü gösterir."
+     "Her iş bir satır: açık renkli çubuk planlanan, koyu çubuk gerçekleşen süredir. Termin revize edildiyse gri çizgi ilk termini gösterir. Kırmızı kesikli çizgi gecikmeyi, dikey çizgi bugünü gösterir."
     ],
     [
      "Aralık",
@@ -349,7 +349,7 @@ const META = {
    ],
    "icon": "trend",
    "menu": "Raporlar",
-   "subtitle": "İş ve süreç performansı: birim, personel, kategori; planlanan ve gerçekleşen süreler",
+   "subtitle": "İş ve süreç performansı, gecikmeler ve nedenleri, veri kalitesi · bütün süreler iş günü",
    "title": "Raporlar"
   },
   "settings": {
@@ -570,7 +570,6 @@ const META = {
   "Personel raporu",
   "Plan / gerçek süre",
   "Plan başlangıç",
-  "Plan bitiş tarihi geçmiş açık işler",
   "Plan onaylandı",
   "Plan onayı bekleyen iş",
   "Plan onayı bekliyor",
@@ -599,6 +598,7 @@ const META = {
   "Temizlik / düzen",
   "Termin",
   "Termin yaklaşıyor",
+  "Termini geçmiş açık işler",
   "Turkuaz",
   "Turuncu",
   "Tüm birimlerin işlerini görme",

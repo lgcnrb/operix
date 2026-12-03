@@ -232,7 +232,13 @@ def test_dashboard_calendar_reports_and_exports(web):
     cal = admin.req(f"/api/r/calendar?start={(date.today() - timedelta(days=7)).isoformat()}&days=35&view=all")[1]
     assert {r["id"] for r in cal["rows"]} == {ids["bakim"], ids["uretim"]}
     rep = admin.req("/api/r/report?key=department")[1]
-    assert {g["name"] for g in rep["rows"]} == {"Bakım", "Üretim"}
+    assert {g["key"] for g in rep["rows"]} == {"Bakım", "Üretim"} and rep["heads"][0]["t"] == "Birim"
+    for key in ("machine", "delays", "pareto", "quality"):                      # the same engine as the desktop
+        assert admin.req(f"/api/r/report?key={key}")[0] == 200
+    late = admin.req("/api/r/report?key=delays")[1]
+    assert [r["task"] for r in late["rows"]] == [ids["bakim"]] and late["rows"][0]["cells"][9]["t"] == "neden girilmedi"
+    d2 = admin.req("/api/r/dashboard?period=year&group_by=machine")[1]
+    assert d2["tiles"]["overdue"]["n"] == 1 and d2["tiles"]["missing"]["n"] == 1 and d2["group_by"] == "machine"
     assert ali.req("/api/r/report?key=department")[0] == 400                  # staff: no reports permission
     for path in ("/api/x/tasks?view=all", "/api/x/report?key=owner", "/api/x/report?key=variance"):
         st, data, hdr = admin.req(path, raw=True)

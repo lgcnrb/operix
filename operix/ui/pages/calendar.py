@@ -57,6 +57,8 @@ class Gantt(QWidget):
             self.setToolTip("" if r is None else
                             f"#{r['id']} {r['title']}\n{r['owner'] or 'sorumlu yok'} · {r['status_label']}\n"
                             f"Plan: {fmt.day(r['plan_start']) or '—'} → {fmt.day(r['plan_end'])}\n"
+                            + (f"İlk termin: {fmt.day(r['first_due'])}\n"
+                               if r.get("first_due") and r["first_due"] != r["plan_end"] else "") +
                             f"Gerçek: {fmt.day(r['actual_start']) or '—'} → {fmt.day(r['actual_end']) or '…'}")
             self.update()
 
@@ -133,6 +135,11 @@ class Gantt(QWidget):
                 p.setPen(QPen(qcolor(fg), 1))
                 p.setBrush(qcolor(soft))
                 p.drawRoundedRect(QRectF(x1, y + 7, max(4.0, x2 - x1), self.ROW_H - 14), 5, 5)
+            first = r.get("first_due")
+            if first and pe and first != pe and self.start <= first < end:   # the first deadline (baseline), grey
+                x = self._x(first + timedelta(days=1))
+                p.setPen(QPen(qcolor(c["muted"]), 2))
+                p.drawLine(QPointF(x, y + 4), QPointF(x, y + self.ROW_H - 4))
             a_s = r["actual_start"]
             a_e = r["actual_end"] or (today if a_s and r["status"] in tasks.OPEN else None)
             if a_s and a_e and a_e >= self.start and a_s < end:         # actual span (solid)
@@ -260,7 +267,8 @@ class CalendarPage(Page):
         c = T.c
         late = sum(r["overdue"] for r in rows)
         self.legend.setText(f"{len(rows)} iş · <span style='color:{c['danger']}'>{late} geciken</span> &nbsp;·&nbsp; "
-                            f"açık çubuk: plan · koyu çubuk: gerçekleşen · kesikli kırmızı: gecikme · "
+                            f"açık çubuk: plan · koyu çubuk: gerçekleşen · gri çizgi: ilk termin · "
+                            f"kesikli kırmızı: gecikme · "
                             f"kırmızı dikey çizgi: bugün · çift tıklayınca iş açılır")
 
     def _open(self, task_id: int):

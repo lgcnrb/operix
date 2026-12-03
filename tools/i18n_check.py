@@ -42,7 +42,14 @@ def main():
         from operix.config import AUTHOR
         data = {"Türkçe", AUTHOR}                            # data: task titles, people, departments, notes
         for x in s.scalars(select(Task)):
-            data.update(filter(None, (x.title, x.description, x.cancel_reason)))
+            data.update(filter(None, (x.title, x.description, x.cancel_reason, x.place, x.machine, x.next_action,
+                                      x.result)))
+        from operix.models import TaskDelay, TaskHold, TaskRequest
+        for x in s.scalars(select(TaskDelay)):
+            data.update(filter(None, (x.note, x.action, x.source, x.impact)))
+        for x in s.scalars(select(TaskHold)):
+            data.update(filter(None, (x.reason, x.party)))
+        data.update(x.reason for x in s.scalars(select(TaskRequest)))
         data.update(c.text for c in s.scalars(select(TaskComment)))
         data.update(u.full_name for u in s.scalars(select(User)))
         data.update(d.name for d in s.scalars(select(Department)))

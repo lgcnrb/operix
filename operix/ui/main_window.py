@@ -499,8 +499,8 @@ class MainWindow(QMainWindow):
         fg_d, bg_d = T.tone("danger")
         lb, _b = self.alert_rows["overdue"]
         mine = f" · <b>{mine_late}</b> tanesi size atanmış" if mine_late else ""
-        lb.setText(f"<span style='color:{fg_d}; font-weight:700'>⛔ Gecikme:</span> <b>{late}</b> iş plan "
-                   f"tarihini geçti{mine}")
+        lb.setText(f"<span style='color:{fg_d}; font-weight:700'>⛔ Gecikme:</span> <b>{late}</b> iş "
+                   f"termini geçti{mine}")
         lb, _b = self.alert_rows["waiting"]
         lb.setText(f"<span style='color:{fg_w}; font-weight:700'>✔ Onay:</span> <b>{len(waiting)}</b> tamamlanan iş "
                    "onayınızı bekliyor")

@@ -1,29 +1,24 @@
 # Copyright (c) 2026 Selim Birincioğlu. MIT License.
 # OPERIX — Digital Operations Management Platform. See LICENSE.
 # SPDX-License-Identifier: MIT
-"""Reports: performance per department / owner / category (total, done, ongoing, overdue, cancelled, completion and
-on-time rates, days of delay) and plan versus actual duration of the finished tasks. Every table goes to Excel."""
+"""Reports: per unit / line / machine / owner / category (open by state, completion and first-deadline success,
+given time and time to finish in work days), plan versus actual, the delay and action report, delay reasons (Pareto)
+and data quality. The tables come from services/reports.py — the same as the web and Excel."""
 from datetime import datetime
 
-from PyQt6.QtWidgets import QHBoxLayout
+from PyQt6.QtWidgets import QHBoxLayout, QHeaderView
 
 from ... import fmt
-from ...services import tasks
+from ...services import reports
 from ..base import Cell, Page, make_table, selected_key, set_rows
-from ..widgets import Card, KpiCard, Segmented, TileRow, button, label
+from ..widgets import Card, HBarChart, KpiCard, Segmented, TileRow, button, label
 
-REPORTS = [("department", "Birim"), ("place", "Hat / bölge"), ("owner", "Personel"), ("category", "Kategori"),
-           ("variance", "Plan / gerçek süre")]
-
-
-def _rate(v: float | None) -> Cell:
-    tone = None if v is None else "success" if v >= 80 else "warning" if v >= 50 else "danger"
-    return Cell(fmt.pct(v), tone, num=-1 if v is None else v)
+REPORTS = reports.REPORTS
 
 
 class ReportsPage(Page):
     title = "Raporlar"
-    subtitle = "İş ve süreç performansı: birim, personel, kategori; planlanan ve gerçekleşen süreler"
+    subtitle = "İş ve süreç performansı, gecikmeler ve nedenleri, veri kalitesi · bütün süreler iş günü"
 
     def __init__(self, ctx):
         super().__init__(ctx)
@@ -34,9 +29,13 @@ class ReportsPage(Page):
         self.seg.changed.connect(lambda _: self.refresh())
         self.body.addWidget(self.seg)
         self.k = {key: KpiCard(t, ic, tone) for key, t, ic, tone in (
-            ("rate", "Tamamlanma oranı", "check", "success"), ("ontime", "Zamanında bitirme", "clock", "primary"),
+            ("rate", "Tamamlanma oranı", "check", "success"), ("ontime", "İlk termin başarısı", "clock", "primary"),
             ("late", "Toplam gecikme", "alert", "danger"), ("var", "Ortalama sapma", "activity", "warning"))}
         self.body.addWidget(TileRow(self.k.values(), min_w=170))
+        self.chart_card = Card("Gecikme nedenleri", "Geciken iş sayısına göre, en çok görülen önce")
+        self.chart = HBarChart(3)
+        self.chart_card.body.addWidget(self.chart)
+        self.body.addWidget(self.chart_card)
         card = Card()
         self.table = make_table([""], stretch=[0])
         self.table.doubleClicked.connect(self._open)
@@ -46,6 +45,7 @@ class ReportsPage(Page):
         row.addWidget(self.note, 1)
         card.body.addLayout(row)
         self.body.addWidget(card, 1)
+        self.rep: dict = {}
 
     def open_with(self, report: str | None = None, **kw):
         super().open_with(**kw)
@@ -57,61 +57,49 @@ class ReportsPage(Page):
         super().refresh()
         key = self.seg.current
         with self.ctx.scope() as s:
-            sm = tasks.summary(s, self.ctx.user)
-            rows = tasks.list_tasks(s, self.ctx.user, view="all", limit=10 ** 9)
-            groups = tasks.group_counts(s, self.ctx.user, key) if key != "variance" else []
-        finished = [r for r in rows if r["status"] in (tasks.DONE, tasks.WAITING) and r["variance_days"] is not None]
-        var = (sum(r["variance_days"] for r in finished) / len(finished)) if finished else None
-        self.k["rate"].set(fmt.pct(sm["completion_rate"]), f"{sm['done']} / {sm['total'] - sm['cancelled']} iş bitti")
-        self.k["ontime"].set(fmt.pct(sm["on_time_rate"]), "biten işler içinde")
-        late = sum(r["late_days"] for r in rows if r["status"] != tasks.CANCELLED)
-        self.k["late"].set(f"{fmt.num(late)} gün", f"{sm['overdue']} iş şu an gecikmede",
-                           "danger" if sm["overdue"] else "muted")
-        self.k["var"].set("—" if var is None else f"{var:+.1f} gün".replace(".", ","),
-                          "gerçek − plan (biten işler)" if var is not None else "biten ve planı olan iş yok")
+            self.rep = rep = reports.build(s, self.ctx.user, key)
+        k = rep["kpis"]
+        if key == "quality":
+            q = rep["quality"]
+            self.k["rate"].set(fmt.pct(q["completeness"]), "eksiksizlik: dolu zorunlu alanlar")
+            self.k["ontime"].set(fmt.pct(q["validity"]), "geçerlilik: bulgusuz işler")
+            self.k["late"].set(fmt.num(q["with_issue"]), f"bulgulu iş · {q['checked']} iş denetlendi",
+                               "danger" if q["with_issue"] else "success")
+            self.k["var"].set(fmt.num(sum(q["by_rule"].values())), "bulgu (bir işte birden çok olabilir)")
+        else:
+            self.k["rate"].set(fmt.pct(k["completion_rate"]), f"{k['done']} / {k['done_open']} iş bitti")
+            self.k["ontime"].set(fmt.pct(k["on_time_rate"]), "ilk terminde ya da önce biten")
+            self.k["late"].set(f"{fmt.num(k['late_days'])} iş günü", f"{k['overdue']} iş şu an gecikmede",
+                               "danger" if k["overdue"] else "muted")
+            var = k["avg_variance"]
+            self.k["var"].set("—" if var is None else f"{var:+.1f} iş günü".replace(".", ","),
+                              "gerçek − plan (biten işler)" if var is not None else "biten ve planı olan iş yok")
+        self.chart_card.setVisible(key == "pareto")
+        if key == "pareto":
+            self.chart.set_data([(n, float(c)) for n, c in rep["pareto"]])
+        heads = [h["t"] for h in rep["heads"]]
         t = self.table
         t.setSortingEnabled(False)
-        if key == "variance":
-            heads = ["No", "İş tanımı", "Birim", "Sorumlu", "Plan (gün)", "Gerçek (gün)", "Sapma (gün)",
-                     "Gecikme (gün)", "Bitiş"]
-            data = [[Cell(f"#{r['id']}", num=r["id"], align="left"), r["title"], r["department"] or "—",
-                     r["owner"] or "—", r["plan_days"], r["actual_days"],
-                     Cell(f"{r['variance_days']:+d}", "danger" if r["variance_days"] > 0 else "success",
-                          num=r["variance_days"]),
-                     Cell(str(r["late_days"]), "danger" if r["late_days"] else None, num=r["late_days"]),
-                     Cell(fmt.day(r["actual_end"]), num=r["actual_end"].toordinal(), align="left")]
-                    for r in sorted(finished, key=lambda r: -r["variance_days"])]
-            keys = [r["id"] for r in sorted(finished, key=lambda r: -r["variance_days"])]
-            self.note.setText("Biten (veya onay bekleyen) ve plan başlangıcı olan işler. Sapma = gerçekleşen süre − "
-                              "planlanan süre; artı değer işin planından uzun sürdüğünü gösterir. Çift tıklayınca iş "
-                              "açılır.")
-        else:
-            name = dict(REPORTS)[key]
-            heads = [name, "Toplam", "Tamamlanan", "Devam eden", "Geciken", "İptal", "Tamamlanma", "Zamanında",
-                     "Gecikme (gün)"]
-            data = [[Cell(g["name"], bold=True), g["total"], g["done"], g["ongoing"],
-                     Cell(str(g["overdue"]), "danger" if g["overdue"] else None, num=g["overdue"]), g["cancelled"],
-                     _rate(g["completion_rate"]), _rate(g["on_time_rate"]), g["late_days"]] for g in groups]
-            keys = [g["name"] for g in groups]
-            self.note.setText("Tamamlanma = tamamlanan ÷ (toplam − iptal). Zamanında = plan bitiş tarihinde ya da önce "
-                              "biten işlerin oranı. İş yoksa oran '—' görünür.")
         t.setColumnCount(len(heads))
         t.setHorizontalHeaderLabels(heads)
-        from PyQt6.QtWidgets import QHeaderView
+        stretch = next((i for i, h in enumerate(heads) if h in ("İş tanımı",)), 0)
         for i in range(len(heads)):
-            t.horizontalHeader().setSectionResizeMode(i, QHeaderView.ResizeMode.Stretch if i == (1 if key == "variance"
-                                                      else 0) else QHeaderView.ResizeMode.Interactive)
-        t.setProperty("stretch_cols", [1 if key == "variance" else 0])
-        t.setProperty("auto_cols", [i for i in range(len(heads)) if i != (1 if key == "variance" else 0)])
+            t.horizontalHeader().setSectionResizeMode(
+                i, QHeaderView.ResizeMode.Stretch if i == stretch else QHeaderView.ResizeMode.Interactive)
+        t.setProperty("stretch_cols", [stretch])
+        t.setProperty("auto_cols", [i for i in range(len(heads)) if i != stretch])
         t.setSortingEnabled(True)
-        set_rows(t, data, keys)
+        data = [[Cell(c["t"], c["tone"], bold=c["bold"],
+                      num=c["v"] if h["n"] and isinstance(c["v"], (int, float)) else None)
+                 for h, c in zip(rep["heads"], r["cells"])] for r in rep["rows"]]
+        set_rows(t, data, [r["key"] for r in rep["rows"]])
+        self.note.setText(rep["note"])
 
     def _open(self, *_):
         k = selected_key(self.table)
-        if k is None:
-            return
-        if self.seg.current == "variance":
-            self.ctx.navigate.emit("tasks", {"task_id": k})
+        row = next((r for r in self.rep.get("rows", []) if r["key"] == k), None)
+        if row and row["task"]:
+            self.ctx.navigate.emit("tasks", {"task_id": row["task"]})
 
     def export(self):
         from PyQt6.QtWidgets import QFileDialog
@@ -119,4 +107,7 @@ class ReportsPage(Page):
         path, _ = QFileDialog.getSaveFileName(self, "Excel'e aktar", f"rapor_{name}_{datetime.now():%Y%m%d}.xlsx",
                                               "Excel (*.xlsx)")
         if path:
-            self.ctx.save_file(lambda: self.table.export_excel(path), "Rapor Excel'e aktarıldı")
+            from ...services import excel
+            heads, values = reports.excel_rows(self.rep)
+            self.ctx.save_file(lambda: excel.write(path, self.rep["title"][:30].replace("/", "-"), heads, values),
+                               "Rapor Excel'e aktarıldı")

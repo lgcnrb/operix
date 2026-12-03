@@ -19,7 +19,7 @@ const L = {
   takeoverOk: "Kapat ve gir",
   searchPh: "Ara: menü, iş, kişi…", collapse: "Menüyü daralt", expand: "Menüyü genişlet",
   themeDark: "Koyu tema", themeLight: "Açık tema", notes: "Bildirimler", noNotes: "Yeni bildirim yok",
-  lateTop: "Gecikme:", lateTopT: "iş plan tarihini geçti", lateMine: "tanesi size atanmış", waitTop: "Onay:",
+  lateTop: "Gecikme:", lateTopT: "iş termini geçti", lateMine: "tanesi size atanmış", waitTop: "Onay:",
   waitTopT: "tamamlanan iş onayınızı bekliyor", lateBtn: "Geciken işler", waitBtn: "Onay bekleyenler",
   readAll: "Tümünü okundu say", help: "Bu sayfa nasıl kullanılır?",
   close: "Kapat", ok: "Tamam", cancel: "Vazgeç", sure: "Emin misiniz?", save: "Kaydet", loading: "Yükleniyor…",

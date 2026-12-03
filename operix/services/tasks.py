@@ -495,7 +495,7 @@ def _check_dept(s: Session, u: User, department_id: int | None) -> int | None:
 
 def _check_plan(start: date | None, end: date | None):
     if start and end and end < start:
-        raise TaskError("Plan bitiş tarihi başlangıç tarihinden önce olamaz")
+        raise TaskError("Termin, plan başlangıcından önce olamaz")
 
 
 def _check_priority(p: str) -> str:

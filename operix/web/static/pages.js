@@ -8,7 +8,7 @@ Object.assign(L, {
   newTask: "Yeni iş", mine: "Bana atananlar", all: "Tümü", choose: "Önce listeden bir satır seçin",
   kTotal: "Toplam iş", kDone: "Tamamlanan", kOngoing: "Devam eden", kOverdue: "Geciken", kCancelled: "İptal edilen",
   kPriority: "Yüksek / kritik", recorded: "kayıtlı iş", rate: "oran", waitingN: "onay bekliyor", inPlan: "plan içinde",
-  pastPlan: "plan tarihi geçti", noOverdue: "geciken iş yok", withReason: "nedeniyle kayıtlı", openHigh: "açık · öncelikli / kritik",
+  pastPlan: "termin geçti", noOverdue: "geciken iş yok", withReason: "nedeniyle kayıtlı", openHigh: "açık · yüksek / kritik",
   attention: "Dikkat gerektiren işler", attentionSub: "Satıra tıklayınca iş açılır", vOverdue: "Geciken", vDueSoon: "Yaklaşan",
   vWaiting: "Onay bekleyen", noLate: "✓ Geciken iş yok.", noSoon: "Bitişi yaklaşan iş yok.", noWaiting: "Onayınızı bekleyen iş yok.",
   showAll: "Tümünü göster", statusCard: "İş durumu", statusSub: "Tüm işlerin dağılımı", completion: "Tamamlanma oranı",
@@ -52,9 +52,12 @@ Object.assign(L, {
   oldV: "Eski", newV: "Yeni", size: "Boyut", addedBy: "Ekleyen", fileH: "Dosya",
   calTitle: "Takvim", w2: "2 hafta", month: "Ay", q3: "3 ay", today2: "Bugün", back: "Geri", fwd: "İleri",
   openOnly: "Açık işler", allTasks2: "Tüm işler", noneInRange: "Bu aralıkta iş yok",
-  legendG: "açık çubuk: plan · koyu çubuk: gerçekleşen · kesikli kırmızı: gecikme · kırmızı çizgi: bugün",
+  legendG: "açık çubuk: plan · koyu çubuk: gerçekleşen · gri çizgi: ilk termin · kesikli kırmızı: gecikme · kırmızı çizgi: bugün",
   rDept: "Birim", rOwner: "Personel", rCat: "Kategori", rVar: "Plan / gerçek süre", kRate: "Tamamlanma oranı",
-  kOnTime: "Zamanında bitirme", kLateSum: "Toplam gecikme", kVar: "Ortalama sapma", inFinished: "biten işler içinde",
+  rMachine: "Makine / ekipman", rDelays: "Gecikmeler", rPareto: "Gecikme nedenleri", rQuality: "Veri kalitesi",
+  paretoSub: "Geciken iş sayısına göre, en çok görülen önce", qComplete: "eksiksizlik: dolu zorunlu alanlar",
+  qValid: "geçerlilik: bulgusuz işler", qChecked: "bulgulu iş · {n} iş denetlendi", qFindings: "bulgu (bir işte birden çok olabilir)",
+  kOnTime: "İlk termin başarısı", kLateSum: "Toplam gecikme", kVar: "Ortalama sapma", inFinished: "biten işler içinde",
   nowLate: "{n} iş şu an gecikmede", varSub: "gerçek − plan (biten işler)", noVar: "biten ve planı olan iş yok",
   cTotal: "Toplam", cDone: "Tamamlanan", cOngoing: "Devam eden", cLate: "Geciken", cCancel: "İptal",
   cCompletion: "Tamamlanma", cOnTime: "Zamanında", cLateDays: "Gecikme (gün)", cPlan: "Plan (gün)", cActual: "Gerçek (gün)",
@@ -129,7 +132,17 @@ Object.assign(L, {
   msgNoReason: " Gecikme nedeni ve aksiyonu girilmedi — 'Gecikme bildir' ile kaydedin.", msgOverdueNoDays: "⛔ Termin geçti; iş hâlâ bitmedi.",
   needResult: "Yapılan işi / sonucu yazın", needAction: "Yapılacak aksiyonu yazın", needNote: "Açıklamayı yazın",
   lateNoReason: " · neden yok", lateW: "gecikti", lateDoneNoDays: "geç bitti", tResult: "Sonuç", tQuality: "Veri kalitesi",
-  wkDays: "Pzt,Sal,Çar,Per,Cum,Cmt,Paz", kMyOpen: "Açık işlerim", kToday: "Bugünkü termin", kHold: "Bekleyen", kDecide: "Kararımı bekleyen",
+  wkDays: "Pzt,Sal,Çar,Per,Cum,Cmt,Paz", kMyOpen: "Açık işlerim",
+  kOpenAll: "Açık işler", kSoon7: "Yaklaşan terminler", kDecideAll: "Karar bekleyen", kMissing: "Gecikme nedeni eksik",
+  allMachines: "Tüm makineler", weekFlow: "Haftalık faaliyet", weekFlowSub: "Açılan ve biten işler (son 12 hafta)",
+  openNow: "Hafta sonunda açık iş: {n}", loadCard: "İş yükü dağılımı", loadSub: "Dönemde biten + bugün açık işler, duruma göre",
+  ganttCard: "Gantt özeti", ganttSub: "Açık yüksek / kritik işler · gri: ilk plan · kırmızı: gecikme", noGantt: "Açık yüksek / kritik iş yok",
+  perfCard: "Dönem performansı", kAvgFinish: "Ort. tamamlama süresi", kAvgDelay: "Ort. gecikme süresi", kComplete: "Veri eksiksizliği",
+  qCard: "Veri kalitesi", qSub: "Düzeltilmesi gereken kayıtlar", details: "Ayrıntı", openToday: "bugün açık", doneInPeriod: "dönemde biten",
+  next7: "önümüzdeki 7 gün", decideKinds: "plan, kapanış, talep", missingSub: "geciken işte neden yok", allRecorded: "hepsi kayıtlı",
+  prevSame: "önceki dönem: {n} · değişmedi", prevDelta: "önceki dönem: {n} · {a} {d}", inNFinished: "{n} biten iş içinde",
+  wdFinished: "iş günü (biten işler)", wdLate: "iş günü (geciken işler)", validityN: "geçerlilik {x}",
+  qHead: "Eksiksizlik {x} · {n} / {m} işte bulgu", noFindings: "✓ Bulgu yok.", kToday: "Bugünkü termin", kHold: "Bekleyen", kDecide: "Kararımı bekleyen",
   nOngoing: "{n} devam ediyor", assignedToMe: "bana atanan", nNoReason: "{n} işte neden eksik", weekN: "bu hafta {n} iş",
   holdOrSuspended: "beklemede / askıda", decideCard: "Kararımı bekleyenler", decideSub: "Plan onayı, kapanış onayı ve talepler",
   noDecide: "Kararınızı bekleyen bir şey yok. ✓", planApproval: "plan onayı", closeApproval: "kapanış onayı",
@@ -208,11 +221,13 @@ function weekChart(d) {                                  // opened / finished / 
     h("span", {}, h("i", { class: "sw", style: `background:${css(c)}` }), " " + t(k)))));
 }
 function taskLine(r) {                                   // a clickable task row of the dashboard lists
-  const who = [r.owner || t("noOwner"), r.department].filter(Boolean).join(" · ");
+  const who = [r.owner || t("noOwner"), r.machine || r.department].filter(Boolean).join(" · ");
   const tn = r.overdue ? "danger" : r.status === "WAITING_APPROVAL" || r.due_soon ? "warning" : "muted";
   return h("a", { class: "li", href: "#/tasks/open", onclick: e => { e.preventDefault(); taskCard(r.id); } },
-    h("div", { class: "main" }, h("b", { text: `#${r.id}  ${r.title}` }), h("div", { class: "muted small", text: `${who} · ${t("iPlanEnd").toLowerCase()} ${day(r.plan_end)}` })),
-    r.priority !== "NORMAL" ? pill(r.priority_label, PRIO_TONE[r.priority]) : null, pill(whenText(r), tn));
+    h("div", { class: "main" }, h("b", { text: `#${r.id}  ${r.title}` }), h("div", { class: "muted small", text: `${who} · ${t("fDue").toLowerCase()} ${day(r.plan_end)}` })),
+    r.delay_missing ? pill(t("reasonMissing"), "danger") : null,
+    r.priority === "HIGH" || r.priority === "CRITICAL" ? pill(r.priority_label, PRIO_TONE[r.priority]) : null,
+    pill(r.status === "PROPOSED" ? t("planApproval") : whenText(r), tn));
 }
 
 function agoText(ts) {                                  // '5 dk önce', '3 sa önce', '2 gün önce', or the date
@@ -301,35 +316,65 @@ ROUTES.home = async root => {
 };
 
 // ================================================================ Management dashboard
+function stackBars(rows, parts) {                       // workload: one bar per name, split by state
+  if (!rows.length) return h("div", { class: "muted", text: "—" });
+  const max = Math.max(1, ...rows.map(([, v]) => v.reduce((a, b) => a + b, 0)));
+  return h("div", { class: "list" }, h("div", { class: "legend" }, parts.map(([lb, col]) => h("span", {}, h("i", { class: "sw", style: `background:${css(col)}` }), " " + lb))),
+    rows.map(([name, vals]) => h("div", { class: "hbar" }, h("span", { class: "nm", text: name, title: name }),
+      h("span", { class: "stack" }, vals.map((v, i) => v ? h("i", { style: `width:${100 * v / max}%;background:${css(parts[i][1])}`, title: `${parts[i][0]}: ${v}`, text: String(v) }) : null)),
+      h("b", { text: String(vals.reduce((a, b) => a + b, 0)) }))));
+}
+function miniGantt(rows, range) {                         // open high / critical: first plan grey, current plan, late red
+  if (!rows.length) return h("div", { class: "muted", text: t("noGantt") });
+  const [g0, g1] = range.map(s => new Date(s + "T00:00:00")), span = (g1 - g0) / 864e5 + 1;
+  const pos = s => { if (!s) return null; const d = (new Date(s + "T00:00:00") - g0) / 864e5; return Math.max(0, Math.min(span, d)) / span * 100; };
+  const today = pos(iso(new Date()));
+  return h("div", { class: "mg" }, rows.map(r => {
+    const a = r.plan_start || r.first_due || r.plan_end, first = r.first_due || r.plan_end;
+    const box = h("div", { class: "mg-track" },
+      a && first ? h("i", { class: "mg-base", style: `left:${pos(a)}%;width:${Math.max(1, pos(first) + 100 / span - pos(a))}%` }) : null,
+      a && r.plan_end ? h("i", { class: "mg-cur " + (r.status === "ON_HOLD" || r.status === "SUSPENDED" ? "hold" : ""),
+        style: `left:${pos(r.actual_start || a)}%;width:${Math.max(1, pos(r.plan_end) + 100 / span - pos(r.actual_start || a))}%` }) : null,
+      r.overdue ? h("i", { class: "mg-late", style: `left:${pos(r.plan_end) + 100 / span}%;width:${Math.max(1, today + 100 / span - pos(r.plan_end) - 100 / span)}%` }) : null,
+      today !== null ? h("i", { class: "mg-today", style: `left:${today + 50 / span}%` }) : null);
+    return h("a", { class: "mg-row", href: "#/tasks/open", onclick: e => { e.preventDefault(); taskCard(r.id); } },
+      h("span", { class: "nm", text: `#${r.id} ${r.title}`, title: r.title }), box);
+  }), h("div", { class: "muted small", text: `${day(range[0])} – ${day(range[1])}` }));
+}
+
+// ================================================================ Management dashboard (= desktop DashboardPage)
 ROUTES.dashboard = async root => {
   live(() => load());
   const first = (ME.full_name || "").split(/\s+/)[0];
   const today = new Date().toLocaleDateString(loc(), { day: "numeric", month: "long", year: "numeric", weekday: "long" });
   const scope = can("task_all") ? t("scopeAll") : can("task_create") ? t("scopeDept") : t("scopeMine");
   header(root, "dashboard", [can("task_create") ? btn(t("newTask"), "plus", "primary", () => taskForm(null)) : null,
-    linkBtn(t("mine"), "user", "#/tasks/mine"), btn("", "refresh", "ghost", () => load(), t("refresh"))],
-    `${t("hello")} ${first}`, `${today} · ${scope}`);
-  const spec = [["total", "kTotal", "check-square", "primary", "all"], ["done", "kDone", "check", "success", "done"],
-    ["ongoing", "kOngoing", "activity", "primary", "open"], ["overdue", "kOverdue", "alert", "danger", "overdue"],
-    ["cancelled", "kCancelled", "x", "muted", "cancelled"], ["priority", "kPriority", "flag", "warning", "open"]];
+    btn("", "refresh", "ghost", () => load(), t("refresh"))], `${t("hello")} ${first}`, `${today} · ${scope}`);
+  let period = "month", groupBy = "owner", attView = "overdue", data = null, filled = false;
+  const fPeriod = sel([]), fOwner = sel([]), fMachine = sel([]), fCat = sel([]);
+  for (const x of [fPeriod, fOwner, fMachine, fCat]) x.addEventListener("change", () => load());
+  const spec = [["open", "kOpenAll", "check-square", "primary", "open"], ["done", "kDone", "check", "success", "done"],
+    ["overdue", "kOverdue", "alert", "danger", "overdue"], ["soon", "kSoon7", "calendar", "warning", "due_soon"],
+    ["decide", "kDecideAll", "check-square", "warning", "waiting"], ["missing", "kMissing", "flag", "danger", "overdue"]];
   const K = {};
   for (const [key, title, icon, tone, view] of spec) {
-    K[key] = kpi(t(title), icon, tone);
-    K[key].classList.add("click");
-    K[key].tabIndex = 0;
-    K[key].onclick = () => go("#/tasks/" + view + (key === "priority" ? "/HIGH+" : ""));
-    K[key].onkeydown = e => { if (e.key === "Enter") K[key].onclick(); };
+    K[key] = kpi(t(title), icon, tone); K[key].classList.add("click"); K[key].tabIndex = 0;
+    K[key].onclick = () => go("#/tasks/" + view); K[key].onkeydown = e => { if (e.key === "Enter") K[key].onclick(); };
   }
-  let attView = "overdue", groupBy = "department", data = null;
   const views = [["overdue", t("vOverdue")], ["due_soon", t("vDueSoon")], ...(can("task_approve") ? [["waiting", t("vWaiting")]] : [])];
   const attSeg = seg(views, attView, v => { attView = v; drawAttention(); });
-  const att = h("div", { class: "list" }), donut = h("div"), rates = h("div", { class: "row" }), trend = h("div"), groups = h("div"), rec = h("div", { class: "list" });
-  const grpSeg = seg([["department", t("depts")], ["place", t("places")], ["owner", t("people")]], groupBy, v => { groupBy = v; drawGroups(); });
-  root.append(h("div", { class: "kpis" }, Object.values(K)),
+  const grpSeg = seg([], groupBy, v => { groupBy = v; load(); });
+  const att = h("div", { class: "list" }), trend = h("div"), loadBox = h("div"), gantt = h("div"), rec = h("div", { class: "list" }), qBox = h("div", { class: "list" });
+  const P = { ontime: kpi(t("kOnTime"), "clock", "success"), finish: kpi(t("kAvgFinish"), "activity", "primary"),
+    delay: kpi(t("kAvgDelay"), "alert", "danger"), complete: kpi(t("kComplete"), "shield", "success") };
+  const perfCard = card(t("perfCard"), "", [], h("div", { class: "kpis" }, Object.values(P)));
+  root.append(h("div", { class: "bar" }, fPeriod, fOwner, fMachine, fCat), h("div", { class: "kpis" }, Object.values(K)),
+    h("div", { class: "row" }, h("div", { class: "w3" }, card(t("weekFlow"), t("weekFlowSub"), [], trend)),
+      h("div", { class: "w2" }, card(t("loadCard"), t("loadSub"), [], grpSeg, loadBox))),
     h("div", { class: "row" }, h("div", { class: "w3" }, card(t("attention"), t("attentionSub"), [attSeg], att)),
-      h("div", { class: "w2" }, card(t("statusCard"), t("statusSub"), [], donut, rates))),
-    h("div", { class: "row" }, h("div", { class: "w3" }, card(t("flow"), t("flowSub"), [], trend)),
-      h("div", { class: "w2" }, card(t("depts"), "", [grpSeg], groups))),
+      h("div", { class: "w2" }, card(t("ganttCard"), t("ganttSub"), [], gantt))),
+    h("div", { class: "row" }, h("div", { class: "w3" }, perfCard),
+      h("div", { class: "w2" }, card(t("qCard"), t("qSub"), can("reports") ? [linkBtn(t("details"), null, "#/reports/quality", "link")] : [], qBox))),
     card(t("recentCard"), t("recentSub"), [linkBtn(t("allTasks"), null, "#/tasks/all", "link")], rec));
   function drawAttention() {
     const rows = data.attention[attView] || [];
@@ -338,29 +383,44 @@ ROUTES.dashboard = async root => {
       [h("div", { class: "muted", text: t({ overdue: "noLate", due_soon: "noSoon", waiting: "noWaiting" }[attView]) })]),
       ...(rows.length > 7 ? [linkBtn(`${t("showAll")} (${data.counts[attView]})`, null, "#/tasks/" + attView, "link")] : []));
   }
-  function drawGroups() {
-    const g = data.groups[groupBy] || [];
-    groups.replaceChildren(h("div", { class: "muted small", text: t("openTasks") }),
-      hbars(g.filter(x => x.ongoing + x.overdue).map(x => [x.name, x.ongoing + x.overdue]).sort((a, b) => b[1] - a[1]).slice(0, 8)),
-      h("div", { class: "muted small", text: t("lateTasks") }),
-      hbars(g.filter(x => x.overdue).map(x => [x.name, x.overdue]).sort((a, b) => b[1] - a[1]).slice(0, 8)));
-  }
+  const delta = (n, prev, worseUp) => {
+    if (prev === null || prev === undefined) return ["", ""];
+    const d = n - prev; if (!d) return [fill("prevSame", { n: prev }), ""];
+    return [fill("prevDelta", { n: prev, a: d > 0 ? "▲" : "▼", d: Math.abs(d) }), (d > 0) === worseUp ? "danger" : "success"];
+  };
   async function load() {
-    data = await rd("dashboard");
-    const sm = data.summary;
-    K.total.set(fmt(sm.total), t("recorded"));
-    K.done.set(fmt(sm.done), `${t("rate")} ${pct(sm.completion_rate)}`, "success");
-    K.ongoing.set(fmt(sm.ongoing), sm.waiting ? `${sm.waiting} ${t("waitingN")}` : t("inPlan"), sm.waiting ? "warning" : "");
-    K.overdue.set(fmt(sm.overdue), sm.overdue ? t("pastPlan") : t("noOverdue"), sm.overdue ? "danger" : "success");
-    K.cancelled.set(fmt(sm.cancelled), t("withReason"));
-    K.priority.set(fmt(sm.priority), t("openHigh"), sm.priority ? "warning" : "");
-    donut.replaceChildren(donutChart([[tr("Tamamlandı"), sm.done, "--success"], [tr("Devam ediyor"), sm.ongoing, "--primary"],
-      [tr("Gecikti"), sm.overdue, "--danger"], [tr("İptal"), sm.cancelled, "--muted"]]));
-    const rate = (title, v) => h("div", { class: "col grow" }, h("div", { class: "muted small", text: title }), h("h2", { text: pct(v) }),
-      prog(v || 0, v === null ? "muted" : v >= 80 ? "success" : v >= 50 ? "warning" : "danger"));
-    rates.replaceChildren(rate(t("completion"), sm.completion_rate), rate(t("onTime"), sm.on_time_rate));
-    trend.replaceChildren(weekChart(data.trend));
-    drawGroups(); drawAttention();
+    data = await rd("dashboard", { period: fPeriod.value || period, owner_id: fOwner.value, machine: fMachine.value, category: fCat.value, group_by: groupBy });
+    if (!filled) {
+      filled = true;
+      fPeriod.replaceChildren(...data.periods.map(([k, v]) => h("option", { value: k, text: tr(v) }))); fPeriod.value = data.periods[0][0];
+      fOwner.replaceChildren(h("option", { value: "", text: t("allOwners") }), ...data.options.users.map(u => h("option", { value: u.id, text: u.name })));
+      fMachine.replaceChildren(h("option", { value: "", text: t("allMachines") }), ...data.options.machines.map(m => h("option", { value: m, text: m })));
+      fCat.replaceChildren(h("option", { value: "", text: t("allCats") }), ...data.options.categories.map(c => h("option", { value: c, text: tr(c) })));
+      fMachine.hidden = !data.options.machines.length;
+      grpSeg.redraw(data.groups_by.map(([k, v]) => [k, tr(v)]));
+    }
+    const tl = data.tiles;
+    let [s1, c1] = delta(tl.open.n, tl.open.prev, true); K.open.set(fmt(tl.open.n), s1 || t("openToday"), c1);
+    [s1, c1] = delta(tl.done.n, tl.done.prev, false); K.done.set(fmt(tl.done.n), s1 || t("doneInPeriod"), c1);
+    [s1, c1] = delta(tl.overdue.n, tl.overdue.prev, true); K.overdue.set(fmt(tl.overdue.n), s1 || (tl.overdue.n ? t("pastPlan") : t("noOverdue")), c1);
+    K.soon.set(fmt(tl.soon.n), t("next7"), tl.soon.n ? "warning" : "");
+    K.decide.set(fmt(tl.decide.n), t("decideKinds"), tl.decide.n ? "warning" : "");
+    K.missing.set(fmt(tl.missing.n), tl.missing.n ? t("missingSub") : t("allRecorded"), tl.missing.n ? "danger" : "success");
+    const tr_ = data.trend;
+    trend.replaceChildren(weekChart(tr_), h("div", { class: "muted small", text: fill("openNow", { n: tr_.open[tr_.open.length - 1] || 0 }) }));
+    loadBox.replaceChildren(stackBars(data.workload.map(([n, v]) => [n, v]), [[t("kDone"), "--success"], [t("kOngoing"), "--primary"], [t("vHold"), "--warning"], [t("kOverdue"), "--danger"]]));
+    gantt.replaceChildren(miniGantt(data.gantt, data.gantt_range));
+    const pf = data.performance;
+    perfCard.querySelector(".sub")?.remove();
+    P.ontime.set(pct(pf.on_time_rate), fill("inNFinished", { n: pf.finished }), (pf.on_time_rate || 0) >= 80 ? "success" : "warning");
+    P.finish.set(pf.avg_finish === null ? "—" : fmt(pf.avg_finish), t("wdFinished"));
+    P.delay.set(pf.avg_delay === null ? "—" : fmt(pf.avg_delay), t("wdLate"), pf.avg_delay ? "danger" : "");
+    P.complete.set(pct(pf.completeness), fill("validityN", { x: pct(pf.validity) }), (pf.completeness || 0) >= 90 ? "success" : "warning");
+    const q = data.quality, shown = Object.entries(q.by_rule).filter(([, n]) => n).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    qBox.replaceChildren(h("b", { text: fill("qHead", { x: pct(q.completeness), n: q.with_issue, m: q.checked }) }),
+      ...(shown.length ? shown.map(([k, n]) => h("div", { class: "bar" }, h("span", { class: "grow", text: tr(q.labels[k]) }), pill(String(n), k === "Q01" || k === "Q04" ? "danger" : "warning")))
+        : [h("div", { class: "muted", text: t("noFindings") })]));
+    drawAttention();
     rec.replaceChildren(...(data.recent.length ? data.recent.map(r => h("a", { class: "li", href: "#/tasks/all", onclick: e => { e.preventDefault(); taskCard(r.id); } },
       h("span", { class: "tone-" + (toneOf(r) || "muted"), text: "●" }),
       h("div", { class: "main" }, h("div", {}, h("b", { text: `#${r.id} ${r.title}` })),
@@ -743,6 +803,7 @@ ROUTES.calendar = async root => {
       const ae = r.actual_end || (r.actual_start && ["PLANNED", "IN_PROGRESS", "WAITING_APPROVAL"].includes(r.status) ? d.today : null);
       if (r.actual_start && ae) { const [a, b] = clip(pos(r.actual_start), pos(ae) + 100 / days); if (b > a) track.append(h("i", { class: "g-act " + tone, style: `left:${a}%;width:${b - a}%` })); }
       if (r.overdue && pe) { const [a, b] = clip(pos(pe) + 100 / days, now + 100 / days); if (b > a) track.append(h("i", { class: "g-late", style: `left:${a}%;width:${b - a}%` })); }
+      if (r.first_due && r.first_due !== pe) { const fx = pos(r.first_due) + 100 / days; if (fx > 0 && fx < 100) track.append(h("i", { class: "g-first", title: `${t("iFirstDue")}: ${day(r.first_due)}`, style: `left:${fx}%` })); }
       return h("div", { class: "g-row", tabindex: 0, title: `#${r.id} ${r.title}\n${r.owner || t("noOwner")} · ${tr(r.status_label)}\n${day(r.plan_start)} → ${day(r.plan_end)}`,
         onclick: () => taskCard(r.id), onkeydown: e => { if (e.key === "Enter") taskCard(r.id); } },
         h("div", { class: "g-label" }, h("b", { text: `#${r.id} ${r.title}` }), h("span", { class: "muted small", text: `${r.owner || t("noOwner")} · ${tr(r.status_label)}` })), track);
@@ -757,35 +818,35 @@ ROUTES.calendar = async root => {
 
 // ================================================================ Reports
 ROUTES.reports = async (root, key = "department") => {
-  const KEYS = [["department", t("rDept")], ["place", t("rPlace")], ["owner", t("rOwner")], ["category", t("rCat")], ["variance", t("rVar")]];
+  const KEYS = [["department", t("rDept")], ["place", t("rPlace")], ["machine", t("rMachine")], ["owner", t("rOwner")], ["category", t("rCat")],
+    ["variance", t("rVar")], ["delays", t("rDelays")], ["pareto", t("rPareto")], ["quality", t("rQuality")]];
   if (!KEYS.some(([k]) => k === key)) key = "department";
   header(root, "reports", [linkBtn(t("excel"), "download", "/api/x/report?key=" + key)]);
   const K = [kpi(t("kRate"), "check", "success"), kpi(t("kOnTime"), "clock", "primary"), kpi(t("kLateSum"), "alert", "danger"), kpi(t("kVar"), "activity", "warning")];
-  const box = h("div"), note = h("div", { class: "muted small" });
-  root.append(h("div", { class: "bar" }, seg(KEYS, key, v => go("#/reports/" + v))), h("div", { class: "kpis" }, K), card(null, null, null, box, note));
+  const box = h("div"), note = h("div", { class: "muted small" }), chart = h("div");
+  const chartCard = card(t("rPareto"), t("paretoSub"), [], chart);
+  root.append(h("div", { class: "bar" }, seg(KEYS, key, v => go("#/reports/" + v))), h("div", { class: "kpis" }, K), chartCard, card(null, null, null, box, note));
   live(() => load());
   async function load() {
-    const d = await rd("report", { key }), sm = d.summary;
-    K[0].set(pct(sm.completion_rate), `${sm.done} / ${sm.total - sm.cancelled}`);
-    K[1].set(pct(sm.on_time_rate), t("inFinished"));
-    K[2].set(fill("days", { n: fmt(d.late_days) }), fill("nowLate", { n: sm.overdue }), sm.overdue ? "danger" : "");
-    K[3].set(d.avg_variance === null ? "—" : (d.avg_variance > 0 ? "+" : "") + fill("days", { n: fmt(d.avg_variance) }), d.avg_variance === null ? t("noVar") : t("varSub"));
-    const rate = v => ({ node: h("b", { class: v === null ? "" : v >= 80 ? "tone-success" : v >= 50 ? "tone-warning" : "tone-danger", text: pct(v) }), v: v ?? -1 });
-    if (key === "variance") {
-      box.replaceChildren(table([{ t: t("colNo") }, { t: t("colTitle"), wrap: 1 }, { t: t("colDept") }, { t: t("colOwner") }, { t: t("cPlan"), n: 1 },
-        { t: t("cActual"), n: 1 }, { t: t("cVar"), n: 1 }, { t: t("cLateDays"), n: 1 }, { t: t("cEnd") }],
-        d.rows.map(r => ({ key: r.id, cells: [{ t: "#" + r.id, v: r.id }, r.title, r.department, r.owner, r.plan_days, r.actual_days,
-          { node: h("b", { class: r.variance_days > 0 ? "tone-danger" : "tone-success", text: (r.variance_days > 0 ? "+" : "") + r.variance_days }), v: r.variance_days },
-          { t: r.late_days || "0", v: r.late_days }, { t: day(r.actual_end), v: r.actual_end }] })), { onOpen: id => taskCard(id) }).el);
-      note.textContent = t("varNote");
+    const d = await rd("report", { key }), k = d.kpis;
+    if (key === "quality") {
+      const q = d.quality;
+      K[0].set(pct(q.completeness), t("qComplete")); K[1].set(pct(q.validity), t("qValid"));
+      K[2].set(fmt(q.with_issue), fill("qChecked", { n: q.checked }), q.with_issue ? "danger" : "success");
+      K[3].set(fmt(Object.values(q.by_rule).reduce((a, b) => a + b, 0)), t("qFindings"));
     } else {
-      box.replaceChildren(table([{ t: KEYS.find(k => k[0] === key)[1], b: 1 }, { t: t("cTotal"), n: 1 }, { t: t("cDone"), n: 1 }, { t: t("cOngoing"), n: 1 },
-        { t: t("cLate"), n: 1 }, { t: t("cCancel"), n: 1 }, { t: t("cCompletion"), n: 1 }, { t: t("cOnTime"), n: 1 }, { t: t("cLateDays"), n: 1 }],
-        d.rows.map((g, i) => ({ key: i, cells: [g.name === "—" ? "—" : tr(g.name), g.total, g.done, g.ongoing,
-          { node: h("b", { class: g.overdue ? "tone-danger" : "", text: String(g.overdue) }), v: g.overdue }, g.cancelled,
-          rate(g.completion_rate), rate(g.on_time_rate), g.late_days] }))).el);
-      note.textContent = t("groupNote");
+      K[0].set(pct(k.completion_rate), `${k.done} / ${k.done_open}`);
+      K[1].set(pct(k.on_time_rate), t("inFinished"));
+      K[2].set(fill("wd", { n: fmt(k.late_days) }), fill("nowLate", { n: k.overdue }), k.overdue ? "danger" : "");
+      K[3].set(k.avg_variance === null ? "—" : (k.avg_variance > 0 ? "+" : "") + fill("wd", { n: fmt(k.avg_variance) }), k.avg_variance === null ? t("noVar") : t("varSub"));
     }
+    chartCard.hidden = key !== "pareto";
+    if (key === "pareto") chart.replaceChildren(hbars(d.pareto.map(([n, v]) => [tr(n), v])));
+    const tone = c => c.tone ? "tone-" + c.tone : "";
+    box.replaceChildren(table(d.heads.map((hh, i) => ({ t: tr(hh.t), n: hh.n ? 1 : 0, b: i === 0 ? 1 : 0, wrap: hh.t === "İş tanımı" || hh.t === "Ne yapılmalı" ? 1 : 0 })),
+      d.rows.map(r => ({ key: r.key, cells: r.cells.map(c => ({ node: c.tone || c.bold ? h(c.bold ? "b" : "span", { class: tone(c), text: tr(c.t) }) : null,
+        t: tr(c.t), v: c.v })) })), { onOpen: k2 => { const r = d.rows.find(x => x.key === k2); if (r && r.task) taskCard(r.task); } }).el);
+    note.textContent = tr(d.note);
   }
   await load();
 };

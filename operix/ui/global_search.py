@@ -39,7 +39,7 @@ ACTIONS = [
      "yeni is gorev olustur ata planla proje", 1),
     ("Bana atanan işler", "Sorumlusu olduğum açık işler", "user", None, "tasks", {"view": "mine"},
      "benim islerim bana atanan gorevlerim", 1),
-    ("Geciken işler", "Plan bitiş tarihi geçmiş açık işler", "alert", None, "tasks", {"view": "overdue"},
+    ("Geciken işler", "Termini geçmiş açık işler", "alert", None, "tasks", {"view": "overdue"},
      "geciken geciken isler gecikme suresi asildi", 1),
     ("Yaklaşan işler", "Bitiş tarihi yaklaşan işler", "clock", None, "tasks", {"view": "due_soon"},
      "yaklasan bitis tarihi hatirlatma", 1),

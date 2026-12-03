@@ -123,9 +123,13 @@ def test_dashboard_numbers_and_navigation(tmp_path, monkeypatch):
         assert w.current == "home"                                  # the app opens on the user's own panel
         w.go("dashboard")
         page = w.pages["dashboard"]
-        sm = page._sum
-        assert page.kpis["total"].value.text() == str(sm["total"])
+        sm, tl = page._sum, page.data["tiles"]
+        assert page.kpis["open"].value.text() == str(tl["open"]["n"]) and tl["open"]["n"] == sm["open"]
         assert sm["total"] == sm["done"] + sm["ongoing"] + sm["overdue"] + sm["cancelled"] + sm["proposed"]
+        assert page.load_bars.rows and page.gantt.rows                 # workload and the Gantt summary are drawn
+        page.f_period.setCurrentIndex(page.f_period.findData("year"))  # a filter refreshes everything
+        page.load_seg.set_current("machine")
+        assert page.data["group_by"] == "machine"
         assert page.att_list.count() >= 1 and "Geciken" in page.att_seg.buttons["overdue"].text()
         page.att_seg.set_current("waiting")
         page.kpis["overdue"].mousePressEvent(None)                 # card → the overdue list
