@@ -15,7 +15,8 @@ from . import quality, tasks
 
 REPORTS = [("department", "Birim"), ("place", "Hat / bölge"), ("machine", "Makine / ekipman"), ("owner", "Personel"),
            ("category", "Kategori"), ("variance", "Plan / gerçek süre"), ("delays", "Gecikmeler"),
-           ("pareto", "Gecikme nedenleri"), ("quality", "Veri kalitesi")]
+           ("pareto", "Gecikme nedenleri"), ("flow", "Akış ve darboğaz"), ("closing", "Kapanış kalitesi"),
+           ("quality", "Veri kalitesi")]
 GROUPS = ("department", "place", "machine", "owner", "category")
 
 
@@ -55,6 +56,10 @@ def build(s: Session, who: dict, key: str) -> dict:
         out.update(_delays(s, rows))
     elif key == "pareto":
         out.update(_pareto(s, rows))
+    elif key == "flow":
+        out.update(_flow(s, rows))
+    elif key == "closing":
+        out.update(_closing(s, rows))
     else:
         out.update(_quality(s, who, rows))
     return out
@@ -161,6 +166,153 @@ def _pareto(s, rows) -> dict:
             "rows": out, "pareto": [[row["cells"][0]["t"], row["cells"][1]["v"]] for row in out],
             "note": "Gecikmeli işler en son girilen nedenlerine göre; her iş bir kez sayılır. Kümülatif yüzde, en çok "
                     "görülen nedenlerin gecikmelerin ne kadarını açıkladığını gösterir."}
+
+
+def _median(vals: list[int]) -> float | None:
+    vals = sorted(vals)
+    if not vals:
+        return None
+    m = len(vals) // 2
+    return float(vals[m]) if len(vals) % 2 else (vals[m - 1] + vals[m]) / 2
+
+
+def _flow(s, rows) -> dict:
+    """Flow and bottlenecks (§10, §11): the cumulative flow per week (how many tasks were in each state at the end of
+    the week, from the dates and the history) and, per stage, how long tasks waited there (finished waits) and how
+    many wait there now — in work days. A widening band is a possible bottleneck."""
+    from datetime import timedelta as _td
+    from ..models import TaskDecision, TaskHold, TaskLog, TaskRequest
+    v = tasks.View(s)
+    on, cal = v.on, v.cal
+    ids = {r["id"] for r in rows}
+    weeks = 12
+    start = on - _td(days=on.weekday() + 7 * (weeks - 1))
+    labels = [start + _td(days=7 * i + 6) for i in range(weeks)]
+    plan_ok = {}
+    for tid, ts in s.execute(select(TaskLog.task_id, TaskLog.ts).where(TaskLog.field == "plan_ok")):
+        plan_ok.setdefault(tid, ts.date())
+    bands = {"Başlanmamış": [0] * weeks, "Devam / bekleme": [0] * weeks, "Onay bekliyor": [0] * weeks,
+             "Tamamlandı": [0] * weeks}
+    for r in rows:
+        if r["status"] == tasks.PROPOSED:
+            continue
+        created = r["created_at"].date() if r["created_at"] else None
+        cancelled = r["updated_at"].date() if r["status"] == tasks.CANCELLED and r["updated_at"] else None
+        approved = r["approved_at"].date() if r["approved_at"] else None
+        for i, d in enumerate(labels):
+            if created is None or created > d or (cancelled and cancelled <= d):
+                continue
+            if approved and approved <= d:
+                bands["Tamamlandı"][i] += 1
+            elif r["actual_end"] and r["actual_end"] <= d:
+                bands["Onay bekliyor"][i] += 1
+            elif r["actual_start"] and r["actual_start"] <= d:
+                bands["Devam / bekleme"][i] += 1
+            else:
+                bands["Başlanmamış"][i] += 1
+    stages: dict[str, dict] = {k: {"done": [], "now": 0, "now_days": []} for k in (
+        "Plan onayı", "Başlama", "Bekleme (engel)", "Askı (karar)", "Kapanış onayı", "Talep kararı", "Yönetim kararı")}
+
+    def wait(stage: str, a, b):
+        if a is None:
+            return
+        if b is None:
+            stages[stage]["now"] += 1
+            stages[stage]["now_days"].append(cal.between(a, on))
+        else:
+            stages[stage]["done"].append(max(0, cal.between(a, b)))
+    for r in rows:
+        created = r["created_at"].date() if r["created_at"] else None
+        if r["status"] == tasks.PROPOSED:
+            wait("Plan onayı", created, None)
+        elif r["id"] in plan_ok:
+            wait("Plan onayı", created, plan_ok[r["id"]])
+        if r["status"] != tasks.CANCELLED and not r["import_ref"]:
+            if r["actual_start"]:
+                wait("Başlama", created, r["actual_start"])
+            elif r["status"] == tasks.PLANNED:
+                wait("Başlama", created, None)
+        if r["actual_end"] and r["status"] in (tasks.WAITING, tasks.DONE):
+            if r["status"] == tasks.WAITING:
+                wait("Kapanış onayı", r["actual_end"], None)
+            elif r["approved_at"]:
+                wait("Kapanış onayı", r["actual_end"], r["approved_at"].date())
+    for h in s.scalars(select(TaskHold).where(TaskHold.task_id.in_(ids))) if ids else []:
+        wait("Bekleme (engel)" if h.kind == "HOLD" else "Askı (karar)", h.started_at.date(),
+             h.ended_at.date() if h.ended_at else None)
+    for q in s.scalars(select(TaskRequest).where(TaskRequest.task_id.in_(ids))) if ids else []:
+        wait("Talep kararı", q.ts.date(), q.decided_at.date() if q.decided_at else None)
+    for d in s.scalars(select(TaskDecision).where(TaskDecision.task_id.in_(ids))) if ids else []:
+        wait("Yönetim kararı", d.ts.date(), d.decided_at.date() if d.decided_at else None)
+    out = []
+    worst = max(stages, key=lambda k: (stages[k]["now"], sum(stages[k]["now_days"])))
+    for name, st in stages.items():
+        done = st["done"]
+        avg = round(sum(done) / len(done), 1) if done else None
+        out.append({"key": name, "task": None, "cells": [
+            cell(name, bold=True, tone="danger" if name == worst and st["now"] else None), _num(st["now"]),
+            _num(round(sum(st["now_days"]) / len(st["now_days"]), 1) if st["now_days"] else None),
+            _num(max(st["now_days"]) if st["now_days"] else None), _num(len(done)), _num(avg),
+            _num(_median(done)), _num(max(done) if done else None)]})
+    return {"heads": [{"t": h, "n": i > 0} for i, h in enumerate(
+        ["Aşama", "Şu an bekleyen", "Ort. bekleme (şu an)", "En uzun (şu an)", "Biten bekleme", "Ort. bekleme",
+         "Medyan", "En uzun"])], "rows": out,
+            "cfd": {"labels": labels, "bands": [[k, v] for k, v in bands.items()]},
+            "note": "Hafta sonlarındaki durum dağılımı (kümülatif akış) ve her aşamada bekleme süreleri (iş günü). "
+                    "Genişleyen bant veya çok bekleyen aşama olası darboğazdır; kırmızı, şu an en çok bekleyen "
+                    "aşamadır. Aktarılan işlerin geçmişi bilinmediği için başlama beklemesine katılmaz."}
+
+
+def _closing(s, rows) -> dict:
+    """Closing quality (§11): closed tasks, approved closings, permanent / temporary solutions, reopened tasks and
+    their rate, time from the end of the work to its approval, closings without a result; the flow of the last four
+    weeks (new, reopened, finished, cancelled, net backlog, intake coverage)."""
+    from datetime import timedelta as _td
+    from ..models import TaskLog
+    v = tasks.View(s)
+    on, cal = v.on, v.cal
+    ids = {r["id"] for r in rows}
+    reopened = {}
+    for tid, ts in s.execute(select(TaskLog.task_id, TaskLog.ts).where(TaskLog.field == "reopened")):
+        if tid in ids:
+            reopened.setdefault(tid, []).append(ts.date())
+    done = [r for r in rows if r["status"] == tasks.DONE]
+    closed_ever = len(done) + sum(1 for t in reopened if t not in {r["id"] for r in done})
+    approved = [r for r in done if r["approved_at"] and r["actual_end"]]
+    waits = [max(0, cal.between(r["actual_end"], r["approved_at"].date())) for r in approved]
+    since = on - _td(days=28)
+    new = sum(1 for r in rows if r["created_at"] and r["created_at"].date() >= since and r["status"] != tasks.PROPOSED)
+    re4 = sum(1 for ds in reopened.values() for d in ds if d >= since)
+    fin4 = sum(1 for r in rows if r["status"] in (tasks.DONE, tasks.WAITING) and r["actual_end"]
+               and r["actual_end"] >= since)
+    can4 = sum(1 for r in rows if r["status"] == tasks.CANCELLED and r["updated_at"] and r["updated_at"].date() >= since)
+    perm = sum(1 for r in done if r["solution"] == "PERMANENT")
+    temp = sum(1 for r in done if r["solution"] == "TEMPORARY")
+    items = [
+        ("Kapanan iş (tamamlandı)", _num(len(done)), "Onaylanmış, kapalı işler"),
+        ("Yeniden açılan iş", _num(len(reopened)), "En az bir kez yeniden açılan benzersiz işler"),
+        ("Yeniden açılma oranı", _rate(tasks.rate(len(reopened), closed_ever)), "Yeniden açılan ÷ kapanmış işler"),
+        ("Kalıcı çözüm", _num(perm), "Kapanışta kalıcı çözüm seçilen işler"),
+        ("Geçici çözüm", cell(fmt.num(temp), temp, "warning" if temp else None),
+         "Kalıcı çözüm için ayrıca iş / aksiyon açılmalı"),
+        ("Çözüm türü girilmemiş", _num(len(done) - perm - temp), "Kapanışta çözüm türü seçilmemiş"),
+        ("Kapanış sonucu eksik", _num(sum(1 for r in done if not r["result"])), "Sonuç yazılmadan kapanmış (eski kayıtlar)"),
+        ("Ort. onay süresi", _num(round(sum(waits) / len(waits), 1) if waits else None),
+         "Gerçek bitiş → onay, iş günü; termin başarısını değiştirmez"),
+        ("Son 4 hafta: yeni iş", _num(new), "Açılan işler"),
+        ("Son 4 hafta: yeniden açılan", _num(re4), "Yeniden açılma olayları"),
+        ("Son 4 hafta: biten", _num(fin4), "Gerçek bitişi bu dönemde olan işler"),
+        ("Son 4 hafta: iptal", _num(can4), "İptal edilen işler"),
+        ("Son 4 hafta: net iş birikimi", cell(f"{new + re4 - fin4 - can4:+d}", new + re4 - fin4 - can4,
+                                              "danger" if new + re4 - fin4 - can4 > 0 else "success"),
+         "Yeni + yeniden açılan − biten − iptal; artı değer birikimin büyüdüğünü gösterir"),
+        ("Son 4 hafta: iş karşılama oranı", _rate(tasks.rate(fin4, new)), "Biten ÷ yeni; yeni iş yoksa hesaplanamaz"),
+    ]
+    return {"heads": [{"t": "Gösterge", "n": False}, {"t": "Değer", "n": True}, {"t": "Açıklama", "n": False}],
+            "rows": [{"key": name, "task": None, "cells": [cell(name, bold=True), val, cell(note)]}
+                     for name, val, note in items],
+            "note": "Kapanış kalitesi ve iş akışı dengesi. Oranlarda payda yoksa '—' görünür; iş sayıları puan "
+                    "değildir."}
 
 
 def _rate_plain(v: float | None) -> dict:

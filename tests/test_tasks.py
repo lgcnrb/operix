@@ -890,3 +890,24 @@ def test_early_warnings_and_the_overview(org):
         assert {("W1", late_start), ("W4", rev), ("W5", crit)} <= codes
         assert o["counts"]["critical"] == 1 and o["counts"]["no_action"] == 1 and sum(map(sum, o["matrix"])) == 1
         assert risks.overview(s, u["emre"])["risks"] == []                      # another unit: nothing visible
+
+
+# ---------------------------------------------------------------- stage 4: flow, bottlenecks, closing quality
+def test_flow_bottlenecks_and_closing_quality(org):
+    from operix.services import reports
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        a = _new(s, u["mudur"], u["ali"], start=-3, end=4)
+        tasks.start_task(s, u["ali"], a, TODAY - timedelta(days=2))
+        tasks.hold_task(s, u["ali"], a, "Parça bekleniyor", "Tedarikçi")
+        b = _new(s, u["mudur"], u["ayse"], start=-3, end=4, title="Biten iş")
+        tasks.complete_task(s, u["ayse"], b, result="Bitti", solution="TEMPORARY")
+        tasks.approve_task(s, u["mudur"], b)
+        tasks.reopen_task(s, u["mudur"], b, "Kalıcı çözüm gerekiyor")
+        flow = reports.build(s, u["admin"], "flow")
+        now = {r["key"]: r["cells"][1]["v"] for r in flow["rows"]}
+        assert now["Bekleme (engel)"] == 1 and len(flow["cfd"]["labels"]) == 12
+        assert sum(v[-1] for _, v in flow["cfd"]["bands"]) == 2                  # both tasks open at week end
+        closing = {r["key"]: r["cells"][1] for r in reports.build(s, u["admin"], "closing")["rows"]}
+        assert closing["Yeniden açılan iş"]["v"] == 1 and closing["Yeniden açılma oranı"]["t"] == "%100"
+        assert closing["Son 4 hafta: yeni iş"]["v"] == 2

@@ -11,7 +11,8 @@ from PyQt6.QtWidgets import QHBoxLayout, QHeaderView
 from ... import fmt
 from ...services import reports
 from ..base import Cell, Page, make_table, selected_key, set_rows
-from ..widgets import Card, HBarChart, KpiCard, Segmented, TileRow, button, label
+from ..theme import T
+from ..widgets import Card, HBarChart, KpiCard, Segmented, TileRow, TrendChart, button, label
 
 REPORTS = reports.REPORTS
 
@@ -36,6 +37,11 @@ class ReportsPage(Page):
         self.chart = HBarChart(3)
         self.chart_card.body.addWidget(self.chart)
         self.body.addWidget(self.chart_card)
+        self.cfd_card = Card("Kümülatif akış", "Hafta sonlarında durumlara göre iş sayısı (son 12 hafta)")
+        self.cfd = TrendChart()
+        self.cfd.setMinimumHeight(200)
+        self.cfd_card.body.addWidget(self.cfd)
+        self.body.addWidget(self.cfd_card)
         card = Card()
         self.table = make_table([""], stretch=[0])
         self.table.doubleClicked.connect(self._open)
@@ -75,6 +81,11 @@ class ReportsPage(Page):
             self.k["var"].set("—" if var is None else f"{var:+.1f} iş günü".replace(".", ","),
                               "gerçek − plan (biten işler)" if var is not None else "biten ve planı olan iş yok")
         self.chart_card.setVisible(key == "pareto")
+        self.cfd_card.setVisible(key == "flow")
+        if key == "flow":
+            cols = [T.tone("muted")[0], T.tone("primary")[0], T.tone("warning")[0], T.tone("success")[0]]
+            self.cfd.set_data(rep["cfd"]["labels"], [(name, [float(x) for x in vals], cols[i % 4])
+                                                     for i, (name, vals) in enumerate(rep["cfd"]["bands"])])
         if key == "pareto":
             self.chart.set_data([(n, float(c)) for n, c in rep["pareto"]])
         heads = [h["t"] for h in rep["heads"]]

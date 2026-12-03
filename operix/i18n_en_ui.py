@@ -1954,4 +1954,55 @@ Risk: {} || Risk: {}
 Termin {} kez revize edildi || Deadline revised {} times
 Seçilen kişi bulunamadı veya pasif || The chosen person was not found or is inactive
 Bağlanacak başka açık iş yok || There is no other open task to link
+Akış ve darboğaz || Flow and bottlenecks
+Kapanış kalitesi || Closing quality
+Kümülatif akış || Cumulative flow
+Hafta sonlarında durumlara göre iş sayısı (son 12 hafta) || Tasks per state at the end of each week (last 12 weeks)
+Devam / bekleme || Going on / on hold
+Aşama || Stage
+Şu an bekleyen || Waiting now
+Ort. bekleme (şu an) || Avg. wait (now)
+En uzun (şu an) || Longest (now)
+Biten bekleme || Finished waits
+Ort. bekleme || Avg. wait
+Medyan || Median
+En uzun || Longest
+Plan onayı || Plan approval
+Başlama || Start
+Bekleme (engel) || On hold (obstacle)
+Askı (karar) || Suspended (decision)
+Yönetim kararı || Management decision
+Hafta sonlarındaki durum dağılımı (kümülatif akış) ve her aşamada bekleme süreleri (iş günü). Genişleyen bant veya çok bekleyen aşama olası darboğazdır; kırmızı, şu an en çok bekleyen aşamadır. Aktarılan işlerin geçmişi bilinmediği için başlama beklemesine katılmaz. || The state at the end of each week (cumulative flow) and the waits in every stage (work days). A widening band or a stage with long waits is a possible bottleneck; red is the stage with the most waiting now. Imported tasks are left out of the start wait (their history is not known).
+Kapanan iş (tamamlandı) || Closed tasks (completed)
+Onaylanmış, kapalı işler || Approved, closed tasks
+Yeniden açılan iş || Reopened tasks
+En az bir kez yeniden açılan benzersiz işler || Unique tasks reopened at least once
+Yeniden açılma oranı || Reopening rate
+Yeniden açılan ÷ kapanmış işler || Reopened ÷ closed tasks
+Kapanışta kalıcı çözüm seçilen işler || Tasks closed with a permanent solution
+Kalıcı çözüm için ayrıca iş / aksiyon açılmalı || A separate task / action is needed for a permanent solution
+Çözüm türü girilmemiş || Solution type not entered
+Kapanışta çözüm türü seçilmemiş || No solution type chosen at closing
+Sonuç yazılmadan kapanmış (eski kayıtlar) || Closed without a result (old records)
+Ort. onay süresi || Avg. approval time
+Gerçek bitiş → onay, iş günü; termin başarısını değiştirmez || Actual end → approval, work days; does not change deadline success
+Son 4 hafta: yeni iş || Last 4 weeks: new tasks
+Açılan işler || Tasks opened
+Son 4 hafta: yeniden açılan || Last 4 weeks: reopened
+Yeniden açılma olayları || Reopening events
+Son 4 hafta: biten || Last 4 weeks: finished
+Gerçek bitişi bu dönemde olan işler || Tasks whose actual end is in this period
+Son 4 hafta: iptal || Last 4 weeks: cancelled
+İptal edilen işler || Cancelled tasks
+Son 4 hafta: net iş birikimi || Last 4 weeks: net backlog
+Yeni + yeniden açılan − biten − iptal; artı değer birikimin büyüdüğünü gösterir || New + reopened − finished − cancelled; a plus means the backlog grows
+Son 4 hafta: iş karşılama oranı || Last 4 weeks: intake coverage
+Biten ÷ yeni; yeni iş yoksa hesaplanamaz || Finished ÷ new; not computable without new tasks
+Kapanış kalitesi ve iş akışı dengesi. Oranlarda payda yoksa '—' görünür; iş sayıları puan değildir. || Closing quality and the balance of the work flow. A rate without a denominator shows '—'; task counts are not scores.
+Gecikmeler ve nedenleri || Delays and their reasons
+Gecikmeler raporu termini geçen ve ilk terminden sonra biten işleri, ilk ve güncel aşımı, neden, kaynak, aksiyon ve takip tarihiyle gösterir; nedeni girilmemiş gecikme kırmızıdır. Gecikme nedenleri raporu nedenleri en çok görülenden başlayarak sıralar (Pareto). || The delays report shows tasks past a deadline and tasks finished after their first deadline, with the first and current overrun, reason, source, action and follow-up date; a delay without a reason is red. The delay reasons report lists the reasons from the most frequent (Pareto).
+Akış ve kapanış || Flow and closing
+Akış ve darboğaz: hafta sonlarındaki durum dağılımı ve her aşamadaki bekleme süreleri. Kapanış kalitesi: yeniden açılan işler, kalıcı / geçici çözüm, onay süresi, son 4 haftanın iş birikimi. || Flow and bottlenecks: the state at the end of each week and the waits in every stage. Closing quality: reopened tasks, permanent / temporary solutions, approval time, the backlog of the last 4 weeks.
+Düzeltilmesi gereken kayıtlar ve ne yapılacağı; eksiksizlik ve geçerlilik oranları ayrı. || The records to fix and what to do; completeness and validity rates apart.
+Rapor tabloları ekrandakiyle aynı hesaplamayla Excel'e aktarılır. || Report tables go to Excel with the same computation as on screen.
 """

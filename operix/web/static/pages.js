@@ -54,6 +54,7 @@ Object.assign(L, {
   openOnly: "Açık işler", allTasks2: "Tüm işler", noneInRange: "Bu aralıkta iş yok",
   legendG: "açık çubuk: plan · koyu çubuk: gerçekleşen · gri çizgi: ilk termin · kesikli kırmızı: gecikme · kırmızı çizgi: bugün",
   rDept: "Birim", rOwner: "Personel", rCat: "Kategori", rVar: "Plan / gerçek süre", kRate: "Tamamlanma oranı",
+  rFlow: "Akış ve darboğaz", rClosing: "Kapanış kalitesi", cfdT: "Kümülatif akış", cfdSub: "Hafta sonlarında durumlara göre iş sayısı (son 12 hafta)",
   rMachine: "Makine / ekipman", rDelays: "Gecikmeler", rPareto: "Gecikme nedenleri", rQuality: "Veri kalitesi",
   paretoSub: "Geciken iş sayısına göre, en çok görülen önce", qComplete: "eksiksizlik: dolu zorunlu alanlar",
   qValid: "geçerlilik: bulgusuz işler", qChecked: "bulgulu iş · {n} iş denetlendi", qFindings: "bulgu (bir işte birden çok olabilir)",
@@ -347,6 +348,21 @@ ROUTES.home = async root => {
 };
 
 // ================================================================ Management dashboard
+function cfdChart(d) {                                   // cumulative flow: one stacked column per week end
+  const W = 800, H = 210, pad = 26, n = d.labels.length, cols = ["--muted", "--primary", "--warning", "--success"];
+  const tot = d.labels.map((_, i) => d.bands.reduce((a, [, v]) => a + v[i], 0)), max = Math.max(1, ...tot);
+  const s = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", preserveAspectRatio: "none" }), bw = (W - pad) / n * 0.7;
+  d.labels.forEach((l, i) => {
+    let y = H - pad;
+    d.bands.forEach(([name, v], j) => {
+      const hh = (H - pad - 6) * v[i] / max; y -= hh;
+      const r = svgEl("rect", { x: pad + i * (W - pad) / n, y, width: bw, height: hh, fill: css(cols[j]) });
+      const ti = svgEl("title", {}); ti.textContent = `${day(l)} · ${tr(name)}: ${v[i]}`; r.append(ti); s.append(r);
+    });
+    const tx = svgEl("text", { x: pad + i * (W - pad) / n, y: H - 6, "font-size": 11, fill: css("--muted") }); tx.textContent = String(l).slice(8, 10) + "." + String(l).slice(5, 7); s.append(tx);
+  });
+  return h("div", {}, s, h("div", { class: "legend" }, d.bands.map(([name], j) => h("span", {}, h("i", { class: "sw", style: `background:${css(cols[j])}` }), " " + tr(name)))));
+}
 function stackBars(rows, parts) {                       // workload: one bar per name, split by state
   if (!rows.length) return h("div", { class: "muted", text: "—" });
   const max = Math.max(1, ...rows.map(([, v]) => v.reduce((a, b) => a + b, 0)));
@@ -1006,13 +1022,13 @@ ROUTES.calendar = async root => {
 // ================================================================ Reports
 ROUTES.reports = async (root, key = "department") => {
   const KEYS = [["department", t("rDept")], ["place", t("rPlace")], ["machine", t("rMachine")], ["owner", t("rOwner")], ["category", t("rCat")],
-    ["variance", t("rVar")], ["delays", t("rDelays")], ["pareto", t("rPareto")], ["quality", t("rQuality")]];
+    ["variance", t("rVar")], ["delays", t("rDelays")], ["pareto", t("rPareto")], ["flow", t("rFlow")], ["closing", t("rClosing")], ["quality", t("rQuality")]];
   if (!KEYS.some(([k]) => k === key)) key = "department";
   header(root, "reports", [linkBtn(t("excel"), "download", "/api/x/report?key=" + key)]);
   const K = [kpi(t("kRate"), "check", "success"), kpi(t("kOnTime"), "clock", "primary"), kpi(t("kLateSum"), "alert", "danger"), kpi(t("kVar"), "activity", "warning")];
   const box = h("div"), note = h("div", { class: "muted small" }), chart = h("div");
-  const chartCard = card(t("rPareto"), t("paretoSub"), [], chart);
-  root.append(h("div", { class: "bar" }, seg(KEYS, key, v => go("#/reports/" + v))), h("div", { class: "kpis" }, K), chartCard, card(null, null, null, box, note));
+  const chartCard = card(t("rPareto"), t("paretoSub"), [], chart), cfdBox = h("div"), cfdCard = card(t("cfdT"), t("cfdSub"), [], cfdBox);
+  root.append(h("div", { class: "bar" }, seg(KEYS, key, v => go("#/reports/" + v))), h("div", { class: "kpis" }, K), chartCard, cfdCard, card(null, null, null, box, note));
   live(() => load());
   async function load() {
     const d = await rd("report", { key }), k = d.kpis;
@@ -1028,6 +1044,8 @@ ROUTES.reports = async (root, key = "department") => {
       K[3].set(k.avg_variance === null ? "—" : (k.avg_variance > 0 ? "+" : "") + fill("wd", { n: fmt(k.avg_variance) }), k.avg_variance === null ? t("noVar") : t("varSub"));
     }
     chartCard.hidden = key !== "pareto";
+    cfdCard.hidden = key !== "flow";
+    if (key === "flow") cfdBox.replaceChildren(cfdChart(d.cfd));
     if (key === "pareto") chart.replaceChildren(hbars(d.pareto.map(([n, v]) => [tr(n), v])));
     const tone = c => c.tone ? "tone-" + c.tone : "";
     box.replaceChildren(table(d.heads.map((hh, i) => ({ t: tr(hh.t), n: hh.n ? 1 : 0, b: i === 0 ? 1 : 0, wrap: hh.t === "İş tanımı" || hh.t === "Ne yapılmalı" ? 1 : 0 })),

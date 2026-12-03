@@ -21,6 +21,10 @@ Newest first. "Schema N" means the database is upgraded to version N automatical
   time), missing planned ends get an editable suggestion, "Completed" rows without an end date come in as In
   progress, repeated rows are skipped, and importing the same file again creates no duplicates. An empty template
   with drop-down lists can be downloaded.
+- **Flow, bottlenecks and closing quality** (the standard's stage 4): cumulative flow per week, the wait in every
+  stage (plan approval, start, hold, suspension, closing approval, requests, decisions) with the stage waiting most,
+  and closing quality (reopened tasks and rate, permanent / temporary solutions, approval time, the last four weeks'
+  net backlog and intake coverage) — in the report engine, so the same on the desktop, the web and in Excel.
 - **Risks, actions, decisions and dependencies** (schema 5; the standard's stage 3):
   - risk register on every task: category, probability and impact on the qualitative matrix (never a score),
     prevention, fallback, follow-up, remaining risk, status (open, under control, occurred, closed); a critical risk

@@ -205,4 +205,7 @@ def _spread_times(s: Session, today: date):
         t.created_at = datetime.combine((t.plan_start or today) - timedelta(days=3), datetime.min.time()) \
             + timedelta(hours=9)
         t.updated_at = min(datetime.now(), datetime.combine(last, datetime.min.time()) + timedelta(hours=15))
+        if t.approved_at and t.actual_end:           # approved a day or two after the work ended, as it happens
+            t.approved_at = min(datetime.now(), datetime.combine(t.actual_end + timedelta(days=t.id % 3),
+                                                                 datetime.min.time()) + timedelta(hours=16))
     s.flush()

@@ -343,8 +343,20 @@ const META = {
      "Biten her işin planlanan süresi, gerçekleşen süresi ve aradaki fark (sapma) ayrı ayrı, iş günüyle hesaplanır."
     ],
     [
+     "Gecikmeler ve nedenleri",
+     "Gecikmeler raporu termini geçen ve ilk terminden sonra biten işleri, ilk ve güncel aşımı, neden, kaynak, aksiyon ve takip tarihiyle gösterir; nedeni girilmemiş gecikme kırmızıdır. Gecikme nedenleri raporu nedenleri en çok görülenden başlayarak sıralar (Pareto)."
+    ],
+    [
+     "Akış ve kapanış",
+     "Akış ve darboğaz: hafta sonlarındaki durum dağılımı ve her aşamadaki bekleme süreleri. Kapanış kalitesi: yeniden açılan işler, kalıcı / geçici çözüm, onay süresi, son 4 haftanın iş birikimi."
+    ],
+    [
+     "Veri kalitesi",
+     "Düzeltilmesi gereken kayıtlar ve ne yapılacağı; eksiksizlik ve geçerlilik oranları ayrı."
+    ],
+    [
      "Excel",
-     "Rapor tabloları Excel'e aktarılabilir."
+     "Rapor tabloları ekrandakiyle aynı hesaplamayla Excel'e aktarılır."
     ]
    ],
    "icon": "trend",
