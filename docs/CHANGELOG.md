@@ -21,6 +21,15 @@ Newest first. "Schema N" means the database is upgraded to version N automatical
   time), missing planned ends get an editable suggestion, "Completed" rows without an end date come in as In
   progress, repeated rows are skipped, and importing the same file again creates no duplicates. An empty template
   with drop-down lists can be downloaded.
+- **No loose ends in the workflow:**
+  - reopening a task whose deadline passed asks for a new deadline (the reopening reason is its reason; the first
+    deadline stays), the owner is notified, and a task cancelled before it started comes back as planned;
+  - lifting a suspension notifies the owner, ending a hold notifies the unit managers;
+  - a deadline the manager changes notifies the owner; a handover notifies the previous owner too, and a support
+    person who becomes the owner is no longer listed as support;
+  - requests still waiting when a task is completed are closed; a cancelled task's open actions are cancelled and its
+    risks, actions and decisions leave the risk page and the reminders;
+  - a hold's follow-up date cannot be in the past.
 - **Richer sample data** (`run.py --demo`): six invented units with their managers and staff and about 90 tasks over
   the last twelve weeks and the next two — every state, late starts and finishes with their reasons, missed targets,
   overdue tasks with and without a reason, holds, a suspension, a returned and a reopened task, temporary solutions,

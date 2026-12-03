@@ -48,6 +48,7 @@ Object.assign(L, {
   qReturn: "İş sorumlusuna geri döner ve yeniden 'Devam ediyor' olur.", qReturnNote: "Neyin eksik olduğunu yazın",
   qCancel: "İş silinmez; iptal nedeniyle birlikte kayıtta kalır.", qCancelNote: "İptal nedeni",
   qReopen: "İş 'Devam ediyor' olur; bitiş tarihi ve onay temizlenir (geçmişte kalır).", qReopenNote: "Yeniden açma nedeni",
+  qReopenDue: "Termin geçmiş: yeniden yapılacak iş için yeni termin seçin.", qReopenTell: "Sorumluya bildirilir.",
   note: "Not", reason: "Neden", needReason: "Nedenini kısaca yazın", time: "Zaman", userH: "Kullanıcı", change: "Değişiklik",
   oldV: "Eski", newV: "Yeni", size: "Boyut", addedBy: "Ekleyen", fileH: "Dosya",
   calTitle: "Takvim", w2: "2 hafta", month: "Ay", q3: "3 ay", today2: "Bugün", back: "Geri", fwd: "İleri",
@@ -616,7 +617,7 @@ const longEnough = s => (s || "").trim().length >= 3;
 
 function actionDialog(title, text, o = {}) {             // date / progress / note of a task action → values or null
   return new Promise(res => {
-    const date = o.date ? inp("date", o.date, { max: iso(new Date()), min: o.min || null }) : null;
+    const date = o.date ? inp("date", o.date, o.ahead ? { min: iso(new Date()) } : { max: iso(new Date()), min: o.min || null }) : null;
     let range = null, val = null;
     if (o.progress !== undefined) {
       range = inp("range", o.progress, { min: 0, max: 100, step: 5 }); val = h("b", { text: "%" + o.progress });
@@ -840,8 +841,11 @@ async function taskCard(id) {
       if (v) await run("task_return", { note: v.note }); });
     add("suspend", "aSuspend", "lock", "", async () => { const v = await actionDialog(t("aSuspend"), t("qSuspend"), { note: t("qSuspendNote"), required: 1, ok: t("aSuspend") });
       if (v) await run("task_suspend", { note: v.note }); });
-    add("reopen", "aReopen", "refresh", "", async () => { const v = await actionDialog(t("aReopen"), t("qReopen"), { note: t("qReopenNote"), required: 1, ok: t("aReopen") });
-      if (v) await run("task_reopen", { note: v.note }); });
+    add("reopen", "aReopen", "refresh", "", async () => {
+      const today = iso(new Date()), passed = x.plan_end && x.plan_end < today, week = new Date(Date.now() + 7 * 864e5);
+      const v = await actionDialog(t("aReopen"), t("qReopen") + " " + (passed ? t("qReopenDue") + " " : "") + t("qReopenTell"),
+        { note: t("qReopenNote"), required: 1, ok: t("aReopen"), ahead: 1, dateLabel: t("iDue"), date: passed || !x.plan_end ? iso(week) : x.plan_end });
+      if (v) await run("task_reopen", { note: v.note, plan_end: v.date !== x.plan_end ? v.date : "" }); });
     const proposal = x.status === "PROPOSED";
     add("cancel", proposal ? "aReject" : "aCancel", "x", "danger", async () => {
       const v = await actionDialog(proposal ? t("qRejectPlan") : t("aCancel"), t("qCancel"), { note: proposal ? t("qRejectNote") : t("qCancelNote"), required: 1,

@@ -414,7 +414,7 @@ def overview(s: Session, who: dict) -> dict:
     decisions, the early warnings and the critical path — over the tasks the user may see."""
     rows = {r["id"]: r for r in tasks.list_tasks(s, who, view="all", limit=10 ** 9)}
     v = tasks.View(s)
-    ids = list(rows)
+    ids = [i for i, r in rows.items() if r["status"] != tasks.CANCELLED]   # a cancelled task's risks ended with it
     risks = [_risk_dict(r, v.users) for r in s.scalars(select(TaskRisk).where(TaskRisk.task_id.in_(ids)))] if ids else []
     for r in risks:
         r["task_title"] = rows[r["task_id"]]["title"]
@@ -507,7 +507,7 @@ def reminders(s: Session, on: date | None = None) -> int:
                               f"actlate|{a.id}|{a.due}")
     for d in s.scalars(select(TaskDecision).where(TaskDecision.status == "OPEN", TaskDecision.target < on)):
         t = s.get(Task, d.task_id)
-        if t is not None:
+        if t is not None and t.status != tasks.CANCELLED:
             for m in tasks._managers_of(s, t):
                 n += tasks.notify(s, m, t, "DECISION", f"#{t.id} {t.title} · karar gecikti: {d.question}",
                                   f"declate|{d.id}|{d.target}")

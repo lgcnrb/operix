@@ -482,7 +482,7 @@ def task_cancel(s, user, p):
 
 @write("task_reopen")
 def task_reopen(s, user, p):
-    tasks.reopen_task(s, user, _i(p, "id"), str(p.get("note", "")), version=_v(p))
+    tasks.reopen_task(s, user, _i(p, "id"), str(p.get("note", "")), version=_v(p), plan_end=_d(p, "plan_end"))
     return {"text": "İş yeniden açıldı"}
 
 

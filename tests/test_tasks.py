@@ -1089,3 +1089,73 @@ def test_every_slip_needs_its_reason(org):
     with session_scope(eng) as s:
         with pytest.raises(Exception, match="değiştirilemez"):           # the stage is fixed like the rest
             s.execute(text("UPDATE task_delay SET stage = 'DUE' WHERE stage = 'TARGET'"))
+
+
+def _kinds(s, user_id, tid):
+    return {n.kind for n in s.scalars(select(Notification).where(Notification.user_id == user_id,
+                                                                 Notification.task_id == tid))}
+
+
+def test_the_workflow_leaves_no_loose_ends(org):
+    """Every step tells the person it concerns, and nothing stays open after the work ends: a reopened task gets a
+    deadline of its own and reaches its owner, a resumed task reaches the other side, a changed deadline / owner
+    reaches the owner(s), requests end with the work, a cancelled task's actions end with it."""
+    from operix.models import TaskAction, TaskRequest, TaskSupport
+    from operix.services import risks
+    eng, u, _ = org
+    ali, ayse, mudur = u["ali"], u["ayse"], u["mudur"]
+    with session_scope(eng) as s:
+        # reopening after the deadline passed: a new deadline, the owner is told, no reason asked for the rework
+        tid = _new(s, mudur, ali, start=-8, end=-4)
+        tasks.start_task(s, ali, tid, TODAY - timedelta(days=8))
+        tasks.complete_task(s, ali, tid, TODAY - timedelta(days=5), result="Yapıldı, kontrol edildi")
+        tasks.approve_task(s, mudur, tid)
+        with pytest.raises(tasks.TaskError, match="yeni termin girin"):
+            tasks.reopen_task(s, mudur, tid, "Arıza tekrarladı")
+        with pytest.raises(tasks.TaskError, match="geçmiş bir gün olamaz"):
+            tasks.reopen_task(s, mudur, tid, "Arıza tekrarladı", plan_end=TODAY - timedelta(days=1))
+        tasks.reopen_task(s, mudur, tid, "Arıza tekrarladı", plan_end=TODAY + timedelta(days=3))
+        t = s.get(Task, tid)
+        assert t.status == tasks.IN_PROGRESS and t.plan_end == TODAY + timedelta(days=3)
+        assert t.first_due == TODAY - timedelta(days=4)                    # the first deadline never moves
+        assert "REOPENED" in _kinds(s, ali["id"], tid)
+        tasks.set_progress(s, ali, tid, 50)                               # the new deadline is ahead: no question
+        # a task cancelled before it started comes back planned, not started
+        tid2 = _new(s, mudur, ali, start=2, end=6)
+        tasks.cancel_task(s, mudur, tid2, "Gerek kalmadı")
+        tasks.reopen_task(s, mudur, tid2, "Yine gerekli")
+        t2 = s.get(Task, tid2)
+        assert t2.status == tasks.PLANNED and t2.actual_start is None and t2.progress == 0
+        # resuming: a suspension lifted reaches the owner, a hold ended reaches the managers
+        tasks.suspend_task(s, mudur, tid, "Üretim önceliği")
+        tasks.resume_task(s, mudur, tid, "Üretim izin verdi")
+        assert "RESUMED" in _kinds(s, ali["id"], tid)
+        with pytest.raises(tasks.TaskError, match="Takip tarihi geçmiş"):
+            tasks.hold_task(s, ali, tid, "Parça bekleniyor", "Tedarikçi", TODAY - timedelta(days=1))
+        tasks.hold_task(s, ali, tid, "Parça bekleniyor", "Tedarikçi", TODAY + timedelta(days=2))
+        tasks.resume_task(s, ali, tid, "Parça geldi")
+        assert "RESUMED" in _kinds(s, mudur["id"], tid)
+        # a deadline the manager changes reaches the owner; a handover reaches the old owner too, and a support
+        # person who becomes the owner is no longer a support person
+        tasks.update_task(s, mudur, tid, reason="Kapsam büyüdü", plan_end=TODAY + timedelta(days=5))
+        assert "DUE_CHANGED" in _kinds(s, ali["id"], tid)
+        tasks.add_supporter(s, mudur, tid, ayse["id"])
+        tasks.update_task(s, mudur, tid, owner_id=ayse["id"])
+        assert "UNASSIGNED" in _kinds(s, ali["id"], tid) and "ASSIGNED" in _kinds(s, ayse["id"], tid)
+        assert s.scalar(select(TaskSupport.id).where(TaskSupport.task_id == tid)) is None
+        # requests end with the work
+        r = tasks.request_change(s, ayse, tid, "DUE", (TODAY + timedelta(days=9)).isoformat(), "Parça geç gelecek")
+        tasks.complete_task(s, ayse, tid, result="Yapıldı, kontrol edildi", delay={"reason": "G09", "note": "Tekrar"})
+        req = s.get(TaskRequest, r)
+        assert req.status == "REJECTED" and req.decision_note == "İş tamamlandı; talep geçersiz"
+        # a cancelled task's open actions end with it and leave the risk page
+        tid3 = _new(s, mudur, ali, start=-1, end=4)
+        risks.add_risk(s, mudur, tid3, "Duruş", "PRODUCTION", 4, 4, "Hat durur")
+        a = risks.add_action(s, mudur, tid3, "Yedek hat hazırla", ali["id"], TODAY - timedelta(days=1))
+        risks.ask_decision(s, mudur, tid3, "Hafta sonu çalışılsın mı?", "Müdür", TODAY - timedelta(days=1))
+        tasks.cancel_task(s, mudur, tid3, "Plan değişti")
+        assert s.get(TaskAction, a).status == "CANCELLED"
+        page = risks.overview(s, mudur)
+        assert all(x["task_id"] != tid3 for x in page["risks"] + page["actions"] + page["decisions"])
+    with session_scope(eng) as s:
+        assert tasks.integrity(s) == []

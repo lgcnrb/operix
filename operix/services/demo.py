@@ -264,7 +264,8 @@ def _story(s, me, n, mgr, owner, team, dept_id, today, title, cat, machine, plac
         elif kind != "waiting" and st == tasks.WAITING:
             tasks.approve_task(s, mgr, tid, "Kontrol edildi, uygun.")
         if kind == "reopen":
-            tasks.reopen_task(s, mgr, tid, "İki armatür tekrar arızalandı; sürücü kartları kontrol edilecek.")
+            tasks.reopen_task(s, mgr, tid, "İki armatür tekrar arızalandı; sürücü kartları kontrol edilecek.",
+                              plan_end=today + timedelta(days=2))
             st = tasks.complete_task(s, owner, tid, today, result="Arızalı sürücü kartları değiştirildi, test edildi.",
                                      solution="PERMANENT",
                                      delay={"reason": "G09", "note": "İlk onarım kalıcı olmadı, sürücü kartı "

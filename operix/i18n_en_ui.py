@@ -2107,4 +2107,10 @@ Takip tarihi ({}) || Follow-up date ({})
 Termin ({}) || Deadline ({})
 yok || none
 Ay || Month
+Termin değişti || Deadline changed
+İş başkasına devredildi || Task handed over to someone else
+Termin ({}) geçmiş: yeniden açılan iş için yeni termin girin || The deadline ({}) has passed: enter a new deadline for the reopened task
+İş tamamlandı; talep geçersiz || Task completed; the request no longer applies
+Termin geçmiş: yeniden yapılacak iş için yeni termin seçin. || The deadline has passed: pick a new deadline for the rework.
+Sorumluya bildirilir. || The owner is notified.
 """

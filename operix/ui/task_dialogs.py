@@ -301,7 +301,8 @@ class AskDialog(QDialog):
 
     def __init__(self, parent, title: str, text: str, *, ok_text: str, date_label: str = "",
                  default_date: date | None = None, min_date: date | None = None, note: str = "",
-                 note_required: bool = False, progress: int | None = None, variant: str = "primary"):
+                 note_required: bool = False, progress: int | None = None, variant: str = "primary",
+                 ahead: bool = False):
         super().__init__(parent)
         self.setWindowTitle(title)
         self.setMinimumWidth(480)
@@ -316,7 +317,10 @@ class AskDialog(QDialog):
         self.date = None
         if date_label:
             self.date = date_edit(default_date)
-            self.date.setMaximumDate(_qdate(date.today()))
+            if ahead:                                  # a date to come (a new deadline)
+                self.date.setMinimumDate(_qdate(date.today()))
+            else:                                      # a date the work happened
+                self.date.setMaximumDate(_qdate(date.today()))
             if min_date:
                 self.date.setMinimumDate(_qdate(min_date))
             form.addRow(date_label, self.date)
@@ -1131,11 +1135,17 @@ class TaskDialog(QDialog):
                       "Öneri reddedildi" if proposal else "İş iptal edildi")
 
     def reopen(self):
-        d = AskDialog(self, "Yeniden aç", "İş 'Devam ediyor' olur; bitiş tarihi ve onay temizlenir (geçmişte kalır).",
-                      ok_text="Yeniden aç", note_required=True, note="Yeniden açma nedeni")
+        due = self.t.get("plan_end")
+        passed = bool(due and due < date.today())
+        d = AskDialog(self, "Yeniden aç", "İş 'Devam ediyor' olur; bitiş tarihi ve onay temizlenir (geçmişte kalır). "
+                      + ("Termin geçmiş: yeniden yapılacak iş için yeni termin seçin. " if passed else "")
+                      + "Sorumluya bildirilir.", ok_text="Yeniden aç", note_required=True,
+                      note="Yeniden açma nedeni", date_label="Termin", ahead=True,
+                      default_date=date.today() + timedelta(days=7) if passed or not due else due)
         if d.exec():
-            self._run(lambda s: tasks.reopen_task(s, self.ctx.user, self.task_id, d.text, version=self.v),
-                      "İş yeniden açıldı")
+            new = d.day if d.day != due else None
+            self._run(lambda s: tasks.reopen_task(s, self.ctx.user, self.task_id, d.text, version=self.v,
+                                                  plan_end=new), "İş yeniden açıldı")
 
     def add_note(self):
         text = self.note_edit.text().strip()

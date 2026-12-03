@@ -101,7 +101,9 @@ NOTIFY_LABELS = {"ASSIGNED": "Size iş atandı", "DUE_SOON": "Termin yaklaşıyo
                  "DECIDED": "Talebiniz karara bağlandı", "ESCALATE": "Gecikme uyarısı (yönetici)",
                  "NO_REASON": "Gecikme nedeni eksik", "FOLLOW_UP": "Takip tarihi geçti", "RISK": "Kritik risk",
                  "ACTION": "Size aksiyon atandı", "ACTION_LATE": "Aksiyon gecikti", "DECISION": "Karar bekleniyor",
-                 "SUPPORT": "Destek vermeniz istendi"}
+                 "SUPPORT": "Destek vermeniz istendi", "REOPENED": "İş yeniden açıldı",
+                 "RESUMED": "İş devam ediyor", "DUE_CHANGED": "Termin değişti",
+                 "UNASSIGNED": "İş başkasına devredildi"}
 DUE_SOON_DAYS = 3                              # default of the "due_soon_days" setting
 TITLE_MAX, TEXT_MAX = 160, 4000
 FILE_MAX_MB = 25
@@ -724,6 +726,16 @@ def update_task(s: Session, who: dict, task_id: int, *, reason: str = "", versio
             add_comment(s, who, task_id, f"Termin değişti: {_txt(old)} → {_txt(v)}. Neden: {reason.strip()}")
         if k == "owner_id" and v and v != u.id:
             notify(s, v, t, "ASSIGNED", _assigned_text(t, u), f"assigned|{t.id}|{_stamp()}")
+        if k == "owner_id" and old and old != u.id:
+            notify(s, old, t, "UNASSIGNED", f"#{t.id} {t.title} · yeni sorumlu: {shown_new or '—'}",
+                   f"unassigned|{t.id}|{_stamp()}")
+        if k == "owner_id" and v:                        # the new owner does the work: no longer a support person
+            x = s.scalar(select(TaskSupport).where(TaskSupport.task_id == t.id, TaskSupport.user_id == v))
+            if x is not None:
+                s.delete(x)
+        if k == "plan_end" and t.first_due is not None and t.owner_id and t.owner_id != u.id:
+            notify(s, t.owner_id, t, "DUE_CHANGED", f"#{t.id} {t.title} · {_txt(old)} → {_txt(v)}",
+                   f"duechg|{t.id}|{_stamp()}")
     if changed:
         t.updated_at = datetime.now()
     return changed
@@ -893,6 +905,7 @@ def complete_task(s: Session, who: dict, task_id: int, on: date | None = None, n
     _log_change(s, t, u, "result", "", result[:200])
     _log_change(s, t, u, "status", STATUS_LABELS[old], STATUS_LABELS[t.status])
     _resolve_delays(s, t)
+    _end_requests(s, t, u, "İş tamamlandı; talep geçersiz")
     if t.status == WAITING:
         for m in _managers_of(s, t):
             if m != u.id:
@@ -949,6 +962,13 @@ def remove_supporter(s: Session, who: dict, task_id: int, user_id: int):
         raise TaskError("Bu kişi destek vermiyor")
     _log_change(s, t, u, "support", _names(s)[0].get(x.user_id, ""), "çıkarıldı")
     s.delete(x)
+
+
+def _end_requests(s: Session, t: Task, u: User, note: str):
+    """Requests still waiting when the work ends (completed / cancelled) are closed: nothing is left to decide."""
+    for r in s.scalars(select(TaskRequest).where(TaskRequest.task_id == t.id, TaskRequest.status == "OPEN")):
+        r.status, r.decided_by, r.decided_at, r.decision_note = "REJECTED", u.username, datetime.now(), note
+    _seen(s, 0, t.id, "REQUEST")
 
 
 def _resolve_delays(s: Session, t: Task):
@@ -1008,34 +1028,53 @@ def cancel_task(s: Session, who: dict, task_id: int, reason: str, notify_owner: 
     _log_change(s, t, u, "cancelled", STATUS_LABELS[old], reason)
     _close_hold(s, t, u, "İptal edildi")
     _resolve_delays(s, t)
-    for r in s.scalars(select(TaskRequest).where(TaskRequest.task_id == t.id, TaskRequest.status == "OPEN")):
-        r.status, r.decided_by, r.decided_at, r.decision_note = "REJECTED", u.username, datetime.now(), "İş iptal edildi"
+    _end_requests(s, t, u, "İş iptal edildi")
+    from ..models import TaskAction
+    for a in s.scalars(select(TaskAction).where(TaskAction.task_id == t.id, TaskAction.status == "OPEN")):
+        a.status, a.done_note = "CANCELLED", "İş iptal edildi"
     _seen(s, 0, t.id, "PLAN")
     if notify_owner and t.owner_id and t.owner_id != u.id:
         notify(s, t.owner_id, t, "CANCELLED", f"#{t.id} {t.title}: {reason}", f"cancelled|{t.id}|{_stamp()}")
 
 
-def reopen_task(s: Session, who: dict, task_id: int, note: str, version: int | None = None):
-    """A closed (done / cancelled) task goes back to IN_PROGRESS; its end date and approval are cleared (history keeps
-    them)."""
+def reopen_task(s: Session, who: dict, task_id: int, note: str, version: int | None = None,
+                plan_end: date | None = None):
+    """A closed (done / cancelled) task goes back to IN_PROGRESS (PLANNED if the work never started); its end date
+    and approval are cleared (history keeps them). The rework needs a deadline of its own when the current one has
+    passed (plan_end, the reopening reason is its reason); the first deadline stays as it was."""
     u = actor(s, who)
     t = _get(s, u, task_id, version)
     if not manages(u, t):
         raise TaskError("Bu işi yeniden açma yetkiniz yok")
     if t.status not in CLOSED:
         raise TaskError("Yalnız kapanmış bir iş yeniden açılabilir")
-    if len((note or "").strip()) < 3:
+    note = (note or "").strip()
+    if len(note) < 3:
         raise TaskError("Yeniden açma nedenini yazın")
+    if plan_end is not None and plan_end < today():
+        raise TaskError("Yeni termin geçmiş bir gün olamaz")
+    if plan_end is None and t.plan_end and t.plan_end < today():
+        raise TaskError(f"Termin ({_txt(t.plan_end)}) geçmiş: yeniden açılan iş için yeni termin girin")
     old = t.status
-    t.status, t.actual_end, t.approved_by, t.approved_at, t.cancel_reason = IN_PROGRESS, None, "", None, ""
+    started = bool(t.actual_start) or old == DONE
+    t.status = IN_PROGRESS if started else PLANNED
+    t.actual_end, t.approved_by, t.approved_at, t.cancel_reason = None, "", None, ""
     if t.first_due is None:                       # a rejected proposal reopened: it is assigned now
-        t.first_due = t.plan_end
-    if not t.actual_start:
+        t.first_due = plan_end or t.plan_end
+    if started and not t.actual_start:
         t.actual_start = today()
-    t.progress = min(t.progress, 90)
+    t.progress = min(t.progress, 90) if started else 0
     t.updated_at = datetime.now()
-    _log_change(s, t, u, "reopened", STATUS_LABELS[old], note.strip())
-    add_comment(s, who, task_id, "Yeniden açıldı: " + note.strip())
+    _log_change(s, t, u, "reopened", STATUS_LABELS[old], note)
+    add_comment(s, who, task_id, "Yeniden açıldı: " + note)
+    if plan_end is not None and plan_end != t.plan_end:
+        _check_plan(t.plan_start, plan_end)
+        _log_change(s, t, u, "plan_end", t.plan_end, plan_end)
+        add_comment(s, who, task_id, f"Termin değişti: {_txt(t.plan_end)} → {_txt(plan_end)}. Neden: {note}")
+        t.plan_end = plan_end
+    if t.owner_id and t.owner_id != u.id:
+        notify(s, t.owner_id, t, "REOPENED", f"#{t.id} {t.title}: {note} · termin {_txt(t.plan_end)}",
+               f"reopened|{t.id}|{_stamp()}")
 
 
 # ---------------------------------------------------------------- hold, suspend, resume
@@ -1062,6 +1101,8 @@ def hold_task(s: Session, who: dict, task_id: int, reason: str, party: str = "",
     reason = _text(reason, 200)
     if len(reason) < 3:
         raise TaskError("Bekleme nedenini yazın")
+    if follow_up and follow_up < today():
+        raise TaskError("Takip tarihi geçmiş bir gün olamaz")
     old = t.status
     s.add(TaskHold(task_id=t.id, kind="HOLD", username=u.username, reason=reason, party=_text(party, 120)))
     t.status, t.updated_at = ON_HOLD, datetime.now()
@@ -1111,6 +1152,10 @@ def resume_task(s: Session, who: dict, task_id: int, note: str, version: int | N
     if (t.next_action or "").startswith("Bekleniyor:"):
         t.next_action = ""
     _log_change(s, t, u, "resume", STATUS_LABELS[old], note)
+    tell = _managers_of(s, t) if old == ON_HOLD else [t.owner_id]   # hold: the managers; suspension: the owner
+    for m in tell:
+        if m and m != u.id:
+            notify(s, m, t, "RESUMED", f"#{t.id} {t.title}: {note}", f"resumed|{t.id}|{m}|{_stamp()}")
 
 
 # ---------------------------------------------------------------- delays
