@@ -6,7 +6,7 @@ from pathlib import Path
 def test_short_guide_covers_every_page():
     from operix import help as hp
     from operix.navigation import NAV
-    html = hp.manual_html()
+    html = hp.builtin_html()
     for _key, _title, _icon, _perm, _mod, cls in NAV:
         assert cls in hp.HELP, cls
         assert hp.HELP[cls][0] in html
@@ -55,13 +55,13 @@ def test_page_help_is_themed_and_every_page_has_real_content(monkeypatch):
         apply_theme(app, "light")
 
 
-def test_the_guide_is_one_finished_page_in_both_languages():
-    """The guide: contents, quick start for every role, the life of a task, who does what, slips, words, every page
+def test_the_short_guide_is_one_finished_page_in_both_languages():
+    """The short guide (the fallback when the illustrated one is missing): contents, quick start for every role, the life of a task, who does what, slips, words, every page
     and questions; a search box and print; every text also in English."""
     import re
     from operix import help as hp, i18n
     from operix.config import ROLES
-    html = hp.manual_html()
+    html = hp.builtin_html()
     for anchor in ("start", "roles", "flow", "who", "slips", "words", "pages", "faq"):
         assert f"id='{anchor}'" in html and f"href='#{anchor}'" in html
     assert {r for r, _w, _s in hp.ROLES_GUIDE} == set(ROLES.values())
@@ -74,7 +74,42 @@ def test_the_guide_is_one_finished_page_in_both_languages():
     try:
         missing = [x for x in texts if re.search(r"[çğıöşüÇĞİÖŞÜ]", x) and i18n.t(x) == x]
         assert missing == []
-        en = hp.manual_html()
+        en = hp.builtin_html()
         assert "The life of a task" in en and "Who does what" in en and "lang='en'" in en
     finally:
         i18n.install("tr")
+
+
+def test_the_illustrated_guide_is_built_from_its_source_in_both_languages(monkeypatch):
+    """docs/USER_GUIDE.<lang>.html is what tools/guide_build.py makes of the Markdown and the screenshots (rebuild it
+    after changing either); both languages have the same chapters, groups and pictures, each language its own
+    screenshots; the program serves the guide of its language and falls back to the short guide."""
+    import re
+    from operix import help as hp, i18n
+    root = Path(__file__).resolve().parents[1]
+    monkeypatch.syspath_prepend(str(root / "tools"))
+    import guide_build as gb
+    shape = {}
+    for lang in ("tr", "en"):
+        built = gb.build(lang)
+        assert (root / "docs" / f"USER_GUIDE.{lang}.html").read_text(encoding="utf-8") == built, \
+            f"USER_GUIDE.{lang}.html is out of date: run python tools/guide_build.py"
+        assert "id='q'" in built and "window.print" in built and "@media print" in built
+        assert "src='http" not in built and "<link" not in built           # one file: nothing from the network
+        source = (root / "docs" / f"USER_GUIDE.{lang}.md").read_text(encoding="utf-8")
+        pictures = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", source)
+        assert pictures and all(p.startswith(f"guide/{lang}/") for p in pictures)
+        chapters = gb.parse(source)["chapters"]
+        assert [c["num"] for c in chapters] == list(range(1, len(chapters) + 1))   # numbered with no gap
+        groups = [c["group"] for c in chapters]
+        breaks = [i for i in range(len(groups)) if i == 0 or groups[i] != groups[i - 1]]
+        shape[lang] = (len(chapters), breaks, [Path(p).name for p in pictures])
+    assert shape["tr"] == shape["en"]
+    assert hp.manual_html() == (root / "docs" / "USER_GUIDE.tr.html").read_text(encoding="utf-8")
+    i18n.install("en")
+    try:
+        assert "lang='en'" in hp.manual_html()
+    finally:
+        i18n.install("tr")
+    monkeypatch.setattr(hp, "guide_file", lambda lang=None: root / "docs" / "missing" / "USER_GUIDE.tr.html")
+    assert hp.manual_html() == hp.builtin_html()

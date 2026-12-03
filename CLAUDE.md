@@ -14,6 +14,7 @@ $PY tools/web_meta.py                         # regenerate operix/web/static/met
 $PY tools/web_screens.py [pages] [--phone]    # web UI screenshots (headless Edge, invented sample data)
 $PY tools/desktop_screens.py [pages] [--theme dark] # desktop page screenshots (offscreen Qt, invented sample data)
 $PY tools/i18n_extract.py [--unused|--prune]  # Turkish texts without English / dictionary entries nobody uses
+$PY tools/guide_screens.py && $PY tools/guide_build.py  # user guide pictures, then docs/USER_GUIDE.{tr,en}.html (a test checks freshness)
 "/c/Program Files/Git/cmd/git.exe" ...        # git (not on PATH)
 ```
 No installer yet (planned: own AppId, own signing keys — never the warehouse app's).

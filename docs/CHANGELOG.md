@@ -32,6 +32,15 @@ Newest first. "Schema N" means the database is upgraded to version N automatical
   moves them on), who does what, every slip and its reason, a glossary, every page's help and frequent questions,
   with a search box and print / PDF; in English when the program is. The desktop opens it in the browser, the web at
   the same address as before. The page help of Panelim, the dashboard and the task list is up to date.
+- **Illustrated user guide** for staff, managers and the system administrator, in Turkish and English: 24 chapters
+  in five groups (for everyone, for the people doing the work, for managers, for the system administrator, help)
+  with 35 screenshots — a quick start with five golden rules and a menu map, a lesson that follows one task from
+  opening to approval, the states, dates, work days and delay codes, every dialog of the task card, approvals,
+  reports, first setup, Excel import, backup / email / web, a manager checklist, common messages, shortcuts and a
+  glossary. One self-contained file with a sidebar, section search, light / dark theme and print / PDF; the desktop
+  and the web open it, the short guide stays as a fallback.
+- Fixed: the request dialog of the task card could not be saved. English UI: "Cancel task" (was "Cancel order"),
+  "— no owner —", "— no category —", weekday names on My panel, "1 work day" in the singular.
 - **No loose ends in the workflow:**
   - reopening a task whose deadline passed asks for a new deadline (the reopening reason is its reason; the first
     deadline stays), the owner is notified, and a task cancelled before it started comes back as planned;

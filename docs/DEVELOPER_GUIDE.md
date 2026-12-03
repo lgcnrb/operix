@@ -23,7 +23,7 @@ operix/
   models.py                tables
   seal.py                  history / audit-log seal
   fmt.py                   Turkish number / date / rate formats
-  help.py                  page help (ⓘ) and the short guide — shown on the web too
+  help.py                  page help (ⓘ); serves docs/USER_GUIDE.<lang>.html (the short guide as fallback)
   i18n.py, i18n_en*.py     Turkish UI, English dictionary
   services/
     tasks.py               THE task rules: flow, who, facts, history, notifications, attachments, summaries
@@ -38,7 +38,8 @@ operix/
     pages/                 dashboard, tasks, calendar, reports, departments, picklists, users, settings, …
     background.py          background jobs, tray, single instance, app controller
   web/                     server.py, tls.py, static/ (app.js shell, pages.js, settings.js, meta.js generated)
-tools/                     web_meta.py, web_screens.py, desktop_screens.py, i18n_check.py, i18n_extract.py
+tools/                     web_meta.py, web_screens.py, desktop_screens.py, i18n_check.py, i18n_extract.py,
+                           guide_screens.py + guide_build.py (the illustrated user guide)
 tests/
 ```
 
@@ -74,7 +75,13 @@ desktop bell, the web bell and the personal email pick it up.
 `tools/desktop_screens.py` and `tools/web_screens.py` take screenshots with invented sample data (offscreen Qt /
 headless Edge) — look at both themes and the phone size after a UI change.
 
+## User guide
+
+Edit `docs/USER_GUIDE.tr.md` and `docs/USER_GUIDE.en.md` together (same chapters, same pictures), then run
+`python tools/guide_build.py`. When the screens change, run `python tools/guide_screens.py` first (invented sample
+data in a temporary folder, light theme). `tests/test_guide.py` fails while the HTML is out of date.
+
 ## Packaging
 
 Not set up yet. When it is: a separate installer with its own AppId, executable name and signing / seal keys — never
-the warehouse app's.
+the warehouse app's. Ship `docs/USER_GUIDE.*.html` (the guide the app opens).

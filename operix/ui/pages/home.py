@@ -14,6 +14,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from ... import fmt
+from ...i18n import t as tr_
 from ...models import Task
 from ...services import tasks, todo
 from ..base import Page
@@ -182,7 +183,7 @@ class HomePage(Page):
         self.kpis["new"].set(fmt.num(c["new"]), "henüz açmadınız" if c["new"] else "yeni iş yok",
                              "primary" if c["new"] else "muted")
         days = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]
-        self.week_bars.set_data([(f"{days[i]} {fmt.day(d['week_start'] + timedelta(days=i))[:5]}", float(n))
+        self.week_bars.set_data([(f"{tr_(days[i])} {fmt.day(d['week_start'] + timedelta(days=i))[:5]}", float(n))
                                  for i, n in enumerate(d["week"])])
         st = d["status"]
         tone = lambda k: T.tone(k)[0]

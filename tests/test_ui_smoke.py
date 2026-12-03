@@ -509,3 +509,14 @@ def test_home_panel_shows_a_new_task_and_opens_it(tmp_path, monkeypatch):
         m.close()
     finally:
         eng.dispose()
+
+
+def test_every_task_dialog_can_save():
+    """Every dialog with an OK button has its save() (the request dialog had none: 'Talep' crashed on opening)."""
+    import inspect
+    from operix.ui import task_dialogs as td
+    found = [c for _n, c in inspect.getmembers(td, inspect.isclass)
+             if issubclass(c, (td._Dialog, td.AskDialog)) and c not in (td._Dialog,) and c.__module__ == td.__name__]
+    assert td.RequestDialog in found and len(found) >= 8
+    assert all(callable(getattr(c, "save", None)) for c in found), [c.__name__ for c in found
+                                                                      if not hasattr(c, "save")]

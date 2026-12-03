@@ -445,7 +445,7 @@ Not (isteğe bağlı) || Note (optional)
 {} kaydedildi || {} saved
 girişte || in receiving
 ana || main
-İptal et || Cancel order
+İptal et || Cancel task
 kapatılsın || be closed
 {} {} mı? || Should {} {}?
 kapatıldı || closed
@@ -1248,6 +1248,8 @@ Yazımı düzelt || Correct the spelling
 — atanmasın — || — no owner —
 — hat / bölge seçilmedi — || — no line / area chosen —
 — hat / bölge yok — || — no line / area —
+— sorumlu yok — || — no owner —
+— kategori yok — || — no category —
 Hat / bölge || Line / area
 Hatlar / bölgeler || Lines / areas
 Yeni hat / bölge || New line / area

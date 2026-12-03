@@ -629,6 +629,14 @@ class RequestDialog(_Dialog):
             w.setVisible(on)
             self.form.labelForField(w).setVisible(on)
 
+    def save(self):
+        k = self.kind.currentData()
+        if k in ("PART", "SERVICE") and len(self.what.text().strip()) < 2:
+            return self.fail("Ne gerektiğini kısaca yazın")
+        if len(self.reason.toPlainText().strip()) < 3:
+            return self.fail("Talebin gerekçesini yazın")
+        self.accept()
+
     def values(self) -> tuple[str, str, str]:
         k = self.kind.currentData()
         value = (_pydate(self.due.date()).isoformat() if k in ("DUE", "STOP") else

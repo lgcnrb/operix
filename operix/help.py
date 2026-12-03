@@ -330,9 +330,25 @@ def _cell(v: str) -> str:
     return f"<td class='c part'>{escape(tr(v))}</td>"
 
 
+def guide_file(lang: str | None = None):
+    """The illustrated user guide of a language: docs/USER_GUIDE.<lang>.html, built by tools/guide_build.py from
+    docs/USER_GUIDE.<lang>.md and the screenshots of tools/guide_screens.py."""
+    from . import i18n
+    return app_base() / "docs" / f"USER_GUIDE.{'en' if (lang or i18n.LANG) == 'en' else 'tr'}.html"
+
+
 def manual_html() -> str:
-    """The user guide: cover, contents, quick start per role, the life of a task, who does what, slips and reasons,
-    the words, every page's help, questions — one HTML page (desktop: opened in the browser; web: /api/guide).
+    """The user guide in the program's language (desktop: opened in the browser; web: /api/guide): the illustrated
+    guide when it is there, otherwise the short guide built here."""
+    try:
+        return guide_file().read_text(encoding="utf-8")
+    except OSError:
+        return builtin_html()
+
+
+def builtin_html() -> str:
+    """The short guide: cover, contents, quick start per role, the life of a task, who does what, slips and reasons,
+    the words, every page's help, questions — one HTML page, the fallback when the illustrated guide is missing.
     Every text goes through the translation (the guide is in English when the program is)."""
     from . import i18n
     e = lambda x: escape(tr(x))

@@ -88,7 +88,7 @@ def _pattern(s: str, depth: int) -> str | None:
             continue                     # a one-line pattern must not swallow the next lines: those are translated line by line
         if m:
             args = [_tr(a, depth + 1) for a in m.groups()]
-            return _fill(dst, args)
+            return re.sub(r"(?<![\d.,])1 work days\b", "1 work day", _fill(dst, args))   # English singular
     return None
 
 
