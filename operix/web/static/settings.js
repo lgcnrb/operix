@@ -8,7 +8,9 @@ Object.assign(L, {
   notifySettings: "Bildirim ve arka plan", supportSettings: "Destek", aboutSettings: "Hakkında",
   myAccount: "Hesabım", myPassword: "Parolamı değiştir", appearance: "Görünüm", themeName: "Tema",
   accentName: "Vurgu rengi", companyName: "Firma adı", dueSoonName: "Yaklaşan iş uyarısı",
-  daysBefore: "gün önce", idleName: "Oturum zaman aşımı", minutes: "dk", stockChecks: "Veri tutarlılığı",
+  daysBefore: "iş günü önce", workWeek: "Çalışma günleri", holidaysName: "Tatil günleri (iş günü sayılmaz)",
+  holidaysPh: "Her satıra bir tarih: 01.01.2027", escalateName: "Birim yöneticisine gecikme uyarısı",
+  escalateTopName: "Üst yönetime gecikme uyarısı", lateWorkDays: "iş günü gecikince (0 = kapalı)", idleName: "Oturum zaman aşımı", minutes: "dk", stockChecks: "Veri tutarlılığı",
   backupName: "Yedek al", manualBackup: "Yedek sunucudaki backups/manual klasörüne kaydedilir.",
   weeklyReport: "Haftalık Excel raporu", reportDay: "Gönderim günü", enabled: "Açık", disabled: "Kapalı",
   mon: "Pazartesi", tue: "Salı", wed: "Çarşamba", thu: "Perşembe", fri: "Cuma", sat: "Cumartesi", sun: "Pazar",
@@ -77,6 +79,10 @@ ROUTES.settings = async (root, section = "general", sub = "") => {
     });
     body.append(setting("companyName", "company_name", inp("text", d.company_name, { maxlength: 60 })),
       setting("dueSoonName", "due_soon_days", inp("number", d.due_soon_days, { min: 0, max: 30, required: true }), t("daysBefore")),
+      setting("workWeek", "work_week", sel(d.work_weeks.map(([k, v]) => [k, tr(v)]), d.work_week)),
+      setting("holidaysName", "holidays", h("textarea", { rows: 4, placeholder: t("holidaysPh"), text: d.holidays })),
+      setting("escalateName", "escalate_days", inp("number", d.escalate_days, { min: 0, max: 60, required: true }), t("lateWorkDays")),
+      setting("escalateTopName", "escalate_top_days", inp("number", d.escalate_top_days, { min: 0, max: 120, required: true }), t("lateWorkDays")),
       setting("idleName", "session_idle_min", inp("number", d.session_idle_min, { min: 0, max: 480, required: true }), t("minutes")),
       card(t("stockChecks"), "", [consistency]));
   } else if (section === "data") {

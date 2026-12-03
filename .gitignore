@@ -56,3 +56,5 @@ desktop.ini
 *.xlsx
 *.xlsm
 *.xls
+docs/Ekipman_*.md
+docs/*.png

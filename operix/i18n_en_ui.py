@@ -179,7 +179,7 @@ Say || Count
 Geçmiş || History
 Onay bekleyenler || Pending approval
 No || No.
-Tür || Type
+Tür || Kind
 {} onay bekliyor || {} awaiting approval
 {} düzeltildi || {} corrected
 {} gün gecikti || {} days overdue
@@ -561,7 +561,7 @@ Yedek kullanılamaz: {} || Backup cannot be used: {}
 Geri yükleme başarısız: {} || Restore failed: {}
 henüz yok || none yet
 E-posta ayarı || Email setting
-açık || on
+açık || open
 kapalı || off
 Kaydedildi || Saved
 {}: {} satır || {}: {} rows
@@ -1350,4 +1350,326 @@ Birimi seçin; sağda hatları / bölgeleri görünür (örn. Hat 1, Pres hattı
 Yeni hat / bölge bu birime eklenir. Hiçbir birime bağlı olmayan hat tüm birimlerde ortak kullanılır. Çıkarmak işlere dokunmaz. || A new line / area is added to this unit. A line linked to no unit is shared by all units. Removing it does not touch the tasks.
 Yalnız kendi biriminizin hatlarını / bölgelerini değiştirebilirsiniz || You can only change the lines / areas of your own unit
 Hat - bölge || Line - area
+Plan onayı bekliyor || Waiting for plan approval
+Askıda || Suspended
+Beklemede || On hold
+Yüksek || High
+Düşük || Low
+Kalıcı çözüm || Permanent solution
+Geçici çözüm || Temporary solution
+Yedek parça eksikliği || Spare part shortage
+Satın alma süreci || Purchasing process
+Tedarikçi teslimatı || Supplier delivery
+Teknik servis || Technical service
+Yönetim / bütçe onayı || Management / budget approval
+Personel yetersizliği || Staff shortage
+İş yoğunluğu || Workload
+Üretim duruşu beklenmesi || Waiting for a production stop
+Teknik çözüm bulunamaması || No technical solution found
+Yetersiz termin planlaması || Insufficient deadline planning
+Öncelik değişikliği || Priority change
+Başka işe / birime bağımlılık || Dependency on another task / unit
+Teknik bilgi / doküman eksikliği || Missing technical information / documents
+Takip eksikliği || Lack of follow-up
+Kapsam değişikliği || Scope change
+İç (ekip içi) || Internal (within the team)
+Dış (tedarikçi, başka birim…) || External (supplier, another unit…)
+Termin değişikliği || Deadline change
+İş devri || Task transfer
+Makine / ekipman || Machine / equipment
+Talep eden || Requested by
+Sonraki aksiyon || Next action
+Takip tarihi || Follow-up date
+Kapanış onayı || Closing approval
+Plan onaylandı || Plan approved
+Bekletildi || Put on hold
+Askıya alındı || Suspended
+Devam ettirildi || Resumed
+Gecikme kaydı || Delay record
+Talep || Request
+Talep kararı || Request decision
+Termin || Deadline
+Termin yaklaşıyor || Deadline approaching
+Plan onayı bekleyen iş || Task waiting for plan approval
+Planınız onaylandı || Your plan was approved
+İş beklemeye alındı || Task put on hold
+İş askıya alındı || Task suspended
+Karar bekleyen talep || Request waiting for a decision
+Talebiniz karara bağlandı || Your request was decided
+Gecikme uyarısı (yönetici) || Delay alert (manager)
+Gecikme nedeni eksik || Delay reason missing
+Takip tarihi geçti || Follow-up date passed
+#{} {} · {} önerdi · termin {} || #{} {} · proposed by {} · deadline {}
+Bu iş siz açtıktan sonra başka biri tarafından değiştirildi. Kartı yenileyip son hâline göre tekrar deneyin. || Someone else changed this task after you opened it. Reload the card and try again on its latest state.
+{} bulunamadı || {} not found
+Termin girilmeli (gecikme buna göre hesaplanır) || A deadline is required (the delay is computed from it)
+Yalnız plan onayı bekleyen bir iş onaylanabilir || Only a task waiting for plan approval can be approved
+Bu işin planını onaylama yetkiniz yok || You may not approve the plan of this task
+Termin girilmeden plan onaylanamaz || A plan without a deadline cannot be approved
+Termin boş bırakılamaz || The deadline cannot be empty
+Termin değişikliğinin nedenini yazın (ilk termin geçmişte kalır) || Write the reason for the deadline change (the first deadline stays in the history)
+{} ileri bir tarih olamaz || {} cannot be a future date
+Takip bilgisini yalnız sorumlusu veya yöneticisi girebilir || Only the owner or a manager can enter the follow-up
+Bu durumdaki işin takibi güncellenemez || The follow-up of a task in this state cannot be updated
+Takip tarihi geçmiş bir gün olamaz || The follow-up date cannot be in the past
+Beklemedeki / askıdaki iş tamamlanamaz; önce devam ettirin || A task on hold / suspended cannot be completed; resume it first
+Yapılan işi / sonucu yazın || Write what was done / the result
+Geçersiz çözüm türü || Invalid solution type
+Bu işi yalnız sorumlusu veya yöneticisi bekletebilir || Only the owner or a manager can put this task on hold
+Yalnız planlanmış veya devam eden iş bekletilebilir || Only a planned or ongoing task can be put on hold
+Bekleme nedenini yazın || Write why it is on hold
+İşi yalnız yöneticisi askıya alabilir || Only its manager can suspend the task
+Bu iş askıya alınamaz || This task cannot be suspended
+Askıya alma nedenini yazın || Write why it is suspended
+Bu işi devam ettirme yetkiniz yok || You may not resume this task
+Yalnız bekleyen veya askıdaki iş devam ettirilir || Only a task on hold or suspended can be resumed
+Engelin nasıl çözüldüğünü yazın || Write how the obstacle was removed
+Gecikme kaydını yalnız sorumlusu veya yöneticisi girebilir || Only the owner or a manager can enter a delay record
+Bu durumdaki iş için gecikme kaydı girilemez || No delay record can be entered for a task in this state
+Gecikme nedenini listeden seçin || Pick the delay reason from the list
+Gecikmenin açıklamasını yazın || Write the explanation of the delay
+Geçersiz gecikme kaynağı || Invalid delay source
+Gecikmeyi gidermek için yapılacak aksiyonu yazın || Write the action that will remove the delay
+Takip tarihini girin || Enter the follow-up date
+Aksiyon sorumlusu || Action owner
+Bu iş için talepte bulunamazsınız || You cannot make a request for this task
+Bu durumdaki iş için talep açılamaz || No request can be opened for a task in this state
+Geçersiz talep türü || Invalid request type
+Talebin gerekçesini yazın || Write the reason for the request
+Yeni termin tarihi geçersiz || The new deadline is invalid
+Yeni termin geçmiş bir gün olamaz || The new deadline cannot be in the past
+İşin devredileceği kişiyi seçin || Choose who the task goes to
+Bu iş için karar bekleyen aynı türde bir talep zaten var || This task already has a request of the same kind waiting for a decision
+Talep bulunamadı || Request not found
+Bu talebi karara bağlama yetkiniz yok || You may not decide this request
+Bu talep zaten karara bağlanmış || This request has already been decided
+Reddetme gerekçesini yazın || Write the reason for the rejection
+İş artık açık değil; talep onaylanamaz || The task is no longer open; the request cannot be approved
+onaylandı || approved
+reddedildi: {} || rejected: {}
+Termin değişti: {} → {}. Neden: {} || Deadline changed: {} → {}. Reason: {}
+İş ilk terminden ({}) sonra bitiyor: gecikme nedenini girin || The task ends after its first deadline ({}): enter the delay reason
+İş ilk terminden ({}) sonra bitiyor: gecikme nedenini girin. || The task ends after its first deadline ({}): enter the delay reason.
+Talep ({}): {} || Request ({}): {}
+#{} {} · {} iş günü gecikti || #{} {} · {} work days overdue
+#{} {} · gecikti || #{} {} · overdue
+#{} {} · gecikme nedenini ve aksiyonu girin || #{} {} · enter the delay reason and action
+#{} {} · {} iş günü gecikmede || #{} {} · {} work days overdue
+#{} {} · {} iş günü gecikmede — yönetim aksiyonu || #{} {} · {} work days overdue — management action
+#{} {} · {} iş günü kaldı || #{} {} · {} work days left
+#{} {} · takip tarihi {} geçti || #{} {} · follow-up date {} passed
+#{} {} · {} talebi || #{} {} · {} request
+#{} {}: {} || #{} {}: {}
+#{} {}: reddedildi — {} || #{} {}: rejected — {}
+#{} {} · termin {} || #{} {} · deadline {}
+Bekleniyor: {} || Waiting for: {}
+{} iş günü gecikti || {} work days overdue
+{} iş günü kaldı || {} work days left
+{} iş günü geç bitti || finished {} work days late
+{} iş günü geç || {} work days late
+{} iş günü || {} work days
+İş günü || Work days
+gecikti || overdue
+geç bitti || finished late
+bilinmiyor || unknown
+ilk termin yok || no first deadline
+#{}: ilk termin yok || #{}: no first deadline
+gerekli || required
+gerekmez || not required
+Tamamlanınca onayıma gelsin || Send it to me for approval when completed
+İşaretli değilse sorumlu 'Tamamlandı' dediğinde iş doğrudan kapanır || If unticked, the task closes as soon as the owner reports it completed
+Termin değiştiyse nedeni (ilk termin geçmişte kalır) || If the deadline changed, the reason (the first deadline stays in the history)
+Planınız birim yöneticisinin onayına gider; onaylanınca termin ilk termin olarak sabitlenir. İş bitince kapanışı da onaylanır. || Your plan goes to the unit manager for approval; once approved, the deadline is fixed as the first deadline. When the task is done, its closing is approved too.
+Termin zorunludur: geçtiği hâlde biten iş kendiliğinden 'Gecikti' olur. Sorumluya atandığı bildirilir. || The deadline is required: a task not finished by it becomes 'Overdue' by itself. The owner is told about the assignment.
+— makine / ekipman yok — || — no machine / equipment —
+Güncelle || Update
+Güncellendi · %{} || Updated · %{}
+İlerleme, yapılanlar ve sıradaki adım. Not eklerseniz işin notlarına yazılır. || Progress, what was done and the next step. A note you add goes to the task's notes.
+Sıradaki adım (örn. Parça montajı ve test) || Next step (e.g. Part assembly and test)
+İşi beklet || Put the task on hold
+Beklet || Put on hold
+İş ilerleyemiyorsa (parça, servis, başka birim…) bekletin. Termin durmaz; bekleme süresi ayrıca kayıtlı kalır. || If the work cannot go on (part, service, another unit…), put it on hold. The deadline does not stop; the waiting time is recorded separately.
+Neden bekliyor (örn. Yedek parça bekleniyor) || Why it waits (e.g. Waiting for a spare part)
+Kimi / neyi bekliyor (örn. Tedarikçi, Satın alma) || Who / what it waits for (e.g. Supplier, Purchasing)
+Beklenen taraf || Waiting for
+Takip || Follow-up
+Gecikme bildir || Report a delay
+Gecikme kendiliğinden görünür; burada nedenini, kaynağını ve ne yapılacağını kaydedersiniz. || The delay shows by itself; here you record its reason, its source and what will be done.
+Gecikme kendiliğinden görünür; burada nedenini, kaynağını ve ne yapılacağını kaydedersiniz. Revize termin hemen uygulanır. || The delay shows by itself; here you record its reason, its source and what will be done. The revised deadline is applied at once.
+Gecikme kendiliğinden görünür; burada nedenini, kaynağını ve ne yapılacağını kaydedersiniz. Revize termin yöneticinin onayına talep olarak gider. || The delay shows by itself; here you record its reason, its source and what will be done. The revised deadline goes to the manager as a request.
+Ne oldu, neden gecikti (zorunlu) || What happened, why it is late (required)
+Hangi birim / tedarikçi || Which unit / supplier
+Etkisi (örn. Hat 1 planlı duruşa kaydı) || Its impact (e.g. Hat 1 moved to the planned stop)
+Gecikmeyi gidermek için ne yapılacak (zorunlu) || What will be done to remove the delay (required)
+— kaynak — || — source —
+Etki || Impact
+Aksiyon || Action
+Revize termin || Revised deadline
+Yeni termin || New deadline
+Yapılacak aksiyonu yazın || Write the action to take
+Yapılan iş, sonuç (zorunlu) || Work done, result (required)
+— çözüm türü — || — solution type —
+Çözüm || Solution
+Gecikme nedeni || Delay reason
+Neden geç bitti (zorunlu) || Why it finished late (required)
+Gecikmenin nedenini yazın || Write the reason for the delay
+İş doğrudan kapanır. || The task closes at once.
+İş doğrudan kapanır. Gerçek bitiş tarihi ve yapılan iş zorunludur. || The task closes at once. The actual end date and the work done are required.
+İş, birim yöneticisinin onayına gider. Gerçek bitiş tarihi ve yapılan iş zorunludur. || The task goes to the unit manager for approval. The actual end date and the work done are required.
+Termin ve sorumlu değişikliğine birim yöneticisi karar verir. Karar verilene kadar iş olduğu gibi kalır. || The unit manager decides on a deadline or owner change. Until then the task stays as it is.
+Yeni sorumlu || New owner
+Gerekçe (zorunlu) || Reason (required)
+Gerekçe || Reason
+Gönder || Send
+Not yazın: ilerleme, sorun… (Enter ile ekle) || Write a note: progress, a problem… (Enter to add)
+Gecikme ve bekleme || Delays and holds
+Gecikme ve bekleme ({}) || Delays and holds ({})
+Talepler || Requests
+Talepler ({}) || Requests ({})
+Talepler ({} açık) || Requests ({} open)
+Gecikme kayıtları || Delay records
+Bekleme ve askı dönemleri || Hold and suspension periods
+Başladı || Started
+Beklenen || Waiting for
+Bitti || Ended
+İsteyen || Requested by
+Karar || Decision
+çözüldü || resolved
+sürüyor || ongoing
+karar bekliyor || waiting for a decision
+reddedildi || rejected
+Reddet || Reject
+Planı onayla || Approve the plan
+İş planlanmış iş olur; termin ilk termin olarak sabitlenir. || The task becomes a planned task; the deadline is fixed as the first deadline.
+Devam ettir || Resume
+İş yeniden 'Devam ediyor' olur; bekleme dönemi kapanır. || The task is 'In progress' again; the hold period ends.
+Engel nasıl çözüldü || How the obstacle was removed
+Askıya al || Suspend
+Yönetici kararıyla durdurulur; ilk termin silinmez, gecikme sayılmaya devam eder. || Stopped by a manager's decision; the first deadline stays and the delay keeps being counted.
+Askıya alma nedeni || Reason for the suspension
+Öneriyi reddet || Reject the proposal
+Reddetme nedeni || Reason for the rejection
+Reddetme gerekçesi || Reason for the rejection
+İş silinmez; nedeniyle birlikte kayıtta kalır. || The task is not deleted; it stays on record with its reason.
+Talebi onayla || Approve the request
+Talebi reddet || Reject the request
+Önce karar bekleyen bir talep seçin || First choose a request waiting for a decision
+Talep onaylandı || Request approved
+Talep reddedildi || Request rejected
+Talep yöneticiye gönderildi || Request sent to the manager
+Öneri reddedildi || Proposal rejected
+İş devam ediyor || The task is going on
+Gecikme kaydedildi || Delay recorded
+İş öner || Propose a task
+Onaya gönder || Send for approval
+Kendi işinizi açın; plan yöneticinin onayına gider || Open your own task; the plan goes to the manager for approval
+İlk termin || First deadline
+Güncel termin || Current deadline
+{} ({} revizyon) || {} ({} revisions)
+Gecikme (ilk termine göre) || Delay (from the first deadline)
+⛔ Termin {} iş günü önce geçti; iş hâlâ bitmedi. || ⛔ The deadline passed {} work days ago; the task is still not done.
+⛔ Termin geçti; iş hâlâ bitmedi. || ⛔ The deadline passed; the task is still not done.
+⛔ Termin {} iş günü önce geçti; iş hâlâ bitmedi. Gecikme nedeni ve aksiyonu girilmedi — 'Gecikme bildir' ile kaydedin. || ⛔ The deadline passed {} work days ago; the task is still not done. The delay reason and action are missing — record them with 'Report a delay'.
+⛔ Termin geçti; iş hâlâ bitmedi. Gecikme nedeni ve aksiyonu girilmedi — 'Gecikme bildir' ile kaydedin. || ⛔ The deadline passed; the task is still not done. The delay reason and action are missing — record them with 'Report a delay'.
+Bu iş önerildi; birim yöneticisinin plan onayını bekliyor. || This task was proposed; it waits for the unit manager's plan approval.
+Takip tarihi ({}) geçti; durumu güncelleyin. || The follow-up date ({}) passed; update the status.
+Termine {} iş günü kaldı. || {} work days left to the deadline.
+{}: {} · bekleniyor: {} || {}: {} · waiting for: {}
+Öncelikli işlerim || My priority tasks
+Önce yapılacaklar: gecikme nedeni eksik, takibi gelen, geciken, bugün biten, yeni · satıra tıklayınca iş açılır || What to do first: delay reason missing, follow-up due, overdue, due today, new · click a row to open the task
+Bu haftaki iş yoğunluğum || My workload this week
+Termini bu hafta olan açık işlerim, güne göre || My open tasks due this week, by day
+İşlerimin durum dağılımı || My tasks by state
+Bana atanan bütün işler || All tasks assigned to me
+bu hafta {} iş || {} tasks this week
+{} devam ediyor || {} going on
+bana atanan || assigned to me
+Açık işlerim || My open tasks
+Bugünkü termin || Due today
+Bekleyen || On hold
+Kararımı bekleyen || Waiting for my decision
+Kararımı bekleyenler || Waiting for my decision
+Plan onayı, kapanış onayı ve talepler || Plan approvals, closing approvals and requests
+Kararınızı bekleyen bir şey yok. ✓ || Nothing waits for your decision. ✓
+{} önerdi · termin {} || proposed by {} · deadline {}
+{} işte neden eksik || reason missing on {} tasks
+termin geçti || deadline passed
+beklemede / askıda || on hold / suspended
+kapanış onayı || closing approval
+plan onayı || plan approval
+plan onayında || in plan approval
+neden eksik || reason missing
+takip geçti || follow-up passed
+{} · sıradaki: {} || {} · next: {}
+sıradaki: || next:
+Yüksek + kritik || High + critical
+Yüksek / kritik || High / critical
+Yüksek / kritik (açık) || High / critical (open)
+İlk termin başarısı || First-deadline success
+{} iş günü gecikti · neden yok || {} work days overdue · no reason
+gecikti · neden yok || overdue · no reason
+Pzt,Sal,Çar,Per,Cum,Cmt,Paz || Mon,Tue,Wed,Thu,Fri,Sat,Sun
+Pzt || Mon
+Sal || Tue
+Çar || Wed
+Per || Thu
+Cum || Fri
+Cmt || Sat
+Paz || Sun
+Süreler ve gecikmeler iş günüyle sayılır. Termine bu kadar iş günü kalan açık işler 'Yaklaşan' sayılır; geciken iş belirtilen iş günü sayısında birim yöneticisine, sonra üst yönetime bildirilir (0 = kapalı). || Durations and delays are counted in work days. Open tasks this many work days before their deadline count as 'Due soon'; an overdue task is reported to the unit manager, then to top management, after the given number of work days (0 = off).
+İş kuralları kaydedildi || Task rules saved
+Yöneticiye || To the manager
+Üst yönetime || To top management
+Çalışma günleri || Work days
+Pazartesi – Cuma || Monday – Friday
+Pazartesi – Cumartesi || Monday – Saturday
+Her gün || Every day
+Tatil günleri — her satıra bir tarih: 01.01.2027 || Holidays — one date per line: 01.01.2027
+{} iş günü önce || {} work days before
+iş günü önce || work days before
+iş kuralları: yaklaşan {} iş günü, uyarı {}/{} iş günü, çalışma günleri {}, {} tatil günü || task rules: due soon {} work days, alerts {}/{} work days, work days {}, {} holidays
+Tatil günleri (iş günü sayılmaz) || Holidays (not work days)
+Her satıra bir tarih: 01.01.2027 || One date per line: 01.01.2027
+Birim yöneticisine gecikme uyarısı || Delay alert to the unit manager
+Üst yönetime gecikme uyarısı || Delay alert to top management
+iş günü gecikince (0 = kapalı) || work days late (0 = off)
+Tarih okunamadı: {} (gg.aa.yyyy yazın) || Date not readable: {} (write dd.mm.yyyy)
+Gecikme kaydı yok. || No delay record.
+Bekleme dönemi yok. || No hold period.
+Talep yok. || No request.
+Açıklamayı yazın || Write the explanation
+Kendi işini önerme (yönetici onayıyla) || Proposing one's own task (with manager approval)
+Kendisine atanan işleri görür; başlatır, bekletir, gecikme bildirir, tamamlandı bildirir. Kendi işini önerir; plan ve kapanış birim yöneticisinin onayına gider. || Sees the tasks assigned to them; starts them, puts them on hold, reports delays and completion. Proposes their own tasks; the plan and the closing go to the unit manager for approval.
+Düşük,Normal,Yüksek,Kritik || Low,Normal,High,Critical
+Öncelikli → Yüksek || Öncelikli → High
+İlk termin güncel terminden sonra; ilk termin olarak güncel termin alındı || The first deadline is after the current one; the current deadline was taken as the first
+Excel'de termin revize edilmiş || The deadline was revised in Excel
+Excel'de tamamlanmış ({}) || Completed in Excel ({})
+Excel'den aktarıldı; gecikme nedeni dosyada yok || Imported from Excel; the delay reason is not in the file
+Gecikme nedeni Excel'de yok || Delay reason not in Excel
+Excel'de 'Tamamlandı' ama bitiş tarihi yok || 'Completed' in Excel but no end date
+{}. satır ({}): {} — hiçbir satır aktarılmadı || Row {} ({}): {} — no row was imported
+'Tamamlandı' ama bitiş tarihi yok → Devam ediyor; veri kalitesi listesinde görünür, sorumlusu gerçek tarihle kapatır || 'Completed' but no end date → In progress; it shows in the data quality list, the owner closes it with the real date
+Plan süresi (iş günü) || Planned duration (work days)
+Gerçek süre (iş günü) || Actual duration (work days)
+Sapma (iş günü) || Variance (work days)
+Gecikme (iş günü) || Delay (work days)
+Sapma || Variance
+İş önerildi: #{} · yönetici onayına gitti || Task proposed: #{} · sent for the manager's approval
+Termin ve gecikme || Deadlines and delays
+İlk termin iş atanınca sabitlenir, değişmez; güncel termin yalnız nedeni yazılarak değiştirilir (personel talep eder, yönetici karar verir). Termini geçen iş kendiliğinden 'Gecikti' olur; nedeni, kaynağı, aksiyonu ve takip tarihi 'Gecikme bildir' ile kaydedilir. İlk terminden sonra biten işte gecikme nedeni zorunludur. Bütün süreler iş günüyle sayılır (Ayarlar → İş kuralları). || The first deadline is fixed when the task is assigned and never changes; the current deadline changes only with a written reason (staff ask, a manager decides). A task past its deadline becomes 'Overdue' by itself; its reason, source, action and follow-up date are recorded with 'Report a delay'. A task finished after its first deadline needs a delay reason. Every duration is counted in work days (Settings → Task rules).
+1) Yönetici işi açar: tanım, birim, sorumlu, öncelik, termin; kapanışın onayına gelip gelmeyeceğini seçer. Personel kendi işini önerebilir; planı yöneticinin onayına gider. 2) Sorumlu işi başlatır, 'Güncelle' ile ilerlemesini, sıradaki adımı ve takip tarihini girer; ilerleyemiyorsa 'Beklet' der. 3) Bitirince gerçek bitiş tarihi ve yapılan işle 'Tamamlandı' der. 4) Birim yöneticisi onaylar ya da nedenini yazarak geri gönderir. 5) Onaylanan iş raporlara ve arşive geçer. || 1) A manager opens the task: description, unit, owner, priority, deadline; and chooses whether its closing comes to them for approval. Staff can propose their own task; its plan goes to the manager for approval. 2) The owner starts it and enters progress, the next step and the follow-up date with 'Update'; if the work cannot go on, 'Put on hold'. 3) When done, 'Completed' with the actual end date and the work done. 4) The unit manager approves it or sends it back with a reason. 5) The approved task goes to the reports and the archive.
+Program bu sayfayla açılır ve yalnız sizi ilgilendirenleri gösterir: açık, tamamlanan, geciken, bugün biten, bekleyen ve yeni işleriniz; önce yapılacaklar sırasıyla işleriniz (gecikme nedeni eksik, takibi gelen, geciken, bugün biten, yeni); bu haftaki yoğunluğunuz ve okunmamış bildirimleriniz. || The app opens on this page and shows only what concerns you: your open, completed, overdue, due today, on hold and new tasks; your tasks in the order to do them (delay reason missing, follow-up due, overdue, due today, new); your workload this week and your unread notifications.
+'Atadığım işler' başkasına verdiğiniz açık işleri ve kişinin işi görüp görmediğini gösterir; 'Kararımı bekleyenler' plan onayı, kapanış onayı ve termin / devir taleplerini gösterir. || 'Tasks I assigned' shows the open tasks you gave to others and whether the person has seen them; 'Waiting for my decision' shows plan approvals, closing approvals and deadline / transfer requests.
+Toplam, tamamlanan, devam eden, geciken, iptal edilen ve yüksek / kritik iş sayıları. Karta tıklayınca o işlerin listesi açılır. Toplam = tamamlanan + devam eden + geciken + iptal + öneri. || Total, completed, ongoing, overdue, cancelled and high / critical task counts. A click on a card opens the list of those tasks. Total = completed + ongoing + overdue + cancelled + proposals.
+Tamamlanma oranı tamamlanan ÷ (tamamlanan + açık) işlerdir; iptal ayrı. İlk termin başarısı biten işlerin yüzde kaçının İLK terminde ya da önce bittiğidir: termin revizyonu bu oranı iyileştirmez. Hiç iş yoksa '—' görünür. || Completion rate = completed ÷ (completed + open) tasks; cancelled apart. First-deadline success is the share of finished tasks done by their FIRST deadline or earlier: a deadline revision never improves it. With no tasks '—' is shown.
+Üstteki sekmeler: Açık, Bana atanan, Geciken, Yaklaşan, Beklemede, Onay bekleyen (kapanış ve plan onayı), Tamamlanan, İptal, Tümü. Birim, hat, sorumlu, öncelik ve kategori ile daraltabilir, arama kutusuna iş no, makine veya kelime yazabilirsiniz. || The tabs at the top: Open, Assigned to me, Overdue, Due soon, On hold, Waiting for approval (closing and plan approval), Completed, Cancelled, All. Narrow by unit, line, owner, priority and category, or type a task no, machine or word in the search box.
+Yönetici: 'Yeni iş' — tanım, birim, sorumlu, talep eden, öncelik (düşük / normal / yüksek / kritik), hat, makine, kategori, plan başlangıcı ve termin; 'Tamamlanınca onayıma gelsin' kutusuyla kapanış onayını seçer. Personel: 'İş öner' — plan ve kapanış birim yöneticisinin onayına gider. || Manager: 'New task' — description, unit, owner, requester, priority (low / normal / high / critical), line, machine, category, plan start and deadline; the 'Send it to me for approval when completed' box chooses closing approval. Staff: 'Propose a task' — the plan and the closing go to the unit manager for approval.
+Satıra çift tıklayın: ilk ve güncel termin, süreler (iş günü), sıradaki adım, gecikme kayıtları, bekleme dönemleri, talepler, notlar, dosyalar ve değişiklik geçmişi. Yalnız yapabileceğiniz işlemlerin düğmeleri görünür: Planı onayla, Başlat, Güncelle, Beklet, Devam ettir, Gecikme bildir, Talep, Tamamlandı, Onayla, Geri gönder, Askıya al, İptal, Yeniden aç. || Double-click a row: first and current deadline, durations (work days), the next step, delay records, hold periods, requests, notes, files and the change history. Only the buttons of what you may do are shown: Approve the plan, Start, Update, Put on hold, Resume, Report a delay, Request, Completed, Approve, Send back, Suspend, Cancel, Reopen.
+Aynı anda düzenleme || Editing at the same time
+Siz kartı açtıktan sonra başka biri işi değiştirdiyse kaydınız reddedilir ve kart en son hâliyle yenilenir; kimsenin değişikliği sessizce kaybolmaz. || If someone else changed the task after you opened the card, your save is refused and the card reloads its latest state; nobody's change is silently lost.
+Her birim / kişi için toplam, tamamlanan, açık (başlanmamış, devam eden, bekleyen, geciken), yüksek / kritik açık iş; tamamlanma ve ilk termin başarısı, ortalama verilen termin ve sonuçlandırma süresi (iş günü). İş sayısı performans puanı değildir. || For every unit / person: total, completed, open (not started, ongoing, on hold, overdue), open high / critical tasks; completion and first-deadline success, average given time and time to finish (work days). Task counts are not a performance score.
+Biten her işin planlanan süresi, gerçekleşen süresi ve aradaki fark (sapma) ayrı ayrı, iş günüyle hesaplanır. || The planned duration, the actual duration and their difference (variance) of every finished task are computed separately, in work days.
+Görünüm ve dil, iş kuralları (çalışma günleri, tatiller, yaklaşan iş ve gecikme uyarıları), yedekleme ve geri yükleme, e-posta bildirimleri, arka planda çalışma, web sunucusu, destek. || Appearance and language, task rules (work days, holidays, due-soon and delay alerts), backup and restore, email notifications, running in the background, web server, support.
+Kapanış || Closing
 """

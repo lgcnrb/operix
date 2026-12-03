@@ -55,8 +55,12 @@ def field_of(header) -> str | None:
         return "actual_end"
     if "gercek" in k:                                               # actual start / duration: OPERIX records them
         return None
+    if "ilk" in k and "termin" in k:
+        return "first_due"
     if "bitis" in k or "termin" in k:
         return "plan_end"
+    if "makine" in k or "ekipman" in k:
+        return "machine"
     if "baslangic" in k or "baslama" in k:
         return "plan_start"
     if "kritik" in k or "oncelik" in k:
@@ -95,11 +99,15 @@ def _text(v) -> str:
 
 
 def _priority(v) -> str:
+    """The four classes of the standard; the old 'Öncelikli' becomes 'Yüksek' (shown in the preview, the user
+    accepts it by importing)."""
     k = key(_text(v))
     if "kritik" in k or "acil" in k:
         return "CRITICAL"
     if "oncelik" in k or "yuksek" in k or k == "high":
         return "HIGH"
+    if "dusuk" in k or k == "low":
+        return "LOW"
     return "NORMAL"
 
 
@@ -116,6 +124,10 @@ class Row:
     notes: str
     category: str
     place: str
+    first_due: date | None = None               # an 'İlk termin' column (the plan end is then the current deadline)
+    machine: str = ""
+    priority_text: str = ""
+    quality: str = ""                           # a finding kept on the task (data quality list)
     target: str = tasks.PLANNED
     include: bool = True
     notes_out: list[tuple[str, str]] = field(default_factory=list)   # (level ok|warn|skip, text)
@@ -189,7 +201,9 @@ def read(s: Session, who: dict, path: str | Path, name: str | None = None) -> Pr
                             plan_end=_date(v.get("plan_end")), actual_end=_date(v.get("actual_end")),
                             priority=_priority(v.get("priority")), status_text=_text(v.get("status")),
                             owner_code=_text(v.get("owner")), notes=str(v.get("notes") or "").strip(),
-                            category=_text(v.get("category")), place=_text(v.get("place"))))
+                            category=_text(v.get("category")), place=_text(v.get("place")),
+                            first_due=_date(v.get("first_due")), machine=_text(v.get("machine")),
+                            priority_text=_text(v.get("priority"))))
         columns = {f: _text(headers[c]) for c, f in cols.items()}
         sheet = ws.title
     finally:
@@ -237,8 +251,9 @@ def _decide(r: Row, today: date | None = None):
         r.notes_out.append(("warn", "Gerçek bitiş ileri bir tarih; Devam ediyor olarak aktarılır"))
     elif "tamam" in st:
         r.target = tasks.IN_PROGRESS
-        r.notes_out.append(("warn", "'Tamamlandı' ama bitiş tarihi yok → Devam ediyor; sorumlusu gerçek tarihle "
-                                    "kapatır"))
+        r.quality = "Excel'de 'Tamamlandı' ama bitiş tarihi yok"
+        r.notes_out.append(("warn", "'Tamamlandı' ama bitiş tarihi yok → Devam ediyor; veri kalitesi listesinde "
+                                    "görünür, sorumlusu gerçek tarihle kapatır"))
     elif "devam" in st or "gecik" in st:
         r.target = tasks.IN_PROGRESS
     else:
@@ -252,6 +267,11 @@ def _decide(r: Row, today: date | None = None):
         r.notes_out.append(("ok", f"{(today - r.plan_end).days} gün gecikmiş"))
     if r.target == tasks.DONE and r.plan_start and r.actual_end < r.plan_start:
         r.notes_out.append(("warn", "Gerçek bitiş başlangıçtan önce; başlangıç bitiş günü sayıldı"))
+    if "oncelik" in key(r.priority_text):
+        r.notes_out.append(("ok", "Öncelikli → Yüksek"))
+    if r.first_due and r.plan_end and r.first_due > r.plan_end:
+        r.notes_out.append(("warn", "İlk termin güncel terminden sonra; ilk termin olarak güncel termin alındı"))
+        r.first_due = None
     if not r.owner_code:
         r.notes_out.append(("warn", "Sorumlu yok"))
 
@@ -277,51 +297,64 @@ def _suggest_owners(s: Session, rows: list[Row]) -> dict[str, int | None]:
 
 def apply(s: Session, who: dict, preview: Preview, owners: dict[str, int | None],
           department_id: int | None = None, place: str = "") -> dict:
-    """Imports the included rows (preview rows as the user left them). Returns {imported, by_target, errors}."""
+    """Imports the included rows (preview rows as the user left them), all or nothing: an error in any row raises
+    and the caller's transaction leaves no partial import (the standard's §20.2). Old start dates are plans, never
+    taken as the real start; a late finish without a reason in the file gets 'G16 Diğer' and a data-quality note.
+    Returns {imported, by_target, errors: []}."""
     u = tasks.actor(s, who)
     if not can(u.role, "task_create"):
         raise ImportError_("İş aktarma yetkiniz yok")
     for r in preview.rows:
         if r.include and r.plan_start and r.plan_end < r.plan_start:
             raise ImportError_(f"{r.line}. satır: plan bitişi başlangıçtan önce olamaz")
-    today = tasks.today()
-    done, by_target, errors = 0, {t: 0 for t in TARGET_LABELS}, []
+    done, by_target = 0, {t: 0 for t in TARGET_LABELS}
     for r in preview.rows:
         if not r.include:
             continue
-        sp = s.begin_nested()
         try:
-            open_ = r.target in (tasks.PLANNED, tasks.IN_PROGRESS)
-            tid = tasks.create_task(s, who, title=r.title, category=r.category, place=r.place or place,
-                                    department_id=department_id, owner_id=owners.get(r.owner_code),
-                                    priority=r.priority, plan_start=r.plan_start, plan_end=r.plan_end,
-                                    import_ref=r.ref, notify_owner=open_)
-            t = s.get(Task, tid)
-            t.created_at = datetime.combine(min(r.plan_start or today, today), datetime.min.time())
-            tasks._log_change(s, t, u, "imported", "", f"{preview.file} · {r.line}. satır")
-            if r.notes:
-                tasks.add_comment(s, who, tid, f"Excel notu: {r.notes}")
-            if r.target == tasks.IN_PROGRESS:
-                tasks.start_task(s, who, tid, min(r.plan_start or today, today))
-            elif r.target == tasks.DONE:
-                tasks.start_task(s, who, tid, min(r.plan_start or r.actual_end, r.actual_end))
-                tasks.complete_task(s, who, tid, r.actual_end)
-            elif r.target == tasks.CANCELLED:
-                tasks.cancel_task(s, who, tid, "Excel'de iptal edilmiş", notify_owner=False)
-            sp.commit()
-            done += 1
-            by_target[r.target] += 1
+            _import_row(s, who, u, preview, r, owners, department_id, place)
         except DomainError as e:
-            sp.rollback()
-            errors.append(f"{r.line}. satır ({r.title[:40]}): {e}")
+            raise ImportError_(f"{r.line}. satır ({r.title[:40]}): {e} — hiçbir satır aktarılmadı") from e
+        done += 1
+        by_target[r.target] += 1
     set_setting(s, OWNER_MAP, json.dumps({c: uid for c, uid in owners.items() if uid}, ensure_ascii=False))
     from . import auth
-    auth.audit(s, u.username, "IMPORT", f"{preview.file}: {done} iş aktarıldı" + (f", {len(errors)} hata" if errors else ""))
-    return {"imported": done, "by_target": by_target, "errors": errors}
+    auth.audit(s, u.username, "IMPORT", f"{preview.file}: {done} iş aktarıldı")
+    return {"imported": done, "by_target": by_target, "errors": []}
 
 
-TEMPLATE_HEADERS = ["No", "İş tanımı", "Hat / bölge", "Kategori", "Sorumlu", "Öncelik", "Başlangıç", "Planlanan bitiş",
-                    "Gerçekleşen bitiş", "Durum", "Notlar"]
+def _import_row(s: Session, who: dict, u, preview: Preview, r: Row, owners: dict, department_id, place: str):
+    open_ = r.target in (tasks.PLANNED, tasks.IN_PROGRESS)
+    first = r.first_due or r.plan_end
+    tid = tasks.create_task(s, who, title=r.title, category=r.category, place=r.place or place,
+                            machine=r.machine, department_id=department_id, owner_id=owners.get(r.owner_code),
+                            priority=r.priority, plan_start=r.plan_start, plan_end=first,
+                            import_ref=r.ref, notify_owner=open_)
+    t = s.get(Task, tid)
+    tasks._log_change(s, t, u, "imported", "", f"{preview.file} · {r.line}. satır")
+    if r.first_due and r.plan_end != r.first_due:
+        tasks.update_task(s, who, tid, reason="Excel'de termin revize edilmiş", plan_end=r.plan_end)
+    if r.notes:
+        tasks.add_comment(s, who, tid, f"Excel notu: {r.notes}")
+    quality = [r.quality] if r.quality else []
+    if r.target == tasks.IN_PROGRESS:
+        tasks.start_task(s, who, tid, unknown_start=True)
+    elif r.target == tasks.DONE:
+        tasks.start_task(s, who, tid, unknown_start=True)
+        late = None
+        if first and r.actual_end > first:
+            late = {"reason": "G16", "note": "Excel'den aktarıldı; gecikme nedeni dosyada yok"}
+            quality.append("Gecikme nedeni Excel'de yok")
+        tasks.complete_task(s, who, tid, r.actual_end, result=f"Excel'de tamamlanmış ({preview.file})",
+                            delay=late, unknown_start=True, notify_owner=False)
+    elif r.target == tasks.CANCELLED:
+        tasks.cancel_task(s, who, tid, "Excel'de iptal edilmiş", notify_owner=False)
+    if quality:
+        s.get(Task, tid).quality_note = "; ".join(quality)[:200]
+
+
+TEMPLATE_HEADERS = ["No", "İş tanımı", "Hat / bölge", "Makine / ekipman", "Kategori", "Sorumlu", "Öncelik",
+                    "Başlangıç", "Termin", "Gerçekleşen bitiş", "Durum", "Notlar"]
 
 
 def template(path: str | Path) -> str:
@@ -339,7 +372,7 @@ def template(path: str | Path) -> str:
         c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
     for i, w in enumerate((6, 48, 22, 20, 20, 12, 13, 15, 17, 15, 40), start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
-    for col, values in (("F", "Normal,Öncelikli,Kritik"), ("J", "Planlandı,Devam ediyor,Tamamlandı,İptal")):
+    for col, values in (("G", "Düşük,Normal,Yüksek,Kritik"), ("K", "Planlandı,Devam ediyor,Tamamlandı,İptal")):
         dv = DataValidation(type="list", formula1=f'"{values}"', allow_blank=True)
         dv.add(f"{col}2:{col}1000")
         ws.add_data_validation(dv)

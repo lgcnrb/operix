@@ -1,10 +1,11 @@
 # Copyright (c) 2026 Selim Birincioğlu. MIT License.
 # OPERIX — Digital Operations Management Platform. See LICENSE.
 # SPDX-License-Identifier: MIT
-"""Task windows: the form (new / edit plan), the task card (status actions, notes, files, history) and the small
-question windows of the actions (date, progress, reason). Every action goes through services/tasks.py, which checks
-the permission and the rule again; a refused action shows the service's message."""
-from datetime import date
+"""Task windows: the form (new task / proposal / edit plan), the task card (status actions, deadlines, delays and
+holds, requests, notes, files, history) and the small event windows (start, update, hold, delay, complete, request…).
+Every action goes through services/tasks.py, which checks the permission, the rule and the version again; a refused
+action shows the service's message. Each window asks only what its event needs (the standard's §19.1)."""
+from datetime import date, timedelta
 from html import escape
 
 from PyQt6.QtCore import QDate, Qt, QUrl
@@ -19,9 +20,9 @@ from ..services import departments, picklists, tasks
 from .base import Cell, make_table, selected_key, set_rows
 from .pick_combo import PickCombo
 from .theme import T
-from .widgets import Badge, button, label
+from .widgets import Badge, button, flow_host, label
 
-PRIORITY_TONE = {"NORMAL": "muted", "HIGH": "warning", "CRITICAL": "danger"}
+PRIORITY_TONE = {"LOW": "muted", "NORMAL": "muted", "HIGH": "warning", "CRITICAL": "danger"}
 
 
 def _qdate(d: date | None) -> QDate:
@@ -61,17 +62,94 @@ def _buttons(dlg: QDialog, ok_text: str, ok_icon: str = "check", variant: str = 
     return row
 
 
+def _line(placeholder: str, n: int = 200) -> QLineEdit:
+    e = QLineEdit()
+    e.setMaxLength(n)
+    e.setPlaceholderText(placeholder)
+    e.setMinimumHeight(36)
+    return e
+
+
+def _text(placeholder: str, h: int = 72) -> QTextEdit:
+    e = QTextEdit()
+    e.setAcceptRichText(False)
+    e.setFixedHeight(h)
+    e.setPlaceholderText(placeholder)
+    return e
+
+
+def _combo(items, current=None) -> QComboBox:
+    c = QComboBox()
+    c.setMinimumHeight(36)
+    for value, text in items:
+        c.addItem(text, value)
+    if current is not None:
+        c.setCurrentIndex(max(0, c.findData(current)))
+    return c
+
+
+class _Dialog(QDialog):
+    """Title, a short explanation, a form, the error line and the buttons."""
+
+    def __init__(self, parent, title: str, text: str = "", width: int = 520):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.setMinimumWidth(width)
+        self.lay = QVBoxLayout(self)
+        self.lay.setContentsMargins(24, 22, 24, 20)
+        self.lay.setSpacing(10)
+        self.lay.addWidget(label(title, h2=True))
+        if text:
+            self.lay.addWidget(label(text, muted=True, wrap=True))
+        self.form = QFormLayout()
+        self.form.setVerticalSpacing(10)
+        self.lay.addLayout(self.form)
+        self.err = _err_label()
+
+    def finish(self, ok_text: str, variant: str = "primary"):
+        self.lay.addWidget(self.err)
+        self.lay.addLayout(_buttons(self, ok_text, variant=variant))
+
+    def fail(self, msg: str):
+        self.err.setText(msg)
+        self.err.show()
+
+
+class _OptionalDate(QWidget):
+    """A date that may be left empty (a check box turns it on)."""
+
+    def __init__(self, text: str, d: date | None = None, minimum: date | None = None):
+        super().__init__()
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        self.on = QCheckBox(text)
+        self.date = date_edit(d or date.today() + timedelta(days=2))
+        if minimum:
+            self.date.setMinimumDate(_qdate(minimum))
+        self.on.setChecked(d is not None)
+        self.date.setEnabled(d is not None)
+        self.on.toggled.connect(self.date.setEnabled)
+        row.addWidget(self.on)
+        row.addWidget(self.date)
+        row.addStretch(1)
+
+    def value(self) -> date | None:
+        return _pydate(self.date.date()) if self.on.isChecked() else None
+
+
 # ------------------------------------------------------------------ new / edit
 class TaskFormDialog(QDialog):
-    """New task or the plan of an open task: description, department, unit / line, owner, priority, category,
-    planned dates."""
+    """New task (a manager assigns it; staff propose their own), or the plan of an open task: description, unit,
+    owner, requester, priority, line / area, machine, category, plan start and deadline, closing approval."""
 
     def __init__(self, ctx, task: dict | None = None, parent=None, preset: dict | None = None):
         super().__init__(parent)
         self.ctx, self.task = ctx, task
         self.task_id = task["id"] if task else None
-        self.setWindowTitle(f"İşi düzenle · #{task['id']}" if task else "Yeni iş")
-        self.setMinimumWidth(620)
+        self.manager = ctx.can("task_create")
+        proposal = not self.manager and not task
+        self.setWindowTitle(f"İşi düzenle · #{task['id']}" if task else "Yeni iş" if self.manager else "İş öner")
+        self.setMinimumWidth(640)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(24, 22, 24, 20)
         lay.setSpacing(10)
@@ -85,19 +163,26 @@ class TaskFormDialog(QDialog):
         self.desc = QTextEdit()
         self.desc.setPlaceholderText("Kapsam, yapılacaklar, dikkat edilecekler (isteğe bağlı)")
         self.desc.setAcceptRichText(False)
-        self.desc.setFixedHeight(96)
+        self.desc.setFixedHeight(84)
         self.dept = QComboBox()
         self.owner = QComboBox()
+        self.requester = QComboBox()
         self.priority = QComboBox()
         for k, v in tasks.PRIORITY_LABELS.items():
             self.priority.addItem(v, k)
         self.category = PickCombo(ctx, picklists.CATEGORY, none_text="— kategori yok —")
         self.place = PickCombo(ctx, picklists.PLACE, none_text="— hat / bölge yok —")
-        self.start_on = QCheckBox("Başlangıç tarihi")
+        self.machine = PickCombo(ctx, picklists.MACHINE, none_text="— makine / ekipman yok —")
+        self.start_on = QCheckBox("Başlangıç")
         self.start = date_edit()
         self.end = date_edit()
         self.start_on.toggled.connect(self.start.setEnabled)
-        for w in (self.dept, self.owner, self.priority):
+        self.approval = QCheckBox("Tamamlanınca onayıma gelsin")
+        self.approval.setToolTip("İşaretli değilse sorumlu 'Tamamlandı' dediğinde iş doğrudan kapanır")
+        self.reason = QLineEdit()
+        self.reason.setPlaceholderText("Termin değiştiyse nedeni (ilk termin geçmişte kalır)")
+        self.reason.setMinimumHeight(36)
+        for w in (self.dept, self.owner, self.requester, self.priority):
             w.setMinimumHeight(36)
         with ctx.scope() as s:
             depts = departments.names(s)
@@ -113,41 +198,57 @@ class TaskFormDialog(QDialog):
         self.dept.currentIndexChanged.connect(self._fill_owners)
         self.dept.currentIndexChanged.connect(lambda *_: self.place.set_department(self.dept.currentData()))
         self.place.set_department(self.dept.currentData())
+        for u in self._users:
+            self.requester.addItem(u["name"], u["id"])
         dates = QHBoxLayout()
         dates.addWidget(self.start_on)
         dates.addWidget(self.start)
         dates.addSpacing(16)
-        dates.addWidget(label("Plan bitiş"))
+        dates.addWidget(label("Termin"))
         dates.addWidget(self.end)
         dates.addStretch(1)
         form.addRow("İş tanımı", self.title)
         form.addRow("Açıklama", self.desc)
         form.addRow("Birim", self.dept)
         form.addRow("Sorumlu", self.owner)
+        form.addRow("Talep eden", self.requester)
         form.addRow("Öncelik", self.priority)
         form.addRow("Hat / bölge", self.place)
+        form.addRow("Makine / ekipman", self.machine)
         form.addRow("Kategori", self.category)
         form.addRow("Plan", dates)
+        if task and task.get("status") != tasks.PROPOSED:
+            form.addRow("Neden", self.reason)
+        if self.manager:
+            form.addRow("Kapanış", self.approval)
         lay.addLayout(form)
-        lay.addWidget(label("Plan bitiş tarihi zorunludur: geçtiği hâlde biten iş kendiliğinden 'Gecikti' olur. "
-                            "Sorumluya atandığı bildirilir.", muted=True, wrap=True))
+        hint = ("Planınız birim yöneticisinin onayına gider; onaylanınca termin ilk termin olarak sabitlenir. "
+                "İş bitince kapanışı da onaylanır." if proposal else
+                "Termin zorunludur: geçtiği hâlde biten iş kendiliğinden 'Gecikti' olur. Sorumluya atandığı bildirilir.")
+        lay.addWidget(label(hint, muted=True, wrap=True))
         self.err = _err_label()
         lay.addWidget(self.err)
-        lay.addLayout(_buttons(self, "Kaydet"))
+        lay.addLayout(_buttons(self, "Kaydet" if not proposal else "Onaya gönder"))
         t = task or {}
         preset = preset or {}
         self.title.setText(t.get("title", ""))
         self.desc.setPlainText(t.get("description", ""))
         i = self.dept.findData(t.get("department_id", preset.get("department_id", ctx.user.get("department_id"))))
         self.dept.setCurrentIndex(max(0, i))
-        self._fill_owners(keep=t.get("owner_id", preset.get("owner_id")))
+        self._fill_owners(keep=t.get("owner_id", preset.get("owner_id", None if self.manager else ctx.user["id"])))
+        self.requester.setCurrentIndex(max(0, self.requester.findData(t.get("requester_id") or ctx.user["id"])))
         self.priority.setCurrentIndex(max(0, self.priority.findData(t.get("priority", "NORMAL"))))
         self.category.set_value(t.get("category", ""))
         self.place.set_value(t.get("place", preset.get("place", "")))
+        self.machine.set_value(t.get("machine", ""))
         self.start_on.setChecked(bool(t.get("plan_start")) or not task)
         self.start.setEnabled(self.start_on.isChecked())
         self.start.setDate(_qdate(t.get("plan_start")))
         self.end.setDate(_qdate(t.get("plan_end") or date.today()))
+        self.approval.setChecked(t.get("needs_approval", True))
+        if not self.manager:                           # a proposal: for oneself, in one's own unit
+            for w in (self.dept, self.owner):
+                w.setEnabled(False)
         self.title.setFocus()
 
     def _fill_owners(self, *_a, keep=None):
@@ -172,20 +273,23 @@ class TaskFormDialog(QDialog):
         self.owner.setCurrentIndex(max(0, i))
 
     def values(self) -> dict:
-        return {"title": self.title.text(), "description": self.desc.toPlainText(),
-                "category": self.category.value(), "place": self.place.value(),
-                "department_id": self.dept.currentData(),
-                "owner_id": self.owner.currentData(), "priority": self.priority.currentData(),
-                "plan_start": _pydate(self.start.date()) if self.start_on.isChecked() else None,
-                "plan_end": _pydate(self.end.date())}
+        v = {"title": self.title.text(), "description": self.desc.toPlainText(),
+             "category": self.category.value(), "place": self.place.value(), "machine": self.machine.value(),
+             "requester_id": self.requester.currentData(), "priority": self.priority.currentData(),
+             "plan_start": _pydate(self.start.date()) if self.start_on.isChecked() else None,
+             "plan_end": _pydate(self.end.date())}
+        if self.manager:
+            v.update(department_id=self.dept.currentData(), owner_id=self.owner.currentData(),
+                     needs_approval=self.approval.isChecked())
+        return v
 
     def save(self):
         v = self.values()
         try:
             with self.ctx.scope() as s:
                 if self.task_id:
-                    changed = tasks.update_task(s, self.ctx.user, self.task_id, **v)
-                    self.changed = changed
+                    self.changed = tasks.update_task(s, self.ctx.user, self.task_id, reason=self.reason.text(),
+                                                     version=self.task.get("version"), **v)
                 else:
                     self.task_id = tasks.create_task(s, self.ctx.user, **v)
         except DomainError as e:
@@ -240,6 +344,7 @@ class AskDialog(QDialog):
         self.note.setPlaceholderText(note or "Not (isteğe bağlı)")
         if note or note_required:
             form.addRow("Not" if not note_required else "Neden", self.note)
+        self.form = form
         lay.addLayout(form)
         self.err = _err_label()
         lay.addWidget(self.err)
@@ -265,6 +370,185 @@ class AskDialog(QDialog):
         return self.slider.value() if self.slider else 0
 
 
+class UpdateDialog(AskDialog):
+    """The 'update' event: progress, what was done, the next action and its follow-up date."""
+
+    def __init__(self, parent, t: dict):
+        super().__init__(parent, "Güncelle", "İlerleme, yapılanlar ve sıradaki adım. Not eklerseniz işin notlarına "
+                                             "yazılır.", ok_text="Kaydet", progress=t["progress"],
+                         note="Ne yapıldı, ne kaldı (isteğe bağlı)")
+        self.action = _line("Sıradaki adım (örn. Parça montajı ve test)")
+        self.action.setText(t.get("next_action", ""))
+        self.follow = _OptionalDate("Takip tarihi", t.get("follow_up"), date.today())
+        self.form.addRow("Sonraki aksiyon", self.action)
+        self.form.addRow("Takip", self.follow)
+
+
+class HoldDialog(_Dialog):
+    """Hold: the reason, who / what it waits for, the next check."""
+
+    def __init__(self, parent):
+        super().__init__(parent, "İşi beklet", "İş ilerleyemiyorsa (parça, servis, başka birim…) bekletin. Termin "
+                                               "durmaz; bekleme süresi ayrıca kayıtlı kalır.")
+        self.reason = _line("Neden bekliyor (örn. Yedek parça bekleniyor)")
+        self.party = _line("Kimi / neyi bekliyor (örn. Tedarikçi, Satın alma)", 120)
+        self.follow = _OptionalDate("Takip tarihi", date.today() + timedelta(days=2), date.today())
+        self.form.addRow("Neden", self.reason)
+        self.form.addRow("Beklenen taraf", self.party)
+        self.form.addRow("Takip", self.follow)
+        self.finish("Beklet")
+
+    def save(self):
+        if len(self.reason.text().strip()) < 3:
+            return self.fail("Bekleme nedenini yazın")
+        self.accept()
+
+
+class DelayDialog(_Dialog):
+    """A delay record (the standard's §7): reason code, explanation, source, impact, action and who acts, follow-up,
+    and optionally a revised deadline (a manager applies it, the person doing the task asks for it)."""
+
+    def __init__(self, parent, ctx, t: dict, users: list[dict]):
+        manager = t["can"]["edit"]
+        super().__init__(parent, "Gecikme bildir",
+                         "Gecikme kendiliğinden görünür; burada nedenini, kaynağını ve ne yapılacağını kaydedersiniz. "
+                         + ("Revize termin hemen uygulanır." if manager else
+                            "Revize termin yöneticinin onayına talep olarak gider."), 560)
+        self.reason = _combo([(k, f"{k} · {v}") for k, v in tasks.DELAY_REASONS.items()])
+        self.note = _text("Ne oldu, neden gecikti (zorunlu)")
+        self.kind = _combo([("", "— kaynak —"), *tasks.SOURCE_KINDS.items()])
+        self.source = _line("Hangi birim / tedarikçi", 120)
+        self.impact = _line("Etkisi (örn. Hat 1 planlı duruşa kaydı)")
+        self.action = _line("Gecikmeyi gidermek için ne yapılacak (zorunlu)")
+        self.owner = _combo([(u["id"], u["name"]) for u in users], t.get("owner_id"))
+        self.follow = date_edit(date.today() + timedelta(days=2))
+        self.follow.setMinimumDate(_qdate(date.today()))
+        self.revised = _OptionalDate("Yeni termin", None, date.today())
+        src = QHBoxLayout()
+        src.addWidget(self.kind)
+        src.addWidget(self.source, 1)
+        self.form.addRow("Neden", self.reason)
+        self.form.addRow("Açıklama", self.note)
+        self.form.addRow("Kaynak", src)
+        self.form.addRow("Etki", self.impact)
+        self.form.addRow("Aksiyon", self.action)
+        self.form.addRow("Aksiyon sorumlusu", self.owner)
+        self.form.addRow("Takip tarihi", self.follow)
+        self.form.addRow("Revize termin", self.revised)
+        self.finish("Kaydet")
+
+    def values(self) -> dict:
+        return {"reason": self.reason.currentData(), "note": self.note.toPlainText(), "action": self.action.text(),
+                "follow_up": _pydate(self.follow.date()), "source_kind": self.kind.currentData(),
+                "source": self.source.text(), "impact": self.impact.text(), "action_owner_id": self.owner.currentData(),
+                "revised_due": self.revised.value()}
+
+    def save(self):
+        v = self.values()
+        if len(v["note"].strip()) < 3:
+            return self.fail("Gecikmenin açıklamasını yazın")
+        if len(v["action"].strip()) < 3:
+            return self.fail("Yapılacak aksiyonu yazın")
+        self.accept()
+
+
+class CompleteDialog(_Dialog):
+    """Complete: the real end date, the result (required), permanent / temporary solution, and — when it ends after
+    the first deadline without a delay record — the delay reason."""
+
+    def __init__(self, parent, t: dict, direct: bool):
+        super().__init__(parent, "İş tamamlandı", ("İş doğrudan kapanır." if direct else
+                                                   "İş, birim yöneticisinin onayına gider.") +
+                         " Gerçek bitiş tarihi ve yapılan iş zorunludur.", 540)
+        self.t = t
+        self.date = date_edit(date.today())
+        self.date.setMaximumDate(_qdate(date.today()))
+        if t.get("actual_start"):
+            self.date.setMinimumDate(_qdate(t["actual_start"]))
+        self.result = _text("Yapılan iş, sonuç (zorunlu)", 80)
+        self.solution = _combo([("", "— çözüm türü —"), *tasks.SOLUTION_LABELS.items()])
+        self.reason = _combo([(k, f"{k} · {v}") for k, v in tasks.DELAY_REASONS.items()])
+        self.why = _text("Neden geç bitti (zorunlu)", 56)
+        self.form.addRow("Bitiş tarihi", self.date)
+        self.form.addRow("Sonuç", self.result)
+        self.form.addRow("Çözüm", self.solution)
+        self.late_hint = label("", wrap=True)
+        self.late_hint.setStyleSheet(f"color:{T.c['danger']}; font-weight:600;")
+        self.lay.addWidget(self.late_hint)
+        self.late_form = QFormLayout()
+        self.late_form.addRow("Gecikme nedeni", self.reason)
+        self.late_form.addRow("Açıklama", self.why)
+        self.late_box = QWidget()
+        self.late_box.setLayout(self.late_form)
+        self.lay.addWidget(self.late_box)
+        self.date.dateChanged.connect(self._late)
+        self.finish("Tamamlandı")
+        self._late()
+
+    def needs_reason(self) -> bool:
+        first = self.t.get("first_due") or self.t.get("plan_end")
+        return bool(first and _pydate(self.date.date()) > first and not self.t.get("delays"))
+
+    def _late(self, *_):
+        late = self.needs_reason()
+        self.late_box.setVisible(late)
+        self.late_hint.setVisible(late)
+        first = self.t.get("first_due") or self.t.get("plan_end")
+        self.late_hint.setText(f"İş ilk terminden ({fmt.day(first)}) sonra bitiyor: gecikme nedenini girin."
+                               if late else "")
+
+    def values(self) -> dict:
+        v = {"on": _pydate(self.date.date()), "result": self.result.toPlainText(),
+             "solution": self.solution.currentData()}
+        if self.needs_reason():
+            v["delay"] = {"reason": self.reason.currentData(), "note": self.why.toPlainText()}
+        return v
+
+    def save(self):
+        v = self.values()
+        if len(v["result"].strip()) < 3:
+            return self.fail("Yapılan işi / sonucu yazın")
+        if "delay" in v and len(v["delay"]["note"].strip()) < 3:
+            return self.fail("Gecikmenin nedenini yazın")
+        self.accept()
+
+
+class RequestDialog(_Dialog):
+    """Ask the manager: a new deadline or giving the task to someone else."""
+
+    def __init__(self, parent, t: dict, users: list[dict]):
+        super().__init__(parent, "Talep", "Termin ve sorumlu değişikliğine birim yöneticisi karar verir. Karar "
+                                          "verilene kadar iş olduğu gibi kalır.")
+        self.kind = _combo(list(tasks.REQUEST_LABELS.items()))
+        self.due = date_edit((t.get("plan_end") or date.today()) + timedelta(days=7))
+        self.due.setMinimumDate(_qdate(date.today()))
+        self.owner = _combo([(u["id"], u["name"]) for u in users if u["id"] != t.get("owner_id")])
+        self.reason = _text("Gerekçe (zorunlu)")
+        self.form.addRow("Talep", self.kind)
+        self.form.addRow("Yeni termin", self.due)
+        self.form.addRow("Yeni sorumlu", self.owner)
+        self.form.addRow("Gerekçe", self.reason)
+        self.kind.currentIndexChanged.connect(self._kind)
+        self.finish("Gönder")
+        self._kind()
+
+    def _kind(self, *_):
+        due = self.kind.currentData() == "DUE"
+        for w, on in ((self.due, due), (self.owner, not due)):
+            w.setVisible(on)
+            self.form.labelForField(w).setVisible(on)
+
+    def values(self) -> tuple[str, str, str]:
+        kind = self.kind.currentData()
+        value = _pydate(self.due.date()).isoformat() if kind == "DUE" else str(self.owner.currentData())
+        return kind, value, self.reason.toPlainText()
+
+    def save(self):
+        if len(self.reason.toPlainText().strip()) < 3:
+            return self.fail("Talebin gerekçesini yazın")
+        self.accept()
+
+
 # ------------------------------------------------------------------ the task card
 class TaskDialog(QDialog):
     """Everything about one task, with the buttons of what the user may do now."""
@@ -273,8 +557,8 @@ class TaskDialog(QDialog):
         super().__init__(parent)
         self.ctx, self.task_id = ctx, task_id
         self.changed = False
-        self.setMinimumSize(820, 640)
-        self.resize(940, 720)
+        self.setMinimumSize(860, 660)
+        self.resize(980, 760)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(24, 20, 24, 18)
         lay.setSpacing(12)
@@ -303,7 +587,7 @@ class TaskDialog(QDialog):
         lay.addWidget(self.alert)
         self.tabs = QTabWidget()
         lay.addWidget(self.tabs, 1)
-        # description
+        # description and result
         self.desc = QTextEdit()
         self.desc.setReadOnly(True)
         self.tabs.addTab(self.desc, "Açıklama")
@@ -316,7 +600,7 @@ class TaskDialog(QDialog):
         nl.addWidget(self.notes, 1)
         add = QHBoxLayout()
         self.note_edit = QLineEdit()
-        self.note_edit.setPlaceholderText("Not yazın: ilerleme, sorun, gecikme nedeni… (Enter ile ekle)")
+        self.note_edit.setPlaceholderText("Not yazın: ilerleme, sorun… (Enter ile ekle)")
         self.note_edit.setMinimumHeight(36)
         self.note_edit.returnPressed.connect(self.add_note)
         self.note_btn = button("Ekle", "message")
@@ -325,6 +609,33 @@ class TaskDialog(QDialog):
         add.addWidget(self.note_btn)
         nl.addLayout(add)
         self.tabs.addTab(notes, "Notlar")
+        # delays and holds
+        self.delays = make_table(["Zaman", "Neden", "Açıklama", "Kaynak", "Aksiyon", "Takip", "Durum"],
+                                 stretch=[2], keep=[0])
+        self.holds = make_table(["Başladı", "Tür", "Neden", "Beklenen", "Bitti", "İş günü"], stretch=[2], keep=[0])
+        dw = QWidget()
+        dl = QVBoxLayout(dw)
+        dl.addWidget(label("Gecikme kayıtları", muted=True))
+        dl.addWidget(self.delays, 3)
+        dl.addWidget(label("Bekleme ve askı dönemleri", muted=True))
+        dl.addWidget(self.holds, 2)
+        self.tabs.addTab(dw, "Gecikme ve bekleme")
+        # requests
+        rw = QWidget()
+        rl = QVBoxLayout(rw)
+        self.reqs = make_table(["Zaman", "Talep", "Değer", "Gerekçe", "İsteyen", "Durum", "Karar"], stretch=[3],
+                               keep=[0])
+        rl.addWidget(self.reqs, 1)
+        rrow = QHBoxLayout()
+        self.r_ok = button("Onayla", "check", variant="primary")
+        self.r_ok.clicked.connect(lambda: self.decide(True))
+        self.r_no = button("Reddet", "x")
+        self.r_no.clicked.connect(lambda: self.decide(False))
+        rrow.addWidget(self.r_ok)
+        rrow.addWidget(self.r_no)
+        rrow.addStretch(1)
+        rl.addLayout(rrow)
+        self.tabs.addTab(rw, "Talepler")
         # files
         files = QWidget()
         fl = QVBoxLayout(files)
@@ -347,10 +658,15 @@ class TaskDialog(QDialog):
         self.hist = make_table(["Zaman", "Kullanıcı", "Değişiklik", "Eski", "Yeni"], stretch=[4], keep=[0],
                                sort=(0, Qt.SortOrder.DescendingOrder))
         self.tabs.addTab(self.hist, "Geçmiş")
-        # actions
-        self.act_row = QHBoxLayout()
-        self.act_row.setSpacing(8)
-        lay.addLayout(self.act_row)
+        # actions: they wrap onto a second line in a narrow window
+        bottom = QHBoxLayout()
+        self.act_host = flow_host(8)
+        self.act_row = self.act_host.layout()
+        bottom.addWidget(self.act_host, 1)
+        close = button("Kapat")
+        close.clicked.connect(self.accept)
+        bottom.addWidget(close, 0, Qt.AlignmentFlag.AlignBottom)
+        lay.addLayout(bottom)
         self.reload()
 
     # ---- data ----
@@ -359,10 +675,11 @@ class TaskDialog(QDialog):
             self.t = tasks.get_task(s, self.ctx.user, self.task_id)
             tasks.mark_read(s, self.ctx.user, [n["id"] for n in tasks.notifications(s, self.ctx.user, True, 500)
                                                if n["task_id"] == self.task_id])
+            self._users = tasks.assignable_users(s, self.ctx.user, self.t["department_id"])
         t = self.t
         self.setWindowTitle(f"İş kartı · #{t['id']}")
         self.h.setText(f"#{t['id']}  {escape(t['title'])}")
-        self.sub.setText(" · ".join(x for x in (t["department"], t["place"], t["category"],
+        self.sub.setText(" · ".join(x for x in (t["department"], t["place"], t["machine"], t["category"],
                                                 f"açan {t['created_by']} · {fmt.stamp(t['created_at'])}") if x))
         while self.badges.count():
             w = self.badges.takeAt(0).widget()
@@ -370,26 +687,55 @@ class TaskDialog(QDialog):
                 w.setParent(None)
         if t["priority"] != "NORMAL":
             self.badges.addWidget(Badge(t["priority_label"], PRIORITY_TONE[t["priority"]]))
+        if t["overdue"] and t["status_name"] != t["status_label"]:
+            self.badges.addWidget(Badge(t["status_name"], "warning" if t["status"] in (tasks.ON_HOLD,
+                                                                                         tasks.SUSPENDED) else "muted"))
         self.badges.addWidget(Badge(t["status_label"], t["tone"]))
         self.progress.setValue(t["progress"])
         self.progress.setToolTip(f"İlerleme %{t['progress']}")
         fg = T.tone("danger" if t["overdue"] else "success" if t["status"] == tasks.DONE else "primary")[0]
         self.progress.setStyleSheet(f"QProgressBar::chunk {{ background:{fg}; border-radius:4px; }}")
         self._fill_info(t)
-        self.desc.setPlainText(t["description"] or "Açıklama yok.")
+        text = t["description"] or "Açıklama yok."
+        if t["result"]:
+            text += f"\n\nSonuç{' (' + t['solution_label'] + ')' if t['solution_label'] else ''}:\n{t['result']}"
+        if t["quality_note"]:
+            text += f"\n\nVeri kalitesi: {t['quality_note']}"
+        self.desc.setPlainText(text)
         self.notes.clear()
         for c in t["comments"]:
             QListWidgetItem(f"{fmt.stamp(c['ts'])} · {c['username']}\n{c['text']}", self.notes)
         if not t["comments"]:
             QListWidgetItem("Henüz not yok.", self.notes)
         self.tabs.setTabText(1, f"Notlar ({len(t['comments'])})")
+        set_rows(self.delays, [[Cell(fmt.stamp(x["ts"]), num=x["ts"].timestamp(), align="left"),
+                                f"{x['reason']} · {x['reason_label']}", x["note"],
+                                " · ".join(y for y in (x["source_kind_label"], x["source"]) if y),
+                                " · ".join(y for y in (x["action"], x["action_owner"]) if y), fmt.day(x["follow_up"]),
+                                Cell("çözüldü" if x["resolved_at"] else "açık", "muted" if x["resolved_at"] else
+                                     "warning")] for x in t["delays"]], [x["id"] for x in t["delays"]])
+        set_rows(self.holds, [[Cell(fmt.stamp(h["started_at"]), num=h["started_at"].timestamp(), align="left"),
+                               h["label"], h["reason"], h["party"],
+                               fmt.stamp(h["ended_at"]) or Cell("sürüyor", "warning"), h["days"]]
+                              for h in t["holds"]], [h["id"] for h in t["holds"]])
+        self.tabs.setTabText(2, f"Gecikme ve bekleme ({len(t['delays']) + len(t['holds'])})")
+        set_rows(self.reqs, [[Cell(fmt.stamp(r["ts"]), num=r["ts"].timestamp(), align="left"), r["label"],
+                              r["shown"], r["reason"], r["username"],
+                              Cell({"OPEN": "karar bekliyor", "APPROVED": "onaylandı", "REJECTED": "reddedildi"}[
+                                  r["status"]], {"OPEN": "warning", "APPROVED": "success"}.get(r["status"], "muted")),
+                              " · ".join(y for y in (r["decided_by"], r["decision_note"]) if y)]
+                             for r in t["requests"]], [r["id"] for r in t["requests"]])
+        open_reqs = [r for r in t["requests"] if r["status"] == "OPEN"]
+        self.tabs.setTabText(3, f"Talepler ({len(open_reqs)} açık)" if open_reqs else f"Talepler ({len(t['requests'])})")
+        for b in (self.r_ok, self.r_no):
+            b.setVisible(bool(open_reqs) and t["can"]["edit"])
         live = [f for f in t["files"] if not f["removed"]]
         set_rows(self.files, [[Cell(f["name"] + (" (kaldırıldı)" if f["removed"] else ""),
                                     "muted" if f["removed"] else None),
                                Cell(f"{f['size'] / 1024:,.0f} KB".replace(",", "."), num=f["size"]),
                                f["username"], Cell(fmt.stamp(f["ts"]), num=f["ts"].timestamp(), align="left")]
                               for f in t["files"]], [f["id"] for f in t["files"]])
-        self.tabs.setTabText(2, f"Dosyalar ({len(live)})")
+        self.tabs.setTabText(4, f"Dosyalar ({len(live)})")
         set_rows(self.hist, [[Cell(fmt.stamp(h["ts"]), num=h["ts"].timestamp(), align="left"), h["username"],
                               h["label"], h["old"], h["new"]] for h in t["history"]])
         can = t["can"]
@@ -405,16 +751,24 @@ class TaskDialog(QDialog):
             if w:
                 w.setParent(None)
         dash = "—"
-        cells = [("Sorumlu", t["owner"] or "atanmadı"), ("Birim", t["department"] or dash),
-                 ("Plan başlangıç", fmt.day(t["plan_start"]) or dash), ("Plan bitiş", fmt.day(t["plan_end"]) or dash),
-                 ("Gerçek başlangıç", fmt.day(t["actual_start"]) or dash),
+        due = fmt.day(t["plan_end"]) or dash
+        if t["revisions"]:
+            due += f"  ({t['revisions']} revizyon)"
+        late = (f"{t['late_first']} iş günü" if t["late_first"] else "yok")
+        cells = [("Sorumlu", t["owner"] or "atanmadı"), ("Talep eden", t["requester"] or dash),
+                 ("İlk termin", fmt.day(t["first_due"]) or dash), ("Güncel termin", due),
+                 ("Plan başlangıç", fmt.day(t["plan_start"]) or dash),
+                 ("Gerçek başlangıç", fmt.day(t["actual_start"]) or (dash if t["status"] in (
+                     tasks.PROPOSED, tasks.PLANNED) else "bilinmiyor")),
                  ("Gerçek bitiş", fmt.day(t["actual_end"]) or dash),
+                 ("Gecikme (ilk termine göre)", late),
                  ("Plan süresi", fmt.days(t["plan_days"]) or dash),
                  ("Gerçek süre", fmt.days(t["actual_days"]) or dash),
-                 ("Sapma", (f"{t['variance_days']:+d} gün" if t["variance_days"] is not None else dash)),
-                 ("Gecikme", f"{t['late_days']} gün" if t["late_days"] else "yok"),
+                 ("Sonraki aksiyon", t["next_action"] or dash), ("Takip tarihi", fmt.day(t["follow_up"]) or dash),
+                 ("Kapanış onayı", "gerekli" if t["needs_approval"] else "gerekmez"),
                  ("Onaylayan", f"{t['approved_by']} · {fmt.stamp(t['approved_at'])}" if t["approved_by"] else dash),
-                 ("İlerleme", f"%{t['progress']}")]
+                 ("İlerleme", f"%{t['progress']}"),
+                 ("Sapma", (f"{t['variance_days']:+d} iş günü" if t["variance_days"] is not None else dash))]
         for i, (k, v) in enumerate(cells):
             r, c = divmod(i, 4)
             box = QVBoxLayout()
@@ -422,7 +776,7 @@ class TaskDialog(QDialog):
             kl = label(k, muted=True)
             vl = label(v)
             vl.setStyleSheet("font-weight:600;")
-            if k == "Gecikme" and t["late_days"]:
+            if (k.startswith("Gecikme") and t["late_first"]) or (k == "Takip tarihi" and t["follow_up_late"]):
                 vl.setStyleSheet(f"font-weight:700; color:{T.c['danger']};")
             box.addWidget(kl)
             box.addWidget(vl)
@@ -431,13 +785,25 @@ class TaskDialog(QDialog):
             self.info.addWidget(w, r, c)
         msg, tone = "", None
         if t["overdue"]:
-            msg, tone = f"⛔ Plan bitiş tarihi {t['late_days']} gün önce geçti; iş hâlâ bitmedi.", "danger"
+            msg, tone = ((f"⛔ Termin {t['late_days']} iş günü önce geçti; iş hâlâ bitmedi." if t["late_days"] else
+                          "⛔ Termin geçti; iş hâlâ bitmedi."), "danger")
+            if t["delay_missing"]:
+                msg += " Gecikme nedeni ve aksiyonu girilmedi — 'Gecikme bildir' ile kaydedin."
+        elif t["status"] == tasks.PROPOSED:
+            msg, tone = "Bu iş önerildi; birim yöneticisinin plan onayını bekliyor.", "warning"
+        elif t["status"] in (tasks.ON_HOLD, tasks.SUSPENDED):
+            h = next((x for x in t["holds"] if not x["ended_at"]), None)
+            msg, tone = (f"{t['status_name']}: {h['reason'] if h else ''}" +
+                         (f" · bekleniyor: {h['party']}" if h and h["party"] else "")), "warning"
         elif t["status"] == tasks.WAITING:
             msg, tone = "✔ Sorumlu işi tamamladı; birim yöneticisinin onayını bekliyor.", "warning"
         elif t["status"] == tasks.CANCELLED:
             msg, tone = f"İptal nedeni: {t['cancel_reason']}", "muted"
+        elif t["follow_up_late"]:
+            msg, tone = f"Takip tarihi ({fmt.day(t['follow_up'])}) geçti; durumu güncelleyin.", "warning"
         elif t["due_soon"]:
-            msg, tone = ("Bugün bitmeli." if t["days_left"] == 0 else f"Bitişe {t['days_left']} gün kaldı."), "warning"
+            msg, tone = ("Bugün bitmeli." if t["days_left"] == 0 else
+                         f"Termine {t['days_left']} iş günü kaldı."), "warning"
         self.alert.setVisible(bool(msg))
         if msg:
             fg, bg = T.tone(tone)
@@ -447,24 +813,27 @@ class TaskDialog(QDialog):
 
     def _fill_actions(self, can: dict):
         while self.act_row.count():
-            w = self.act_row.takeAt(0).widget()
+            item = self.act_row.takeAt(0)
+            w = item.widget() if item else None
             if w:
                 w.setParent(None)
-        spec = [("edit", "Düzenle", "edit", "", self.edit), ("start", "Başlat", "play", "", self.start),
-                ("progress", "İlerleme", "activity", "", self.set_progress),
+        proposal = self.t["status"] == tasks.PROPOSED
+        spec = [("approve_plan", "Planı onayla", "check-square", "primary", self.approve_plan),
+                ("edit", "Düzenle", "edit", "", self.edit), ("start", "Başlat", "play", "", self.start),
+                ("progress", "Güncelle", "activity", "", self.update),
+                ("hold", "Beklet", "clock", "", self.hold), ("resume", "Devam ettir", "play", "", self.resume),
+                ("delay", "Gecikme bildir", "alert", "", self.delay), ("request", "Talep", "message", "", self.request),
                 ("complete", "Tamamlandı", "check", "primary", self.complete),
                 ("approve", "Onayla", "check-square", "primary", self.approve),
                 ("return", "Geri gönder", "rotate-ccw", "", self.send_back),
-                ("reopen", "Yeniden aç", "refresh", "", self.reopen), ("cancel", "İptal et", "x", "danger", self.cancel)]
+                ("suspend", "Askıya al", "lock", "", self.suspend),
+                ("reopen", "Yeniden aç", "refresh", "", self.reopen),
+                ("cancel", "Reddet" if proposal else "İptal et", "x", "danger", self.cancel)]
         for key, text, ic, variant, fn in spec:
             if can.get(key):
                 b = button(text, ic, variant=variant)
                 b.clicked.connect(fn)
                 self.act_row.addWidget(b)
-        self.act_row.addStretch(1)
-        close = button("Kapat")
-        close.clicked.connect(self.accept)
-        self.act_row.addWidget(close)
 
     def _run(self, fn, ok: str) -> bool:
         try:
@@ -472,12 +841,17 @@ class TaskDialog(QDialog):
                 fn(s)
         except DomainError as e:
             self.ctx.fail(str(e))
+            self.reload()                       # e.g. someone else changed it: show the latest state
             return False
         self.changed = True
         self.ctx.ok(ok)
         self.ctx.data_changed.emit()
         self.reload()
         return True
+
+    @property
+    def v(self) -> int:
+        return self.t["version"]
 
     # ---- actions ----
     def edit(self):
@@ -488,29 +862,85 @@ class TaskDialog(QDialog):
             self.ctx.data_changed.emit()
             self.reload()
 
+    def approve_plan(self):
+        d = AskDialog(self, "Planı onayla", "İş planlanmış iş olur; termin ilk termin olarak sabitlenir.",
+                      ok_text="Onayla", note="Not (isteğe bağlı)")
+        if d.exec():
+            self._run(lambda s: tasks.approve_plan(s, self.ctx.user, self.task_id, d.text, version=self.v),
+                      "Plan onaylandı")
+
     def start(self):
         d = AskDialog(self, "İşi başlat", "İşe başladığınız tarih (bugün veya önce).", ok_text="Başlat",
                       date_label="Başlangıç", default_date=date.today())
         if d.exec():
-            self._run(lambda s: tasks.start_task(s, self.ctx.user, self.task_id, d.day), "İş başlatıldı")
+            self._run(lambda s: tasks.start_task(s, self.ctx.user, self.task_id, d.day, version=self.v),
+                      "İş başlatıldı")
 
-    def set_progress(self):
-        d = AskDialog(self, "İlerleme", "İşin yüzde kaçı bitti? Not eklerseniz işin notlarına yazılır.",
-                      ok_text="Kaydet", progress=self.t["progress"], note="Ne yapıldı, ne kaldı (isteğe bağlı)")
+    def update(self):
+        d = UpdateDialog(self, self.t)
         if d.exec():
-            self._run(lambda s: tasks.set_progress(s, self.ctx.user, self.task_id, d.value, d.text),
-                      f"İlerleme %{d.value}")
+            self._run(lambda s: tasks.set_progress(s, self.ctx.user, self.task_id, d.value, d.text,
+                                                   next_action=d.action.text(), follow_up=d.follow.value(),
+                                                   version=self.v), f"Güncellendi · %{d.value}")
+
+    set_progress = update                              # the older name
+
+    def hold(self):
+        d = HoldDialog(self)
+        if d.exec():
+            self._run(lambda s: tasks.hold_task(s, self.ctx.user, self.task_id, d.reason.text(), d.party.text(),
+                                                d.follow.value(), version=self.v), "İş beklemeye alındı")
+
+    def resume(self):
+        d = AskDialog(self, "Devam ettir", "İş yeniden 'Devam ediyor' olur; bekleme dönemi kapanır.",
+                      ok_text="Devam ettir", note_required=True, note="Engel nasıl çözüldü")
+        if d.exec():
+            self._run(lambda s: tasks.resume_task(s, self.ctx.user, self.task_id, d.text, version=self.v),
+                      "İş devam ediyor")
+
+    def suspend(self):
+        d = AskDialog(self, "Askıya al", "Yönetici kararıyla durdurulur; ilk termin silinmez, gecikme sayılmaya "
+                                         "devam eder.", ok_text="Askıya al", note_required=True,
+                      note="Askıya alma nedeni")
+        if d.exec():
+            self._run(lambda s: tasks.suspend_task(s, self.ctx.user, self.task_id, d.text, version=self.v),
+                      "İş askıya alındı")
+
+    def delay(self):
+        d = DelayDialog(self, self.ctx, self.t, self._users)
+        if d.exec():
+            self._run(lambda s: tasks.add_delay(s, self.ctx.user, self.task_id, version=self.v, **d.values()),
+                      "Gecikme kaydedildi")
+
+    def request(self):
+        d = RequestDialog(self, self.t, self._users)
+        if d.exec():
+            kind, value, reason = d.values()
+            self._run(lambda s: tasks.request_change(s, self.ctx.user, self.task_id, kind, value, reason,
+                                                     version=self.v), "Talep yöneticiye gönderildi")
+
+    def decide(self, approve: bool):
+        rid = selected_key(self.reqs)
+        r = next((x for x in self.t["requests"] if x["id"] == rid), None)
+        if r is None or r["status"] != "OPEN":
+            return self.ctx.fail("Önce karar bekleyen bir talep seçin")
+        d = AskDialog(self, "Talebi onayla" if approve else "Talebi reddet", f"{r['label']}: {r['shown']}",
+                      ok_text="Onayla" if approve else "Reddet", note_required=not approve,
+                      note="Not (isteğe bağlı)" if approve else "Reddetme gerekçesi",
+                      variant="primary" if approve else "danger")
+        if d.exec():
+            self._run(lambda s: tasks.decide_request(s, self.ctx.user, rid, approve, d.text),
+                      "Talep onaylandı" if approve else "Talep reddedildi")
 
     def complete(self):
-        approve = self.t["can"]["approve"] or (self.ctx.can("task_approve") and self.t["can"]["edit"])
-        text = ("İş doğrudan kapanır (onay yetkiniz var)." if approve else
-                "İş, birim yöneticisinin onayına gider.") + " Gerçek bitiş tarihi zorunludur."
-        d = AskDialog(self, "İş tamamlandı", text, ok_text="Tamamlandı", date_label="Bitiş tarihi",
-                      default_date=date.today(), min_date=self.t["actual_start"], note="Yapılan iş, sonuç (isteğe bağlı)")
+        direct = (not self.t["needs_approval"] or self.t["can"]["approve"] or
+                  (self.ctx.can("task_approve") and self.t["can"]["edit"]))
+        d = CompleteDialog(self, self.t, direct)
         if d.exec():
-            out = {}
-            if self._run(lambda s: out.setdefault("st", tasks.complete_task(s, self.ctx.user, self.task_id, d.day,
-                                                                            d.text)), "İş tamamlandı"):
+            out, v = {}, d.values()
+            if self._run(lambda s: out.setdefault("st", tasks.complete_task(
+                    s, self.ctx.user, self.task_id, v["on"], result=v["result"], solution=v["solution"],
+                    delay=v.get("delay"), version=self.v)), "İş tamamlandı"):
                 if out.get("st") == tasks.WAITING:
                     self.ctx.info("Yönetici onayına gönderildi")
 
@@ -518,25 +948,31 @@ class TaskDialog(QDialog):
         d = AskDialog(self, "İşi onayla", "İş kapanır, raporlara ve arşive geçer.", ok_text="Onayla",
                       note="Onay notu (isteğe bağlı)")
         if d.exec():
-            self._run(lambda s: tasks.approve_task(s, self.ctx.user, self.task_id, d.text), "İş onaylandı")
+            self._run(lambda s: tasks.approve_task(s, self.ctx.user, self.task_id, d.text, version=self.v),
+                      "İş onaylandı")
 
     def send_back(self):
         d = AskDialog(self, "Geri gönder", "İş sorumlusuna geri döner ve yeniden 'Devam ediyor' olur.",
                       ok_text="Geri gönder", note_required=True, note="Neyin eksik olduğunu yazın")
         if d.exec():
-            self._run(lambda s: tasks.return_task(s, self.ctx.user, self.task_id, d.text), "İş geri gönderildi")
+            self._run(lambda s: tasks.return_task(s, self.ctx.user, self.task_id, d.text, version=self.v),
+                      "İş geri gönderildi")
 
     def cancel(self):
-        d = AskDialog(self, "İşi iptal et", "İş silinmez; iptal nedeniyle birlikte kayıtta kalır.", ok_text="İptal et",
-                      note_required=True, note="İptal nedeni", variant="danger")
+        proposal = self.t["status"] == tasks.PROPOSED
+        d = AskDialog(self, "Öneriyi reddet" if proposal else "İşi iptal et",
+                      "İş silinmez; nedeniyle birlikte kayıtta kalır.", ok_text="Reddet" if proposal else "İptal et",
+                      note_required=True, note="Reddetme nedeni" if proposal else "İptal nedeni", variant="danger")
         if d.exec():
-            self._run(lambda s: tasks.cancel_task(s, self.ctx.user, self.task_id, d.text), "İş iptal edildi")
+            self._run(lambda s: tasks.cancel_task(s, self.ctx.user, self.task_id, d.text, version=self.v),
+                      "Öneri reddedildi" if proposal else "İş iptal edildi")
 
     def reopen(self):
         d = AskDialog(self, "Yeniden aç", "İş 'Devam ediyor' olur; bitiş tarihi ve onay temizlenir (geçmişte kalır).",
                       ok_text="Yeniden aç", note_required=True, note="Yeniden açma nedeni")
         if d.exec():
-            self._run(lambda s: tasks.reopen_task(s, self.ctx.user, self.task_id, d.text), "İş yeniden açıldı")
+            self._run(lambda s: tasks.reopen_task(s, self.ctx.user, self.task_id, d.text, version=self.v),
+                      "İş yeniden açıldı")
 
     def add_note(self):
         text = self.note_edit.text().strip()
@@ -558,7 +994,7 @@ class TaskDialog(QDialog):
                              f"Dosya eklendi: {Path(p).name}"):
                 break
         if paths:
-            self.tabs.setCurrentIndex(2)
+            self.tabs.setCurrentIndex(4)
 
     def open_file(self):
         fid = self._file_id()

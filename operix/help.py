@@ -14,43 +14,52 @@ INTRO = [
     ("Programın amacı", "İşletmedeki tüm işlerin, görevlerin ve projelerin tek bir yerden planlanması, sorumlusuna "
      "atanması, zamanında bitirilmesi ve yönetim tarafından anlık izlenmesi. Hiçbir iş unutulmaz, geciken iş "
      "kendiliğinden görünür."),
-    ("Temel akış", "1) Yönetici işi açar: tanım, birim, sorumlu, öncelik ve tarihler. 2) Sorumlu işi başlatır, "
-     "ilerlemesini ve notunu girer, fotoğraf / belge ekler. 3) Bitirince 'Tamamlandı' der ve gerçek bitiş tarihini "
-     "girer. 4) Birim yöneticisi onaylar ya da nedenini yazarak geri gönderir. 5) Onaylanan iş raporlara ve "
-     "arşive geçer."),
-    ("Gecikme", "Plan bitiş tarihi geçtiği hâlde bitmemiş iş kendiliğinden 'Gecikti' olur; elle girilmez. Bitiş "
-     "tarihi yaklaşan ve geciken işler için sorumluya ve yöneticiye bildirim gider."),
+    ("Temel akış", "1) Yönetici işi açar: tanım, birim, sorumlu, öncelik, termin; kapanışın onayına gelip "
+     "gelmeyeceğini seçer. Personel kendi işini önerebilir; planı yöneticinin onayına gider. 2) Sorumlu işi başlatır, "
+     "'Güncelle' ile ilerlemesini, sıradaki adımı ve takip tarihini girer; ilerleyemiyorsa 'Beklet' der. 3) Bitirince "
+     "gerçek bitiş tarihi ve yapılan işle 'Tamamlandı' der. 4) Birim yöneticisi onaylar ya da nedenini yazarak geri "
+     "gönderir. 5) Onaylanan iş raporlara ve arşive geçer."),
+    ("Termin ve gecikme", "İlk termin iş atanınca sabitlenir, değişmez; güncel termin yalnız nedeni yazılarak "
+     "değiştirilir (personel talep eder, yönetici karar verir). Termini geçen iş kendiliğinden 'Gecikti' olur; "
+     "nedeni, kaynağı, aksiyonu ve takip tarihi 'Gecikme bildir' ile kaydedilir. İlk terminden sonra biten işte "
+     "gecikme nedeni zorunludur. Bütün süreler iş günüyle sayılır (Ayarlar → İş kuralları)."),
     ("Hiçbir şey silinmez", "İş silinmez, gerekirse nedeni yazılarak iptal edilir. Her değişiklik kim, ne zaman, "
      "neyi neden neye çevirdi bilgisiyle işin geçmişine yazılır; geçmiş değiştirilemez ve mühürlüdür."),
 ]
 
 HELP: dict[str, tuple[str, list[tuple[str, str]]]] = {
     "HomePage": ("Panelim", [
-        ("Size özel", "Program bu sayfayla açılır ve yalnız sizi ilgilendirenleri gösterir: size verilen yeni işler, "
-         "geciken ve bu hafta bitecek işleriniz, okunmamış bildirimleriniz."),
+        ("Size özel", "Program bu sayfayla açılır ve yalnız sizi ilgilendirenleri gösterir: açık, tamamlanan, geciken, "
+         "bugün biten, bekleyen ve yeni işleriniz; önce yapılacaklar sırasıyla işleriniz (gecikme nedeni eksik, takibi "
+         "gelen, geciken, bugün biten, yeni); bu haftaki yoğunluğunuz ve okunmamış bildirimleriniz."),
         ("Yeni iş geldiğinde", "Yönetici size iş açtığı anda iş 'Yeni' işaretiyle burada ve bildirimlerde görünür, "
          "ekranın köşesinde bir kart da çıkar. İşi açtığınızda ya da üzerinde işlem yaptığınızda okundu sayılır."),
         ("Yöneticiler için", "'Atadığım işler' başkasına verdiğiniz açık işleri ve kişinin işi görüp görmediğini "
-         "gösterir; 'Onayımı bekleyenler' tamamlandı bildirilen işlerdir."),
+         "gösterir; 'Kararımı bekleyenler' plan onayı, kapanış onayı ve termin / devir taleplerini gösterir."),
         ("Web'de Windows bildirimi", "Tarayıcıda 'Masaüstü bildirimlerini aç' derseniz, sekme arka plandayken de yeni "
          "işler Windows bildirimi olarak gelir."),
     ]),
     "DashboardPage": ("Yönetim paneli", [
-        ("Kartlar", "Toplam, tamamlanan, devam eden, geciken, iptal edilen ve öncelikli iş sayıları. Karta tıklayınca o "
-         "işlerin listesi açılır. Toplam = tamamlanan + devam eden + geciken + iptal."),
-        ("Oranlar", "Tamamlanma oranı iptal edilenler dışındaki işlerin yüzde kaçının bittiğini, zamanında bitirme oranı "
-         "bitenlerin yüzde kaçının plan tarihinde bittiğini gösterir. Hiç iş yoksa '—' görünür."),
+        ("Kartlar", "Toplam, tamamlanan, devam eden, geciken, iptal edilen ve yüksek / kritik iş sayıları. Karta "
+         "tıklayınca o işlerin listesi açılır. Toplam = tamamlanan + devam eden + geciken + iptal + öneri."),
+        ("Oranlar", "Tamamlanma oranı tamamlanan ÷ (tamamlanan + açık) işlerdir; iptal ayrı. İlk termin başarısı biten "
+         "işlerin yüzde kaçının İLK terminde ya da önce bittiğidir: termin revizyonu bu oranı iyileştirmez. Hiç iş "
+         "yoksa '—' görünür."),
         ("Listeler", "Geciken işler, bitişi yaklaşanlar ve onay bekleyenler. Satıra çift tıklayınca iş açılır."),
     ]),
     "TasksPage": ("İşler", [
-        ("Görünümler", "Üstteki sekmeler: Açık, Bana atanan, Geciken, Yaklaşan, Onay bekleyen, Tamamlanan, İptal, "
-         "Tümü. Birim, sorumlu, öncelik ve kategori ile daraltabilir, arama kutusuna iş no veya kelime "
-         "yazabilirsiniz."),
-        ("Yeni iş", "'Yeni iş' düğmesi (yalnız yönetici ve birim yöneticisi). İş tanımı, birim, sorumlu, "
-         "öncelik, kategori ve plan tarihleri girilir; plan bitiş tarihi zorunludur, gecikme ona göre hesaplanır."),
-        ("İş kartı", "Satıra çift tıklayın: durum, tarihler, süreler, notlar, dosyalar ve değişiklik geçmişi. Yalnız "
-         "yapabileceğiniz işlemlerin düğmeleri görünür: Başlat, İlerleme, Tamamlandı, Onayla, Geri gönder, İptal, "
-         "Yeniden aç."),
+        ("Görünümler", "Üstteki sekmeler: Açık, Bana atanan, Geciken, Yaklaşan, Beklemede, Onay bekleyen (kapanış ve "
+         "plan onayı), Tamamlanan, İptal, Tümü. Birim, hat, sorumlu, öncelik ve kategori ile daraltabilir, arama "
+         "kutusuna iş no, makine veya kelime yazabilirsiniz."),
+        ("Yeni iş", "Yönetici: 'Yeni iş' — tanım, birim, sorumlu, talep eden, öncelik (düşük / normal / yüksek / "
+         "kritik), hat, makine, kategori, plan başlangıcı ve termin; 'Tamamlanınca onayıma gelsin' kutusuyla kapanış "
+         "onayını seçer. Personel: 'İş öner' — plan ve kapanış birim yöneticisinin onayına gider."),
+        ("İş kartı", "Satıra çift tıklayın: ilk ve güncel termin, süreler (iş günü), sıradaki adım, gecikme kayıtları, "
+         "bekleme dönemleri, talepler, notlar, dosyalar ve değişiklik geçmişi. Yalnız yapabileceğiniz işlemlerin "
+         "düğmeleri görünür: Planı onayla, Başlat, Güncelle, Beklet, Devam ettir, Gecikme bildir, Talep, Tamamlandı, "
+         "Onayla, Geri gönder, Askıya al, İptal, Yeniden aç."),
+        ("Aynı anda düzenleme", "Siz kartı açtıktan sonra başka biri işi değiştirdiyse kaydınız reddedilir ve kart en "
+         "son hâliyle yenilenir; kimsenin değişikliği sessizce kaybolmaz."),
         ("Excel", "Görünen liste, özet sayfasıyla birlikte Excel'e aktarılır."),
         ("Excel'den aktar", "Mevcut iş planı Excel'ini seçin: her satırın ne olacağı önceden gösterilir, siz 'Aktar' "
          "diyene kadar hiçbir şey kaydedilmez. Sorumlu kodlarını kullanıcılara eşleyin, plan bitişi eksik satırlara "
@@ -66,10 +75,11 @@ HELP: dict[str, tuple[str, list[tuple[str, str]]]] = {
         ("İşi açmak", "Çubuğa veya iş adına çift tıklayınca iş kartı açılır."),
     ]),
     "ReportsPage": ("Raporlar", [
-        ("Birim ve personel", "Her birim / kişi için toplam, tamamlanan, devam eden, geciken ve iptal edilen iş "
-         "sayısı; tamamlanma ve zamanında bitirme oranı, toplam gecikme günü."),
-        ("Plan ve gerçek", "Biten her işin planlanan süresi, gerçekleşen süresi ve aradaki fark (sapma) ayrı ayrı "
-         "hesaplanır."),
+        ("Birim ve personel", "Her birim / kişi için toplam, tamamlanan, açık (başlanmamış, devam eden, bekleyen, "
+         "geciken), yüksek / kritik açık iş; tamamlanma ve ilk termin başarısı, ortalama verilen termin ve "
+         "sonuçlandırma süresi (iş günü). İş sayısı performans puanı değildir."),
+        ("Plan ve gerçek", "Biten her işin planlanan süresi, gerçekleşen süresi ve aradaki fark (sapma) ayrı ayrı, iş "
+         "günüyle hesaplanır."),
         ("Excel", "Rapor tabloları Excel'e aktarılabilir."),
     ]),
     "AuditLogPage": ("Denetim kaydı", [
@@ -101,7 +111,8 @@ HELP: dict[str, tuple[str, list[tuple[str, str]]]] = {
         ("Silme", "İş kayıtlarında geçen kullanıcı silinmez, pasife alınır."),
     ]),
     "SettingsPage": ("Ayarlar", [
-        ("Bölümler", "Görünüm ve dil, iş kuralları (yaklaşan iş için kaç gün önce uyarılsın), yedekleme ve geri "
+        ("Bölümler", "Görünüm ve dil, iş kuralları (çalışma günleri, tatiller, yaklaşan iş ve gecikme uyarıları), "
+         "yedekleme ve geri "
          "yükleme, e-posta bildirimleri, arka planda çalışma, web sunucusu, destek."),
     ]),
     "WebAdminPage": ("Web sunucusu", [

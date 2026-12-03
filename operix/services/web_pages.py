@@ -128,6 +128,7 @@ def home(s, user, p):
     """The user's own panel (same data as the desktop's Panelim)."""
     d = tasks.my_panel(s, user)
     return {"notices": d["notices"], "counts": d["counts"], "week_end": d["week_end"],
+            "week_start": d["week_start"], "week": d["week"], "status": d["status"], "requests": d["requests"],
             "mine": [_row(r) | {"new": r["new"]} for r in d["mine"]],
             "approve": [_row(r) for r in d["approve"]],
             "assigned": [_row(r) | {"seen": r["seen"], "seen_at": r["seen_at"]} for r in d["assigned"]]}
@@ -186,7 +187,8 @@ def report(s, user, p):
 ROW_KEYS = ("id", "title", "category", "place", "department_id", "department", "owner_id", "owner", "priority",
             "priority_label", "status", "status_label", "tone", "progress", "plan_start", "plan_end", "actual_start",
             "actual_end", "overdue", "due_soon", "days_left", "late_days", "plan_days", "actual_days",
-            "variance_days", "updated_at")
+            "variance_days", "updated_at", "machine", "first_due", "late_first", "on_time", "delay_missing",
+            "follow_up", "follow_up_late", "next_action", "status_name", "created_at")
 
 
 def _row(r: dict) -> dict:
@@ -196,14 +198,15 @@ def _row(r: dict) -> dict:
 @read("tasks")
 def task_list(s, user, p):
     view = p.get("view", "open")
-    if view not in ("open", "mine", "overdue", "due_soon", "waiting", "done", "cancelled", "all"):
+    if view not in ("open", "mine", "overdue", "due_soon", "hold", "waiting", "done", "cancelled", "all"):
         raise PageError("Geçersiz görünüm")
     rows = tasks.list_tasks(s, user, view=view, department_id=_oi(p, "department_id"), owner_id=_oi(p, "owner_id"),
                             priority=p.get("priority", "") if p.get("priority") in tasks.PRIORITY_LABELS else "",
                             category=p.get("category", ""), place=p.get("place", ""), text=p.get("q", ""))
     if p.get("priority") == "HIGH+":
-        rows = [r for r in rows if r["priority"] != "NORMAL"]
-    counts = {v: len(tasks.list_tasks(s, user, view=v)) for v in ("open", "mine", "overdue", "due_soon", "waiting")}
+        rows = [r for r in rows if r["priority"] in ("HIGH", "CRITICAL")]
+    counts = {v: len(tasks.list_tasks(s, user, view=v)) for v in ("open", "mine", "overdue", "due_soon", "hold",
+                                                                    "waiting")}
     return {"rows": [_row(r) for r in rows], "counts": counts}
 
 
@@ -221,8 +224,14 @@ def task_options(s, user, p):
             "users": tasks.assignable_users(s, user), "categories": picklists.values(s, picklists.CATEGORY),
             "places": picklists.values(s, picklists.PLACE),
             "place_links": picklists.place_links(s),           # unit → its departments ([] = shared by all)
+            "machines": picklists.values(s, picklists.MACHINE),
             "priorities": [{"key": k, "label": v} for k, v in tasks.PRIORITY_LABELS.items()],
-            "my_department": me.department_id, "admin": me.role == "ADMIN"}
+            "reasons": [{"key": k, "label": v} for k, v in tasks.DELAY_REASONS.items()],
+            "sources": [{"key": k, "label": v} for k, v in tasks.SOURCE_KINDS.items()],
+            "solutions": [{"key": k, "label": v} for k, v in tasks.SOLUTION_LABELS.items()],
+            "requests": [{"key": k, "label": v} for k, v in tasks.REQUEST_LABELS.items()],
+            "my_department": me.department_id, "admin": me.role == "ADMIN", "me": me.id,
+            "manager": can(me.role, "task_create")}
 
 
 @read("task")
@@ -234,64 +243,132 @@ def task_get(s, user, p):
     return t
 
 
-def _fields(p: dict) -> dict:
-    return {"title": p.get("title", ""), "description": p.get("description", ""), "category": p.get("category", ""),
-            "place": p.get("place", ""),
-            "department_id": _oi(p, "department_id"), "owner_id": _oi(p, "owner_id"),
-            "priority": p.get("priority") or "NORMAL", "plan_start": _d(p, "plan_start"), "plan_end": _d(p, "plan_end")}
+def _fields(p: dict, manager: bool = True) -> dict:
+    f = {"title": p.get("title", ""), "description": p.get("description", ""), "category": p.get("category", ""),
+         "place": p.get("place", ""), "machine": p.get("machine", ""), "requester_id": _oi(p, "requester_id"),
+         "priority": p.get("priority") or "NORMAL", "plan_start": _d(p, "plan_start"), "plan_end": _d(p, "plan_end")}
+    if manager:
+        f.update(department_id=_oi(p, "department_id"), owner_id=_oi(p, "owner_id"),
+                 needs_approval=p.get("needs_approval") not in (False, 0, "0", ""))
+    return f
 
 
-@write("task_create", "task_create")
+def _v(p: dict) -> int | None:
+    """The version the page showed: a save made on an older one is refused (someone else changed the task)."""
+    return _oi(p, "version")
+
+
+@write("task_create")
 def task_create(s, user, p):
-    tid = tasks.create_task(s, user, **_fields(p))
-    return {"id": tid, "text": f"İş açıldı: #{tid}"}
+    """A manager opens a task; staff propose their own (the service decides which, from the user's role)."""
+    manager = can(user["role"], "task_create")
+    if not manager and not can(user["role"], "task_propose"):
+        raise PageError(f"Yetkiniz yok: {PERMISSION_LABELS['task_create']}")
+    tid = tasks.create_task(s, user, **_fields(p, manager))
+    return {"id": tid, "text": f"İş açıldı: #{tid}" if manager else f"İş önerildi: #{tid} · yönetici onayına gitti"}
 
 
 @write("task_update")
 def task_update(s, user, p):
-    changed = tasks.update_task(s, user, _i(p, "id"), **_fields(p))
+    changed = tasks.update_task(s, user, _i(p, "id"), reason=str(p.get("reason", "")), version=_v(p),
+                                **_fields(p, can(user["role"], "task_create")))
     return {"text": "İş güncellendi" + (f": {', '.join(changed)}" if changed else " (değişiklik yok)")}
+
+
+@write("task_plan_ok")
+def task_plan_ok(s, user, p):
+    tasks.approve_plan(s, user, _i(p, "id"), str(p.get("note", "")), version=_v(p))
+    return {"text": "Plan onaylandı"}
 
 
 @write("task_start")
 def task_start(s, user, p):
-    tasks.start_task(s, user, _i(p, "id"), _d(p, "date"))
+    tasks.start_task(s, user, _i(p, "id"), _d(p, "date"), version=_v(p))
     return {"text": "İş başlatıldı"}
 
 
 @write("task_progress")
 def task_progress(s, user, p):
-    tasks.set_progress(s, user, _i(p, "id"), _i(p, "progress"), str(p.get("note", "")))
-    return {"text": f"İlerleme %{_i(p, 'progress')}"}
+    follow = _d(p, "follow_up") if "follow_up" in p else ""
+    tasks.set_progress(s, user, _i(p, "id"), _i(p, "progress"), str(p.get("note", "")),
+                       next_action=p.get("next_action") if "next_action" in p else None, follow_up=follow,
+                       version=_v(p))
+    return {"text": f"Güncellendi · %{_i(p, 'progress')}"}
+
+
+@write("task_hold")
+def task_hold(s, user, p):
+    tasks.hold_task(s, user, _i(p, "id"), str(p.get("note", "")), str(p.get("party", "")), _d(p, "follow_up"),
+                    version=_v(p))
+    return {"text": "İş beklemeye alındı"}
+
+
+@write("task_resume")
+def task_resume(s, user, p):
+    tasks.resume_task(s, user, _i(p, "id"), str(p.get("note", "")), version=_v(p))
+    return {"text": "İş devam ediyor"}
+
+
+@write("task_suspend")
+def task_suspend(s, user, p):
+    tasks.suspend_task(s, user, _i(p, "id"), str(p.get("note", "")), version=_v(p))
+    return {"text": "İş askıya alındı"}
+
+
+@write("task_delay")
+def task_delay(s, user, p):
+    tasks.add_delay(s, user, _i(p, "id"), str(p.get("reason", "")), str(p.get("note", "")),
+                    str(p.get("action", "")), _d(p, "follow_up"), str(p.get("source_kind", "")),
+                    str(p.get("source", "")), str(p.get("impact", "")), _oi(p, "action_owner_id"),
+                    _d(p, "revised_due"), version=_v(p))
+    return {"text": "Gecikme kaydedildi"}
+
+
+@write("task_request")
+def task_request(s, user, p):
+    tasks.request_change(s, user, _i(p, "id"), str(p.get("kind", "")), str(p.get("value", "")),
+                         str(p.get("note", "")), version=_v(p))
+    return {"text": "Talep yöneticiye gönderildi"}
+
+
+@write("task_decide")
+def task_decide(s, user, p):
+    ok = bool(p.get("approve"))
+    tasks.decide_request(s, user, _i(p, "request_id"), ok, str(p.get("note", "")))
+    return {"text": "Talep onaylandı" if ok else "Talep reddedildi"}
 
 
 @write("task_complete")
 def task_complete(s, user, p):
-    st = tasks.complete_task(s, user, _i(p, "id"), _d(p, "date"), str(p.get("note", "")))
+    delay = None
+    if p.get("reason"):
+        delay = {"reason": str(p.get("reason")), "note": str(p.get("why", ""))}
+    st = tasks.complete_task(s, user, _i(p, "id"), _d(p, "date"), result=str(p.get("note", "")),
+                             solution=str(p.get("solution", "")), delay=delay, version=_v(p))
     return {"status": st, "text": "İş tamamlandı" if st == tasks.DONE else "İş tamamlandı, yönetici onayına gönderildi"}
 
 
 @write("task_approve")
 def task_approve(s, user, p):
-    tasks.approve_task(s, user, _i(p, "id"), str(p.get("note", "")))
+    tasks.approve_task(s, user, _i(p, "id"), str(p.get("note", "")), version=_v(p))
     return {"text": "İş onaylandı"}
 
 
 @write("task_return")
 def task_return(s, user, p):
-    tasks.return_task(s, user, _i(p, "id"), str(p.get("note", "")))
+    tasks.return_task(s, user, _i(p, "id"), str(p.get("note", "")), version=_v(p))
     return {"text": "İş geri gönderildi"}
 
 
 @write("task_cancel")
 def task_cancel(s, user, p):
-    tasks.cancel_task(s, user, _i(p, "id"), str(p.get("note", "")))
+    tasks.cancel_task(s, user, _i(p, "id"), str(p.get("note", "")), version=_v(p))
     return {"text": "İş iptal edildi"}
 
 
 @write("task_reopen")
 def task_reopen(s, user, p):
-    tasks.reopen_task(s, user, _i(p, "id"), str(p.get("note", "")))
+    tasks.reopen_task(s, user, _i(p, "id"), str(p.get("note", "")), version=_v(p))
     return {"text": "İş yeniden açıldı"}
 
 
@@ -400,7 +477,7 @@ def picklist_edit(s, user, p):
 
 # ================================================================ settings, logs, audit
 SETTING_BOUNDS = {"due_soon_days": (0, 30), "session_idle_min": (0, 480), "report_weekly": (0, 1),
-                  "report_weekday": (0, 6)}
+                  "report_weekday": (0, 6), "escalate_days": (0, 60), "escalate_top_days": (0, 120)}
 
 
 @read("settings", "settings")
@@ -408,7 +485,12 @@ def settings(s, user, p):
     from ..config import VERSION
     from ..db import get_setting
     from ..config import IDLE_DEFAULT_MIN
+    from .. import workdays
     return {"company_name": get_setting(s, "company_name", ""), "due_soon_days": str(tasks.due_soon_days(s)),
+            "escalate_days": get_setting(s, "escalate_days", "7"), "escalate_top_days": get_setting(s, "escalate_top_days", "15"),
+            "work_week": get_setting(s, "work_week", workdays.DEFAULT_WEEK),
+            "work_weeks": [[k, v] for k, v in workdays.WEEKS.items()],
+            "holidays": "\n".join(d.strftime("%d.%m.%Y") for d in workdays.parse_holidays(get_setting(s, "holidays", ""))),
             "session_idle_min": get_setting(s, "session_idle_min", str(IDLE_DEFAULT_MIN)),
             "report_weekly": get_setting(s, "report_weekly", "0"),
             "report_weekday": get_setting(s, "report_weekday", "0"), "version": VERSION}
@@ -421,6 +503,16 @@ def setting_save(s, user, p):
     key, value = p.get("key"), p.get("value")
     if key == "company_name" and isinstance(value, str):
         value = clean_company(value)
+    elif key == "work_week":
+        from .. import workdays
+        if value not in workdays.WEEKS:
+            raise PageError("Geçersiz ayar")
+    elif key == "holidays":
+        from .. import workdays
+        try:
+            value = workdays.clean_holidays(str(value or ""))
+        except ValueError as e:
+            raise PageError(str(e)) from None
     else:
         if key not in SETTING_BOUNDS:
             raise PageError("Geçersiz ayar")

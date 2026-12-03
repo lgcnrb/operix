@@ -43,17 +43,20 @@ def write(path: str, title: str, headers: list[str], rows: list[list], widths: l
     return path
 
 
-TASK_HEADERS = ["No", "İş tanımı", "Kategori", "Birim", "Hat / bölge", "Sorumlu", "Öncelik", "Durum", "İlerleme %",
-                "Plan başlangıç", "Plan bitiş", "Gerçek başlangıç", "Gerçek bitiş", "Plan süresi (gün)",
-                "Gerçek süre (gün)", "Sapma (gün)", "Gecikme (gün)", "Onaylayan", "Oluşturan", "Açıklama"]
-TASK_WIDTHS = [7, 40, 18, 18, 20, 20, 11, 15, 10, 13, 13, 13, 13, 11, 11, 10, 10, 14, 14, 50]
+TASK_HEADERS = ["No", "İş tanımı", "Kategori", "Birim", "Hat / bölge", "Makine / ekipman", "Sorumlu", "Öncelik",
+                "Durum", "İlerleme %", "Plan başlangıç", "İlk termin", "Termin", "Gerçek başlangıç", "Gerçek bitiş",
+                "Plan süresi (iş günü)", "Gerçek süre (iş günü)", "Sapma (iş günü)", "Gecikme (iş günü)",
+                "Sonraki aksiyon", "Takip tarihi", "Sonuç", "Onaylayan", "Oluşturan", "Açıklama"]
+TASK_WIDTHS = [7, 40, 18, 18, 20, 20, 20, 11, 15, 10, 13, 13, 13, 13, 13, 11, 11, 10, 10, 30, 13, 40, 14, 14, 50]
 
 
 def task_row(r: dict) -> list:
-    return [r["id"], r["title"], r["category"], r["department"], r["place"], r["owner"], r["priority_label"],
-            r["status_label"], r["progress"], r["plan_start"], r["plan_end"], r["actual_start"], r["actual_end"], r["plan_days"],
-            r["actual_days"], r["variance_days"], r["late_days"] or None, r["approved_by"], r["created_by"],
-            r["description"]]
+    """Durations and delay in work days; the delay is counted from the FIRST deadline (a revision never hides it)."""
+    return [r["id"], r["title"], r["category"], r["department"], r["place"], r.get("machine", ""), r["owner"],
+            r["priority_label"], r["status_label"], r["progress"], r["plan_start"], r.get("first_due") or r["plan_end"],
+            r["plan_end"], r["actual_start"], r["actual_end"], r["plan_days"], r["actual_days"], r["variance_days"],
+            r.get("late_first", r["late_days"]) or None, r.get("next_action", ""), r.get("follow_up"),
+            r.get("result", ""), r["approved_by"], r["created_by"], r["description"]]
 
 
 def export_tasks(rows: list[dict], path: str, summary: dict | None = None) -> str:
@@ -63,7 +66,7 @@ def export_tasks(rows: list[dict], path: str, summary: dict | None = None) -> st
         sheets = [("Özet", ["Gösterge", "Değer"], [
             ["Toplam iş", summary["total"]], ["Tamamlanan", summary["done"]], ["Devam eden", summary["ongoing"]],
             ["Geciken", summary["overdue"]], ["İptal edilen", summary["cancelled"]],
-            ["Onay bekleyen", summary["waiting"]], ["Öncelikli (açık)", summary["priority"]],
+            ["Onay bekleyen", summary["waiting"]], ["Yüksek / kritik (açık)", summary["priority"]],
             ["Tamamlanma oranı", fmt.pct(summary["completion_rate"])],
-            ["Zamanında bitirme oranı", fmt.pct(summary["on_time_rate"])]])]
+            ["İlk termin başarısı", fmt.pct(summary["on_time_rate"])]])]
     return write(path, "İşler", TASK_HEADERS, [task_row(r) for r in rows], TASK_WIDTHS, sheets)

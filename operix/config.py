@@ -31,6 +31,7 @@ LEGACY_ROLES: dict[str, str] = {}
 # permission -> allowed roles
 PERMISSIONS = {
     "task_create": {"ADMIN", "DEPT_MANAGER"},                 # create, plan and assign tasks (own department)
+    "task_propose": {"STAFF"},                                # open one's own task; the plan is approved first
     "task_approve": {"ADMIN", "DEPT_MANAGER"},                # approve / return a completed task, cancel a task
     "task_all": {"ADMIN", "MANAGEMENT"},                      # see the tasks of every department
     "reports": {"ADMIN", "MANAGEMENT", "DEPT_MANAGER"},
@@ -46,11 +47,13 @@ ROLE_INFO = {
     "MANAGEMENT": "Tüm birimlerin işlerini, raporları ve denetim kaydını görüntüler. İş oluşturmaz.",
     "DEPT_MANAGER": "Kendi biriminde iş oluşturur, sorumlu atar, takip eder; tamamlanan işi onaylar veya geri "
                     "gönderir.",
-    "STAFF": "Kendisine atanan işleri görür; başlatır, ilerlemesini, notunu ve dosyasını ekler, tamamlandı bildirir.",
+    "STAFF": "Kendisine atanan işleri görür; başlatır, bekletir, gecikme bildirir, tamamlandı bildirir. Kendi işini "
+             "önerir; plan ve kapanış birim yöneticisinin onayına gider.",
 }
 
 PERMISSION_LABELS = {
     "task_create": "İş oluşturma ve atama",
+    "task_propose": "Kendi işini önerme (yönetici onayıyla)",
     "task_approve": "İş onaylama ve iptal",
     "task_all": "Tüm birimlerin işlerini görme",
     "reports": "Raporlar",

@@ -225,24 +225,52 @@ class SettingsPage(Page):
         comp.body.addLayout(cr)
         lay.addWidget(comp)
 
-        due = Card("Yaklaşan iş uyarısı", "Plan bitiş tarihine bu kadar gün kalan açık işler 'Yaklaşan' sayılır; "
-                                          "sorumlusuna bir kez hatırlatma gider. Gecikme ise her zaman otomatik "
-                                          "hesaplanır.")
-        dr = QHBoxLayout()
+        due = Card("İş kuralları", "Süreler ve gecikmeler iş günüyle sayılır. Termine bu kadar iş günü kalan açık "
+                                   "işler 'Yaklaşan' sayılır; geciken iş belirtilen iş günü sayısında birim "
+                                   "yöneticisine, sonra üst yönetime bildirilir (0 = kapalı).")
+        from ..widgets import flow_host
+        dr_host = flow_host(8)              # a narrow window: the fields go on in the next line
+        dr = dr_host.layout()
         self.due_days = QSpinBox()
         self.due_days.setRange(0, 30)
-        self.due_days.setSuffix(" gün önce")
+        self.due_days.setSuffix(" iş günü önce")
         self.due_days.setSpecialValueText("Yalnız bitiş günü")
         self.due_days.setMinimumHeight(36)
         self.due_days.setEnabled(admin)
-        dr.addWidget(label("Uyarı", muted=True))
+        dr.addWidget(label("Yaklaşan", muted=True))
         dr.addWidget(self.due_days)
+        from PyQt6.QtWidgets import QComboBox, QPlainTextEdit
+        from ... import workdays
+        self.esc, self.esc_top = QSpinBox(), QSpinBox()
+        for box, hi in ((self.esc, 60), (self.esc_top, 120)):
+            box.setRange(0, hi)
+            box.setSuffix(" iş günü")
+            box.setSpecialValueText("kapalı")
+            box.setMinimumHeight(36)
+            box.setEnabled(admin)
+        dr.addWidget(label("Yöneticiye", muted=True))
+        dr.addWidget(self.esc)
+        dr.addWidget(label("Üst yönetime", muted=True))
+        dr.addWidget(self.esc_top)
+        due.body.addWidget(dr_host)
+        wr = QHBoxLayout()
+        self.week = QComboBox()
+        for k, v in workdays.WEEKS.items():
+            self.week.addItem(v, k)
+        self.week.setMinimumHeight(36)
+        self.week.setEnabled(admin)
+        self.holidays = QPlainTextEdit()
+        self.holidays.setPlaceholderText("Tatil günleri — her satıra bir tarih: 01.01.2027")
+        self.holidays.setFixedHeight(84)
+        self.holidays.setEnabled(admin)
+        wr.addWidget(label("Çalışma günleri", muted=True))
+        wr.addWidget(self.week)
+        wr.addWidget(self.holidays, 1)
         dsv = button("Kaydet", "check", variant="primary")
         dsv.clicked.connect(self.save_rules)
         dsv.setEnabled(admin)
-        dr.addWidget(dsv)
-        dr.addStretch(1)
-        due.body.addLayout(dr)
+        wr.addWidget(dsv, 0, Qt.AlignmentFlag.AlignTop)
+        due.body.addLayout(wr)
         lay.addWidget(due)
 
         sec = Card("Oturum güvenliği", "Bilgisayar bu süre kullanılmazsa (klavye, fare) oturum kendiliğinden "
@@ -621,6 +649,12 @@ class SettingsPage(Page):
         with self.ctx.scope() as s:
             from ...services import tasks as _tasks
             self.due_days.setValue(_tasks.due_soon_days(s))
+            from ... import workdays as _wd
+            self.esc.setValue(_tasks._int_setting(s, "escalate_days", 7))
+            self.esc_top.setValue(_tasks._int_setting(s, "escalate_top_days", 15))
+            self.week.setCurrentIndex(max(0, self.week.findData(get_setting(s, "work_week", _wd.DEFAULT_WEEK))))
+            self.holidays.setPlainText("\n".join(d.strftime("%d.%m.%Y")
+                                                  for d in _wd.parse_holidays(get_setting(s, "holidays", ""))))
             mdir, mlast = get_setting(s, "backup_mirror_dir", ""), get_setting(s, "backup_mirror_last", "")
             last_trial = get_setting(s, "backup_verified", "—")
             self.verify_lbl.setText(f"Son başarılı geri yükleme provası: {last_trial}")
@@ -776,10 +810,22 @@ class SettingsPage(Page):
         self.ctx.ok("Firma adı kaydedildi")
 
     def save_rules(self):
+        from ... import workdays
+        try:
+            holidays = workdays.clean_holidays(self.holidays.toPlainText())
+        except ValueError as e:
+            return self.ctx.fail(str(e))
         with self.ctx.scope() as s:
             set_setting(s, "due_soon_days", str(self.due_days.value()))
-            auth.audit(s, self.ctx.username, "SETTING", f"yaklaşan iş uyarısı: {self.due_days.value()} gün")
-        self.ctx.ok("İş kuralı kaydedildi")
+            set_setting(s, "escalate_days", str(self.esc.value()))
+            set_setting(s, "escalate_top_days", str(self.esc_top.value()))
+            set_setting(s, "work_week", self.week.currentData())
+            set_setting(s, "holidays", holidays)
+            auth.audit(s, self.ctx.username, "SETTING",
+                       f"iş kuralları: yaklaşan {self.due_days.value()} iş günü, uyarı {self.esc.value()}/"
+                       f"{self.esc_top.value()} iş günü, çalışma günleri {self.week.currentText()}, "
+                       f"{len(workdays.parse_holidays(holidays))} tatil günü")
+        self.ctx.ok("İş kuralları kaydedildi")
         self.ctx.data_changed.emit()
 
     def save_idle(self):

@@ -65,10 +65,11 @@ def eng(tmp_path):
         s.flush()
         d = departments.create(s, "Bakım")
         p = auth.create_user(s, "ali", "Ali", "STAFF", "Parola1234", department_id=d)
+        top = auth.create_user(s, "top", "Yönetim", "MANAGEMENT", "Parola1234")
         s.flush()
         tid = tasks.create_task(s, auth.user_dict(a), title="Kompresör bakımı", department_id=d, owner_id=p.id,
                                 plan_end=date.today())
-        users = {u.username: auth.user_dict(u) for u in (a, p)}
+        users = {u.username: auth.user_dict(u) for u in (a, p, top)}
     yield e, users, tid
     e.dispose()
 
@@ -88,12 +89,14 @@ def test_real_flows_by_role(eng):
             with pytest.raises(DomainError, match="Yetkiniz yok"):
                 with session_scope(e) as s:
                     call(s)
-        with pytest.raises(tasks.TaskError, match="oluşturma yetkiniz"):
-            with session_scope(e) as s:
-                tasks.create_task(s, u["ali"], title="Kendi işim", plan_end=date.today())
-        with session_scope(e) as s:                            # but works on his own task
+        with session_scope(e) as s:                            # his own task: only a proposal
+            own = tasks.create_task(s, u["ali"], title="Kendi işim", plan_end=date.today())
+            assert s.get(Task, own).status == tasks.PROPOSED
+            with pytest.raises(tasks.TaskError, match="onaylama yetkiniz"):
+                tasks.approve_plan(s, u["ali"], own)
+        with session_scope(e) as s:                            # and works on his own task
             tasks.start_task(s, u["ali"], tid)
-    assert _tasks(e) == n0
+    assert _tasks(e) == n0 + 1
     with authz.acting("DEPT_MANAGER", "mudur"), pytest.raises(DomainError, match="Yetkiniz yok"):
         with session_scope(e) as s:
             auth.create_user(s, "veli", "V", "STAFF", "Parola1234")   # users: administrator only
@@ -104,8 +107,9 @@ def test_a_forged_user_dict_gives_no_rights(eng):
     e, u, tid = eng
     forged = dict(u["ali"], role="ADMIN")
     with session_scope(e) as s:
-        with pytest.raises(tasks.TaskError, match="oluşturma yetkiniz"):
-            tasks.create_task(s, forged, title="Sahte yönetici işi", plan_end=date.today())
+        fake = tasks.create_task(s, forged, title="Sahte yönetici işi", plan_end=date.today(), owner_id=u["top"]["id"])
+        assert s.get(Task, fake).status == tasks.PROPOSED                 # a staff member's proposal, nothing more
+        assert s.get(Task, fake).owner_id == u["ali"]["id"]
         with pytest.raises(tasks.TaskError, match="iptal etme yetkiniz"):
             tasks.cancel_task(s, forged, tid, "deneme")
         with pytest.raises(tasks.TaskError, match="Oturum geçersiz"):
@@ -119,7 +123,7 @@ def test_ui_context_carries_role(eng):
     from operix.ui.base import Context
     QApplication.instance() or QApplication([])
     e, u, _tid = eng
-    ctx = Context(e, u["ali"])
+    ctx = Context(e, u["top"])                                 # management: reads, never creates
     with pytest.raises(DomainError, match="Yetkiniz yok"):
         with ctx.scope() as s:
             departments.create(s, "Kalite")

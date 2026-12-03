@@ -127,13 +127,17 @@ def test_staff_sees_only_own_tasks_and_works_on_them(web):
     rows = ali.req("/api/r/tasks?view=all")[1]["rows"]
     assert [r["id"] for r in rows] == [ids["bakim"]] and rows[0]["overdue"] and rows[0]["late_days"] == 1
     assert ali.req(f"/api/r/task?id={ids['uretim']}")[0] == 400                    # not his task
-    assert ali.req("/api/w/task_create", {"title": "Yeni iş", "plan_end": date.today().isoformat()})[0] == 400
+    st, r, _ = ali.req("/api/w/task_create", {"title": "Kendi işim", "plan_end": date.today().isoformat()})
+    assert st == 200 and "önerildi" in r["text"]                                     # staff: a proposal
     card = ali.req(f"/api/r/task?id={ids['bakim']}")[1]
     assert card["can"]["start"] and card["can"]["complete"] and not card["can"]["approve"] and not card["can"]["edit"]
     assert all("path" not in f for f in card["files"])
     assert ali.req("/api/w/task_start", {"id": ids["bakim"]})[0] == 200
     assert ali.req("/api/w/task_progress", {"id": ids["bakim"], "progress": 60, "note": "yarısı bitti"})[0] == 200
-    st, r, _ = ali.req("/api/w/task_complete", {"id": ids["bakim"], "date": date.today().isoformat()})
+    assert ali.req("/api/w/task_complete", {"id": ids["bakim"], "date": date.today().isoformat()})[0] == 400
+    st, r, _ = ali.req("/api/w/task_complete", {"id": ids["bakim"], "date": date.today().isoformat(),
+                                                 "note": "Kablolar çekildi, test edildi",
+                                                 "reason": "G01", "why": "Parça geç geldi"})
     assert st == 200 and r["status"] == "WAITING_APPROVAL" and changes
     future = (date.today() + timedelta(days=2)).isoformat()
     assert ali.req("/api/w/task_approve", {"id": ids["bakim"]})[0] == 400        # staff cannot approve
@@ -149,14 +153,16 @@ def test_manager_approves_returns_and_management_only_reads(web):
     ali.login("ali")
     mgr.login("mudur")
     top.login("top")
-    ali.req("/api/w/task_complete", {"id": ids["bakim"]})
+    ali.req("/api/w/task_complete", {"id": ids["bakim"], "note": "Bitti, kontrol edildi", "reason": "G01",
+                                     "why": "Parça geç geldi"})
     shell = mgr.req("/api/r/shell")[1]
     assert shell["waiting"] == 1 and shell["unread"] >= 1                       # "waiting for approval" notification
     assert any(n["kind"] == "APPROVAL" for n in shell["notifications"])
     assert mgr.req("/api/w/task_return", {"id": ids["bakim"], "note": ""})[0] == 400   # a reason is required
     assert mgr.req("/api/w/task_return", {"id": ids["bakim"], "note": "Fotoğraf eksik"})[0] == 200
     assert ali.req("/api/r/shell")[1]["unread"] >= 1
-    ali.req("/api/w/task_complete", {"id": ids["bakim"]})
+    ali.req("/api/w/task_complete", {"id": ids["bakim"], "note": "Bitti, kontrol edildi", "reason": "G01",
+                                     "why": "Parça geç geldi"})
     assert mgr.req("/api/w/task_approve", {"id": ids["bakim"], "note": "Tamam"})[0] == 200
     # the manager of Bakım does not see Üretim; management sees everything but changes nothing
     assert {r["id"] for r in mgr.req("/api/r/tasks?view=all")[1]["rows"]} == {ids["bakim"]}
@@ -403,8 +409,10 @@ def test_every_web_action_is_permission_checked():
     """Writes and reads either carry a page permission or go through a service that checks the user itself."""
     from operix.services import web_pages
     open_reads = {"shell", "notifications", "home", "calendar", "tasks", "task_options", "task"}
-    open_writes = {"notifications_read", "task_update", "task_start", "task_progress", "task_complete", "task_approve",
-                   "task_return", "task_cancel", "task_reopen", "task_comment", "task_file", "task_file_remove"}
+    open_writes = {"notifications_read", "task_create", "task_update", "task_start", "task_progress", "task_complete",
+                   "task_approve", "task_return", "task_cancel", "task_reopen", "task_comment", "task_file",
+                   "task_file_remove", "task_plan_ok", "task_hold", "task_resume", "task_suspend", "task_delay",
+                   "task_request", "task_decide"}
     for name, (_fn, mode, perm) in web_pages.REG.items():
         if perm is None:
             assert name in (open_reads if mode == "r" else open_writes), name

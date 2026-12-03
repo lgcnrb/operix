@@ -1,9 +1,13 @@
 # Copyright (c) 2026 Selim Birincioğlu. MIT License.
 # OPERIX — Digital Operations Management Platform. See LICENSE.
 # SPDX-License-Identifier: MIT
-"""Panelim: the user's own home page. What is new for me (notifications: a task given to me appears here at once), my
-open tasks (overdue first, new ones marked), the tasks waiting for my approval and the tasks I gave to others — with
+"""Panelim (the standard's P01 'Çalışma panelim'): the user's own home page. The tiles (open, done, overdue, due today,
+on hold, new), my tasks in the order to do them (a missing delay reason, follow-up due, overdue, due today, new),
+my notifications (a task given to me appears here at once), this week's deadlines per day and my tasks by state;
+for managers the plans, closings and requests waiting for their decision and the tasks they gave to others, with
 whether the owner has seen them yet. The same data as the web page (services.tasks.my_panel)."""
+from datetime import timedelta
+
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
@@ -11,7 +15,8 @@ from ... import fmt
 from ...services import tasks
 from ..base import Page
 from ..main_window import today_tr
-from ..widgets import Badge, Card, ElideLabel, KpiCard, TileRow, button, clear_layout, label
+from ..theme import T
+from ..widgets import Badge, Card, DonutChart, ElideLabel, HBarChart, KpiCard, TileRow, button, clear_layout, label
 from .dashboard import PRIORITY_TONE, ago, when_text
 
 NOTICE_TONE = {"OVERDUE": "danger", "RETURNED": "warning", "DUE_SOON": "warning", "APPROVAL": "warning",
@@ -27,8 +32,8 @@ class HomePage(Page):
         u = ctx.user
         self.h1.setText(f"Merhaba, {u['full_name'].split()[0] if u['full_name'] else u['username']}")
         self.h_sub.setText(f"{today_tr()} · size özel: yeni işleriniz, bildirimleriniz ve takip ettikleriniz")
-        if ctx.can("task_create"):
-            b = button("Yeni iş", "plus", variant="primary")
+        if ctx.can("task_create") or ctx.can("task_propose"):
+            b = button("Yeni iş" if ctx.can("task_create") else "İş öner", "plus", variant="primary")
             b.clicked.connect(lambda: ctx.navigate.emit("tasks", {"new": True}))
             self.actions.addWidget(b)
         rf = button("", "refresh", variant="ghost", tip="Yenile")
@@ -49,10 +54,12 @@ class HomePage(Page):
             self.grid.setColumnStretch(c, 1)
 
         # (key, title, icon, tone, where it leads)
-        spec = [("new", "Yeni atanan", "inbox", "primary", ("tasks", {"view": "mine"})),
-                ("overdue", "Geciken işlerim", "alert", "danger", ("tasks", {"view": "mine"})),
-                ("week", "Bu hafta bitecek", "calendar", "warning", ("tasks", {"view": "mine"})),
-                ("ongoing", "Devam eden", "activity", "primary", ("tasks", {"view": "mine"}))]
+        spec = [("open", "Açık işlerim", "check-square", "primary", ("tasks", {"view": "mine"})),
+                ("done", "Tamamlanan", "check", "success", ("tasks", {"view": "done"})),
+                ("overdue", "Geciken", "alert", "danger", ("tasks", {"view": "mine"})),
+                ("today", "Bugünkü termin", "calendar", "warning", ("tasks", {"view": "mine"})),
+                ("hold", "Bekleyen", "clock", "warning", ("tasks", {"view": "hold"})),
+                ("new", "Yeni atanan", "inbox", "primary", ("tasks", {"view": "mine"}))]
         if ctx.can("task_approve"):
             spec.append(("approve", "Onayımı bekleyen", "check", "warning", ("tasks", {"view": "waiting"})))
         if ctx.can("task_create"):
@@ -66,7 +73,8 @@ class HomePage(Page):
             self.kpis[key] = k
         self.grid.addWidget(TileRow(self.kpis.values(), min_w=150), 0, 0, 1, 12)
 
-        self.mine_card = Card("İşlerim", "Size atanan açık işler · geciken önce · satıra tıklayınca iş açılır")
+        self.mine_card = Card("Öncelikli işlerim", "Önce yapılacaklar: gecikme nedeni eksik, takibi gelen, geciken, "
+                                                   "bugün biten, yeni · satıra tıklayınca iş açılır")
         more = button("Tümü", variant="link")
         more.clicked.connect(lambda: ctx.navigate.emit("tasks", {"view": "mine"}))
         self.mine_card.actions.addWidget(more)
@@ -80,13 +88,24 @@ class HomePage(Page):
         self.note_list = self._list(self.note_card)
         self.grid.addWidget(self.note_card, 1, 7, 1, 5)
 
+        self.week_card = Card("Bu haftaki iş yoğunluğum", "Termini bu hafta olan açık işlerim, güne göre")
+        self.week_bars = HBarChart(0)
+        self.week_card.body.addWidget(self.week_bars)
+        self.week_card.body.addStretch(1)
+        chart_row = 3 if ctx.can("task_create") else 2       # a manager: the decisions first, own charts below
+        self.grid.addWidget(self.week_card, chart_row, 0, 1, 7)
+        self.state_card = Card("İşlerimin durum dağılımı", "Bana atanan bütün işler")
+        self.donut = DonutChart()
+        self.state_card.body.addWidget(self.donut)
+        self.grid.addWidget(self.state_card, chart_row, 7, 1, 5)
+
         self.assigned_card = self.approve_card = None
         if ctx.can("task_create"):
             self.assigned_card = Card("Atadığım işler", "Başkasına verdiğiniz açık işler · görmeyenler önce")
             self.assigned_list = self._list(self.assigned_card)
             self.grid.addWidget(self.assigned_card, 2, 0, 1, 7 if ctx.can("task_approve") else 12)
         if ctx.can("task_approve"):
-            self.approve_card = Card("Onayımı bekleyenler", "Tamamlandı bildirilen işler")
+            self.approve_card = Card("Kararımı bekleyenler", "Plan onayı, kapanış onayı ve talepler")
             b = button("Tümü", variant="link")
             b.clicked.connect(lambda: ctx.navigate.emit("tasks", {"view": "waiting"}))
             self.approve_card.actions.addWidget(b)
@@ -95,7 +114,7 @@ class HomePage(Page):
                                 5 if ctx.can("task_create") else 12)
         for w in host.findChildren(Card) + list(self.kpis.values()):
             w.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        self.grid.setRowStretch(3, 1)
+        self.grid.setRowStretch(4, 1)
         self.data: dict = {}
 
     @staticmethod
@@ -112,12 +131,25 @@ class HomePage(Page):
         with self.ctx.scope() as s:
             self.data = d = tasks.my_panel(s, self.ctx.user)
         c = d["counts"]
+        self.kpis["open"].set(fmt.num(c["open"]), f"{c['ongoing']} devam ediyor", "muted")
+        self.kpis["done"].set(fmt.num(c["done"]), "bana atanan", "success")
+        self.kpis["overdue"].set(fmt.num(c["overdue"]),
+                                 (f"{c['delay_missing']} işte neden eksik" if c["delay_missing"] else "termin geçti")
+                                 if c["overdue"] else "geciken işiniz yok",
+                                 "danger" if c["overdue"] else "success")
+        self.kpis["today"].set(fmt.num(c["today"]), f"bu hafta {c['week']} iş", "warning" if c["today"] else "muted")
+        self.kpis["hold"].set(fmt.num(c["hold"]), "beklemede / askıda" if c["hold"] else "bekleyen yok",
+                              "warning" if c["hold"] else "muted")
         self.kpis["new"].set(fmt.num(c["new"]), "henüz açmadınız" if c["new"] else "yeni iş yok",
                              "primary" if c["new"] else "muted")
-        self.kpis["overdue"].set(fmt.num(c["overdue"]), "plan tarihi geçti" if c["overdue"] else "geciken işiniz yok",
-                                 "danger" if c["overdue"] else "success")
-        self.kpis["week"].set(fmt.num(c["week"]), f"pazar {fmt.day(d['week_end'])} dahil", "muted")
-        self.kpis["ongoing"].set(fmt.num(c["ongoing"]), f"{c['open']} açık işiniz var", "muted")
+        days = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]
+        self.week_bars.set_data([(f"{days[i]} {fmt.day(d['week_start'] + timedelta(days=i))[:5]}", float(n))
+                                 for i, n in enumerate(d["week"])])
+        st = d["status"]
+        tone = lambda k: T.tone(k)[0]
+        self.donut.set_data([("Tamamlanan", st["done"]), ("Devam eden", st["ongoing"]), ("Beklemede", st["hold"]),
+                             ("Geciken", st["overdue"])], "iş",
+                            [tone("success"), tone("primary"), tone("warning"), tone("danger")])
         if "approve" in self.kpis:
             self.kpis["approve"].set(fmt.num(c["approve"]), "onayınızı bekliyor" if c["approve"] else "bekleyen yok",
                                      "warning" if c["approve"] else "muted")
@@ -133,7 +165,8 @@ class HomePage(Page):
             self._fill(self.assigned_list, d["assigned"], self._assigned_row,
                        "Başkasına verdiğiniz açık iş yok.", ("tasks", {"view": "open"}))
         if self.approve_card:
-            self._fill(self.approve_list, d["approve"], self._approve_row, "Onayınızı bekleyen iş yok. ✓",
+            items = [("task", r) for r in d["approve"]] + [("req", r) for r in d["requests"]]
+            self._fill(self.approve_list, items, self._decision_row, "Kararınızı bekleyen bir şey yok. ✓",
                        ("tasks", {"view": "waiting"}))
 
     def _fill(self, lay: QVBoxLayout, rows: list, make, empty: str, more_target):
@@ -173,12 +206,19 @@ class HomePage(Page):
         return when_text(r), "danger" if r["overdue"] else "warning" if r["due_soon"] else "muted"
 
     def _mine_row(self, r: dict) -> QWidget:
-        where = " · ".join(x for x in (r["place"], r["department"]) if x)
-        sub = " · ".join(x for x in (where, r["status_label"], f"%{r['progress']}") if x)
+        where = " · ".join(x for x in (r["machine"], r["category"], r["place"]) if x)
+        sub = " · ".join(x for x in (where, r["status_name"], f"%{r['progress']}") if x)
+        if r["next_action"]:
+            sub += f" · sıradaki: {r['next_action']}"
         badges = [("Yeni", "primary")] if r["new"] else []
-        if r["priority"] != "NORMAL":
+        if r["delay_missing"]:
+            badges.append(("neden eksik", "danger"))
+        elif r["follow_up_late"]:
+            badges.append(("takip geçti", "warning"))
+        if r["priority"] not in ("NORMAL", "LOW"):
             badges.append((r["priority_label"], PRIORITY_TONE[r["priority"]]))
-        badges.append(self._when(r) if r["status"] != tasks.WAITING else ("onayda", "warning"))
+        badges.append(self._when(r) if r["status"] not in (tasks.WAITING, tasks.PROPOSED) else
+                      ("onayda" if r["status"] == tasks.WAITING else "plan onayında", "warning"))
         return self._row(r["id"], f"#{r['id']}  {r['title']}", sub, badges)
 
     def _notice_row(self, n: dict) -> QWidget:
@@ -197,9 +237,17 @@ class HomePage(Page):
                          if x)
         return self._row(r["id"], f"#{r['id']}  {r['title']}", sub, [b for b in (seen, self._when(r)) if b])
 
-    def _approve_row(self, r: dict) -> QWidget:
+    def _decision_row(self, item) -> QWidget:
+        kind, r = item
+        if kind == "req":
+            return self._row(r["task_id"], f"#{r['task_id']}  {r['title']}",
+                             f"{r['username']} · {r['shown']} · {r['reason'][:60]}", [(r["label"], "warning")])
+        if r["status"] == tasks.PROPOSED:
+            return self._row(r["id"], f"#{r['id']}  {r['title']}",
+                             f"{r['owner'] or r['created_by']} önerdi · termin {fmt.day(r['plan_end'])}",
+                             [("plan onayı", "primary")])
         sub = f"{r['owner'] or 'sorumlu yok'} · bitti {fmt.day(r['actual_end'])}"
-        return self._row(r["id"], f"#{r['id']}  {r['title']}", sub, [self._when(r)])
+        return self._row(r["id"], f"#{r['id']}  {r['title']}", sub, [("kapanış onayı", "warning"), self._when(r)])
 
     def _read_all(self):
         with self.ctx.scope() as s:

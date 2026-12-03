@@ -72,8 +72,9 @@ def test_headers_of_the_old_plan_and_of_the_own_export_are_recognised():
     from operix.services.excel import TASK_HEADERS
     got = {f(h): h for h in TASK_HEADERS if f(h)}
     assert got == {"title": "İş tanımı", "category": "Kategori", "place": "Hat / bölge", "owner": "Sorumlu",
-                   "priority": "Öncelik", "status": "Durum", "plan_start": "Plan başlangıç", "plan_end": "Plan bitiş",
-                   "actual_end": "Gerçek bitiş", "notes": "Açıklama"}
+                   "priority": "Öncelik", "status": "Durum", "plan_start": "Plan başlangıç", "plan_end": "Termin",
+                   "first_due": "İlk termin", "machine": "Makine / ekipman", "actual_end": "Gerçek bitiş",
+                   "notes": "Açıklama"}
     assert f("Birim") is None and f("Gecikme (gün)") is None
 
 
@@ -162,8 +163,8 @@ def test_template_and_own_export_read_back(org, tmp_path):
     task_import.template(tpl)
     wb = load_workbook(tpl)
     ws = wb.active
-    ws.append([1, "Pompa contası değişimi", "Fabrika 2 · Hat 1", "Arıza / onarım", "Ali Koç", "Kritik", D(-2), D(4),
-               None, "Devam ediyor", "İlk not"])
+    ws.append([1, "Pompa contası değişimi", "Fabrika 2 · Hat 1", "Pompa P-2", "Arıza / onarım", "Ali Koç", "Kritik",
+               D(-2), D(4), None, "Devam ediyor", "İlk not"])
     wb.save(tpl)
     with session_scope(eng) as s:
         pv = task_import.read(s, u["mgr"], tpl)

@@ -20,7 +20,7 @@ from ..widgets import (Badge, Card, DonutChart, ElideLabel, HBarChart, KpiCard, 
 # status → tone; the web UI uses the same colours (tools/web_meta.py)
 STATUS_TONE = {"PLANNED": "neutral", "IN_PROGRESS": "primary", "WAITING_APPROVAL": "warning", "DONE": "success",
                "CANCELLED": "muted", "OVERDUE": "danger"}
-PRIORITY_TONE = {"NORMAL": "muted", "HIGH": "warning", "CRITICAL": "danger"}
+PRIORITY_TONE = {"LOW": "muted", "NORMAL": "muted", "HIGH": "warning", "CRITICAL": "danger"}
 
 
 def ago(ts: datetime | None) -> str:
@@ -38,16 +38,18 @@ def ago(ts: datetime | None) -> str:
 
 
 def when_text(r: dict) -> str:
-    """Short, human text about the task's date: '3 gün gecikti', 'bugün bitmeli', '2 gün kaldı', 'bitti 05.12'."""
+    """Short, human text about the task's date in work days: '3 iş günü gecikti', 'bugün bitmeli', '2 iş günü kaldı',
+    'bitti 05.12'."""
     if r["overdue"]:
-        return f"{r['late_days']} gün gecikti"
+        return f"{r['late_days']} iş günü gecikti" if r["late_days"] else "gecikti"
     if r["status"] in (tasks.DONE, tasks.WAITING) and r["actual_end"]:
-        return f"bitti {fmt.day(r['actual_end'])}" + (f" · {r['late_days']} gün geç" if r["late_days"] else "")
+        late = r.get("late_first", r["late_days"])
+        return f"bitti {fmt.day(r['actual_end'])}" + (f" · {late} iş günü geç" if late else "")
     if r["status"] == tasks.CANCELLED:
         return "iptal"
     if r["days_left"] is None:
         return "tarih yok"
-    return "bugün bitmeli" if r["days_left"] == 0 else f"{r['days_left']} gün kaldı"
+    return "bugün bitmeli" if r["days_left"] == 0 else f"{r['days_left']} iş günü kaldı"
 
 
 class DashboardPage(Page):
@@ -90,7 +92,7 @@ class DashboardPage(Page):
                 ("ongoing", "Devam eden", "activity", "primary", "open"),
                 ("overdue", "Geciken", "alert", "danger", "overdue"),
                 ("cancelled", "İptal edilen", "x", "muted", "cancelled"),
-                ("priority", "Öncelikli iş", "flag", "warning", "open")]
+                ("priority", "Yüksek / kritik", "flag", "warning", "open")]
         self.kpis = {}
         for key, title, ic, tone, view in spec:
             k = KpiCard(title, ic, tone)

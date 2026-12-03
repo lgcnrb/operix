@@ -19,7 +19,7 @@ def _with_task(s, done: bool = False) -> int:
     tid = tasks.create_task(s, me, title="Deneme işi", owner_id=u.id, plan_start=date.today() - timedelta(days=3),
                             plan_end=date.today())
     if done:
-        tasks.complete_task(s, me, tid)
+        tasks.complete_task(s, me, tid, result="Yapıldı, kontrol edildi")
     return tid
 
 
@@ -232,4 +232,29 @@ def test_schema_2_database_gets_department_units(tmp_path, monkeypatch):
     with session_scope(eng) as s:
         assert picklists.place_links(s) == {"Hat 1": []}
         assert s.get(Task, tid).place == "Hat 1"
+    eng.dispose()
+
+
+def test_schema_3_database_gets_first_deadlines_from_the_history(tmp_path, monkeypatch):
+    """An old database (schema 3): the new columns and tables appear, the status guards accept the new statuses and
+    the first deadline of a task whose deadline was changed is the one before the first change."""
+    monkeypatch.setattr(db, "DATA_DIR", tmp_path)
+    eng = make_engine(f"sqlite:///{tmp_path / 'v3.db'}")
+    init_db(eng)
+    with session_scope(eng) as s:
+        me = auth.user_dict(auth.create_user(s, "admin", "Yönetici", "ADMIN", "parola1234"))
+    with session_scope(eng) as s:
+        tid = tasks.create_task(s, me, title="Eski iş", plan_end=date(2026, 11, 10))
+        tasks.update_task(s, me, tid, plan_end=date(2026, 11, 20), reason="Erteleme")
+    with eng.begin() as c:
+        c.exec_driver_sql("DROP TRIGGER trg_task_first_due")              # what an old database looks like
+        c.exec_driver_sql("UPDATE task SET first_due = NULL")
+        for name in ("task_delay", "task_hold", "task_request"):
+            c.exec_driver_sql(f"DROP TABLE {name}")
+        c.exec_driver_sql("PRAGMA user_version = 3")
+    init_db(eng)
+    assert db.schema_version(eng) == db.SCHEMA_VERSION and db.missing_columns(eng) == [] and health_check(eng) == []
+    with session_scope(eng) as s:
+        assert s.get(Task, tid).first_due == date(2026, 11, 10)
+        s.get(Task, tid).status = "ON_HOLD"                               # a new status passes the rebuilt guard
     eng.dispose()

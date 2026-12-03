@@ -21,6 +21,24 @@ Newest first. "Schema N" means the database is upgraded to version N automatical
   time), missing planned ends get an editable suggestion, "Completed" rows without an end date come in as In
   progress, repeated rows are skipped, and importing the same file again creates no duplicates. An empty template
   with drop-down lists can be downloaded.
+- **Deadlines, delays and holds** (schema 4; the equipment team's tracking standard, stage 1):
+  - first deadline fixed at assignment and never changed (DB guard); the current deadline changes only with a reason;
+    on-time rates use the first deadline, so a revision never makes a late task on time;
+  - every duration and delay in work days (Settings → Task rules: work week, holidays); the same day is 0;
+  - delay records with the 16 standard reason codes, source, impact, action, action owner, follow-up and revised
+    deadline; an overdue task without a record shows "reason missing"; finishing after the first deadline needs one;
+  - new states: proposed (a staff member's own task, plan approved by the manager), on hold (an obstacle, with the
+    waiting party), suspended (a manager's decision); hold periods are kept;
+  - the manager chooses per task whether closing needs approval; staff proposals always do;
+  - requests: the person doing a task asks for a new deadline or a transfer, the manager decides;
+  - four priorities (low, normal, high, critical; the old "Öncelikli" is shown as "Yüksek"), requester, machine /
+    equipment list, next action and follow-up date, closing result and permanent / temporary solution;
+  - a save made on an older version of a task is refused (two people editing the same task);
+  - escalation: unit manager after 7 work days late, management after 15 (settings), reason-missing and
+    follow-up-passed reminders;
+  - Excel import is all or nothing, never takes an old start date as the real start, keeps data-quality notes;
+  - Panelim follows the standard's personal panel: open, done, overdue, due today, on hold, new; tasks in the order
+    to do them; this week's deadlines; my tasks by state; plan / closing approvals and requests for managers.
 - **Words for a maintenance team:** departments are called units (Birim) on screen, the department manager role
   is the unit manager, and the place list is called lines / areas (Hat / bölge). Only the wording changed; the data
   stays as it was. The sample data is a maintenance team with four invented units.

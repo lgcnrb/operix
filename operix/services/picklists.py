@@ -20,8 +20,8 @@ from .. import authz
 from ..errors import DomainError
 from ..models import PickValue
 
-CATEGORY, PLACE = "category", "place"
-KIND_LABELS = {CATEGORY: "İş kategorisi", PLACE: "Hat / bölge"}
+CATEGORY, PLACE, MACHINE = "category", "place", "machine"
+KIND_LABELS = {CATEGORY: "İş kategorisi", PLACE: "Hat / bölge", MACHINE: "Makine / ekipman"}
 KINDS = tuple(KIND_LABELS)
 # offered from the start; more can be added on the Lists page
 CATEGORIES = ("Arıza / onarım", "Periyodik bakım", "Kurulum / montaj", "Proje", "İyileştirme", "İş güvenliği",
@@ -77,7 +77,7 @@ def values(s: Session, kind: str, with_inactive: bool = False) -> list[str]:
 
 def _column(kind: str):
     from ..models import Task
-    return {CATEGORY: Task.category, PLACE: Task.place}.get(kind)
+    return {CATEGORY: Task.category, PLACE: Task.place, MACHINE: Task.machine}.get(kind)
 
 
 def usage(s: Session, kind: str) -> dict[str, int]:

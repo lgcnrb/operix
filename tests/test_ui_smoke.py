@@ -125,7 +125,7 @@ def test_dashboard_numbers_and_navigation(tmp_path, monkeypatch):
         page = w.pages["dashboard"]
         sm = page._sum
         assert page.kpis["total"].value.text() == str(sm["total"])
-        assert sm["total"] == sm["done"] + sm["ongoing"] + sm["overdue"] + sm["cancelled"]
+        assert sm["total"] == sm["done"] + sm["ongoing"] + sm["overdue"] + sm["cancelled"] + sm["proposed"]
         assert page.att_list.count() >= 1 and "Geciken" in page.att_seg.buttons["overdue"].text()
         page.att_seg.set_current("waiting")
         page.kpis["overdue"].mousePressEvent(None)                 # card → the overdue list
@@ -169,12 +169,17 @@ def test_task_form_and_card_through_the_whole_flow(tmp_path, monkeypatch):
                 self.slider.setValue(a["progress"])
             return 1
         monkeypatch.setattr(td.AskDialog, "exec", fake_exec)
+
+        def fake_complete(self):                                   # the closing window: the result is required
+            self.result.setPlainText("Montaj bitti, test edildi")
+            return 1
+        monkeypatch.setattr(td.CompleteDialog, "exec", fake_complete)
         card = td.TaskDialog(ali, tid)
         names = lambda c: {c.act_row.itemAt(i).widget().text().strip() for i in range(c.act_row.count())
                            if c.act_row.itemAt(i).widget()}
         assert {"Başlat", "Tamamlandı"} <= names(card) and "Onayla" not in names(card) and "Düzenle" not in names(card)
         card.start()
-        answers["İlerleme"] = {"progress": 60, "note": "Kablolar çekildi"}
+        answers["Güncelle"] = {"progress": 60, "note": "Kablolar çekildi"}
         card.set_progress()
         card.note_edit.setText("Kamera geldi")
         card.add_note()
@@ -220,9 +225,10 @@ def test_tasks_page_views_filters_and_export(tmp_path, monkeypatch):
         total = page.table.rowCount()
         assert total == len(page.rows) and "Tümü" in page.seg.buttons["all"].text()
         page.f_prio.setCurrentIndex(page.f_prio.findData("HIGH+"))
-        assert 0 < page.table.rowCount() < total and all(r["priority"] != "NORMAL" for r in page._visible_rows())
+        assert 0 < page.table.rowCount() < total and all(r["priority"] in ("HIGH", "CRITICAL")
+                                                          for r in page._visible_rows())
         page.clear_filters()
-        page.search.setText("kompresör")
+        page.search.setText("kaplin")
         page._fill()
         assert page.table.rowCount() == 1
         path = tmp_path / "isler.xlsx"

@@ -14,21 +14,26 @@ from ..task_dialogs import PRIORITY_TONE, TaskDialog, TaskFormDialog
 from ..widgets import Card, Segmented, button, flow_host, label, search_edit
 
 VIEWS = [("open", "Açık"), ("mine", "Bana atanan"), ("overdue", "Geciken"), ("due_soon", "Yaklaşan"),
-         ("waiting", "Onay bekleyen"), ("done", "Tamamlanan"), ("cancelled", "İptal"), ("all", "Tümü")]
-COUNTED = ("open", "mine", "overdue", "due_soon", "waiting")
+         ("hold", "Beklemede"), ("waiting", "Onay bekleyen"), ("done", "Tamamlanan"), ("cancelled", "İptal"),
+         ("all", "Tümü")]
+COUNTED = ("open", "mine", "overdue", "due_soon", "hold", "waiting")
 
 
 def when(r: dict) -> Cell:
-    """Remaining / late days as a coloured, sortable cell."""
+    """Remaining / late work days as a coloured, sortable cell (late: against the current deadline; a missing delay
+    reason is said)."""
     if r["overdue"]:
-        return Cell(f"{r['late_days']} gün gecikti", "danger", num=-r["late_days"], bold=True)
+        text = f"{r['late_days']} iş günü gecikti" if r["late_days"] else "gecikti"
+        return Cell(text + (" · neden yok" if r["delay_missing"] else ""), "danger", num=-r["late_days"] - 1,
+                    bold=True)
     if r["status"] in (tasks.DONE, tasks.WAITING):
-        return Cell(f"{r['late_days']} gün geç bitti" if r["late_days"] else "zamanında",
-                    "warning" if r["late_days"] else "success", num=10 ** 5 + r["late_days"])
-    if r["status"] == tasks.CANCELLED or r["days_left"] is None:
+        late = r["late_first"]
+        return Cell(f"{late} iş günü geç bitti" if late else "geç bitti" if r["on_time"] is False else "zamanında",
+                    "warning" if r["on_time"] is False else "success", num=10 ** 5 + late)
+    if r["status"] in (tasks.CANCELLED, tasks.PROPOSED) or r["days_left"] is None:
         return Cell("—", "muted", num=10 ** 6)
     left = r["days_left"]
-    return Cell("bugün" if left == 0 else f"{left} gün kaldı", "warning" if r["due_soon"] else None, num=left)
+    return Cell("bugün" if left == 0 else f"{left} iş günü kaldı", "warning" if r["due_soon"] else None, num=left)
 
 
 class TasksPage(Page):
@@ -38,8 +43,9 @@ class TasksPage(Page):
     def __init__(self, ctx):
         super().__init__(ctx)
         self.rows: list[dict] = []
-        if ctx.can("task_create"):
-            new = button("Yeni iş", "plus", variant="primary")
+        if ctx.can("task_create") or ctx.can("task_propose"):
+            new = button("Yeni iş" if ctx.can("task_create") else "İş öner", "plus", variant="primary",
+                         tip=None if ctx.can("task_create") else "Kendi işinizi açın; plan yöneticinin onayına gider")
             new.clicked.connect(lambda: self.new_task())
             self.actions.addWidget(new)
         if ctx.can("task_create"):
@@ -72,14 +78,14 @@ class TasksPage(Page):
         self.f_prio.addItem("Tüm öncelikler", "")
         for k, v in tasks.PRIORITY_LABELS.items():
             self.f_prio.addItem(v, k)
-        self.f_prio.addItem("Öncelikli + kritik", "HIGH+")
+        self.f_prio.addItem("Yüksek + kritik", "HIGH+")
         clear = button("", "x", variant="ghost", tip="Filtreleri temizle")
         clear.clicked.connect(self.clear_filters)
         filters.layout().addWidget(clear)
         card.body.addLayout(bar)
         card.body.addWidget(filters)
-        self.table = make_table(["No", "İş tanımı", "Birim", "Hat / bölge", "Sorumlu", "Öncelik", "Durum",
-                                 "İlerleme", "Plan bitiş", "Süre durumu"], stretch=[1], keep=[0, 6, 8, 9])
+        self.table = make_table(["No", "İş tanımı", "Birim", "Hat / bölge", "Makine", "Sorumlu", "Öncelik", "Durum",
+                                 "İlerleme", "Termin", "Süre durumu"], stretch=[1], keep=[0, 7, 9, 10])
         self.table.doubleClicked.connect(lambda _: self.open_task(selected_key(self.table)))
         card.body.addWidget(self.table, 1)
         foot = QHBoxLayout()
@@ -176,10 +182,10 @@ class TasksPage(Page):
             if d and r["department_id"] != d or o and r["owner_id"] != o or c and r["category"] != c \
                     or pl and r["place"] != pl:
                 continue
-            if p == "HIGH+" and r["priority"] == "NORMAL" or p and p != "HIGH+" and r["priority"] != p:
+            if p == "HIGH+" and r["priority"] not in ("HIGH", "CRITICAL") or p and p != "HIGH+" and r["priority"] != p:
                 continue
             if q and q not in picklists.key(f"{r['id']} {r['title']} {r['description']} {r['owner']} "
-                                            f"{r['department']} {r['category']} {r['place']}"):
+                                            f"{r['department']} {r['category']} {r['place']} {r['machine']}"):
                 continue
             out.append(r)
         return out
@@ -187,11 +193,11 @@ class TasksPage(Page):
     def _fill(self, *_):
         rows = self._visible_rows()
         set_rows(self.table, [[Cell(f"#{r['id']}", num=r["id"], align="left"),
-                               Cell(r["title"], bold=r["priority"] != "NORMAL"), r["department"] or "—",
-                               r["place"] or "—",
+                               Cell(r["title"], bold=r["priority"] in ("HIGH", "CRITICAL")), r["department"] or "—",
+                               r["place"] or "—", r["machine"] or "—",
                                r["owner"] or Cell("atanmadı", "warning"),
                                Cell(r["priority_label"], PRIORITY_TONE[r["priority"]] if r["priority"] != "NORMAL"
-                                    else None, num=tasks.PRIORITY_ORDER[r["priority"]]),
+                                    else None, num=tasks.PRIORITY_ORDER.get(r["priority"], 9)),
                                Cell(r["status_label"], r["tone"] if r["tone"] != "neutral" else None),
                                Cell(f"%{r['progress']}", num=r["progress"]),
                                Cell(fmt.day(r["plan_end"]), num=(r["plan_end"] or date.max).toordinal(),

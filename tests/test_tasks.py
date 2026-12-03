@@ -5,13 +5,16 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import select
 
-from operix import authz, seal
+from operix import authz, seal, workdays
 from operix.db import session_scope
 from operix.models import Notification, Task, TaskLog
 from operix.services import auth, departments, mailer, picklists, tasks
 
 TODAY = date.today()
 PW = "abc12345"
+CAL = workdays.DEFAULT                     # Monday–Friday, no holidays (the default settings)
+wd = CAL.between
+LATE = {"reason": "G03", "note": "Tedarikçi parçayı geç getirdi"}
 
 
 @pytest.fixture
@@ -46,7 +49,7 @@ def test_done_needs_the_actual_end_date(org):
     eng, u, _ = org
     with session_scope(eng) as s:
         tid = _new(s, u["mudur"], u["ali"])
-        tasks.complete_task(s, u["ali"], tid)
+        tasks.complete_task(s, u["ali"], tid, result="Yapıldı, kontrol edildi")
         t = s.get(Task, tid)
         assert t.status == tasks.WAITING and t.actual_end == TODAY and t.actual_start
     with session_scope(eng) as s:
@@ -56,12 +59,18 @@ def test_done_needs_the_actual_end_date(org):
 def test_planned_and_actual_durations_are_separate(org):
     eng, u, _ = org
     with session_scope(eng) as s:
-        tid = _new(s, u["mudur"], u["ali"], start=-10, end=-5)          # planned 6 days (inclusive)
+        tid = _new(s, u["mudur"], u["ali"], start=-10, end=-5)
         tasks.start_task(s, u["ali"], tid, TODAY - timedelta(days=9))
-        tasks.complete_task(s, u["ali"], tid, TODAY - timedelta(days=2))  # actual 8 days, 3 days late
+        with pytest.raises(tasks.TaskError, match="gecikme nedenini"):     # after the first deadline: a reason
+            tasks.complete_task(s, u["ali"], tid, TODAY - timedelta(days=2), result="Yapıldı")
+        tasks.complete_task(s, u["ali"], tid, TODAY - timedelta(days=2), result="Yapıldı, kontrol edildi", delay=LATE)
         d = tasks.get_task(s, u["ali"], tid)
-    assert d["plan_days"] == 6 and d["actual_days"] == 8 and d["variance_days"] == 2 and d["late_days"] == 3
+    t = lambda n: TODAY + timedelta(days=n)
+    plan, actual = wd(t(-10), t(-5)), wd(t(-9), t(-2))                     # work days, the same day = 0
+    assert d["plan_days"] == plan and d["actual_days"] == actual and d["variance_days"] == actual - plan
+    assert d["late_days"] == wd(t(-5), t(-2)) == d["late_first"] and d["on_time"] is False
     assert not d["overdue"] and d["status_label"] == "Onay bekliyor"
+    assert [x["reason"] for x in d["delays"]] == ["G03"] and d["delays"][0]["resolved_at"]
 
 
 def test_overdue_is_computed_never_stored(org):
@@ -71,8 +80,8 @@ def test_overdue_is_computed_never_stored(org):
         soon = _new(s, u["mudur"], u["ali"], start=-1, end=1, title="Yaklaşan iş")
         later = _new(s, u["mudur"], u["ali"], start=0, end=20, title="Uzak iş")
         rows = {r["id"]: r for r in tasks.list_tasks(s, u["ali"], view="all")}
-    assert rows[late]["overdue"] and rows[late]["late_days"] == 2 and rows[late]["status_label"] == "Gecikti"
-    assert rows[soon]["due_soon"] and not rows[soon]["overdue"] and rows[soon]["days_left"] == 1
+    assert rows[late]["overdue"] and rows[late]["late_days"] == wd(TODAY - timedelta(days=2), TODAY) and rows[late]["status_label"] == "Gecikti"
+    assert rows[soon]["due_soon"] and not rows[soon]["overdue"] and rows[soon]["days_left"] == wd(TODAY, TODAY + timedelta(days=1))
     assert not rows[later]["due_soon"] and not rows[later]["overdue"]
     with session_scope(eng) as s:
         assert s.get(Task, late).status == tasks.PLANNED                 # nothing "overdue" in the database
@@ -101,7 +110,7 @@ def test_summary_buckets_add_up(org):
         b = _new(s, u["mudur"], u["ali"], title="Devam eden iş")                  # ongoing
         c = _new(s, u["mudur"], u["ali"], title="Bitecek iş")
         d = _new(s, u["mudur"], u["ali"], title="İptal edilecek iş", priority="CRITICAL")
-        tasks.complete_task(s, u["mudur"], c)                                   # manager closes it: DONE
+        tasks.complete_task(s, u["mudur"], c, result="Yapıldı, kontrol edildi")                                   # manager closes it: DONE
         tasks.cancel_task(s, u["mudur"], d, "Bütçe yok")
         sm = tasks.summary(s, u["admin"])
     assert (sm["done"], sm["ongoing"], sm["overdue"], sm["cancelled"]) == (1, 1, 1, 1)
@@ -117,13 +126,13 @@ def test_full_flow_with_approval_return_and_reopen(org):
         tid = _new(s, u["mudur"], u["ali"])
         tasks.start_task(s, u["ali"], tid)
         tasks.set_progress(s, u["ali"], tid, 40, "yarısı yakında")
-        assert tasks.complete_task(s, u["ali"], tid) == tasks.WAITING
+        assert tasks.complete_task(s, u["ali"], tid, result="Yapıldı, kontrol edildi") == tasks.WAITING
         with pytest.raises(tasks.TaskError, match="nedenini"):
             tasks.return_task(s, u["mudur"], tid, "")
         tasks.return_task(s, u["mudur"], tid, "Fotoğraf eksik")
         t = s.get(Task, tid)
         assert t.status == tasks.IN_PROGRESS and t.actual_end is None and t.progress <= 90
-        tasks.complete_task(s, u["ali"], tid)
+        tasks.complete_task(s, u["ali"], tid, result="Yapıldı, kontrol edildi")
         tasks.approve_task(s, u["mudur"], tid)
         assert t.status == tasks.DONE and t.approved_by == "mudur" and t.approved_at
         with pytest.raises(tasks.TaskError, match="Kapanmış"):
@@ -138,7 +147,7 @@ def test_manager_completes_own_department_task_directly(org):
     eng, u, _ = org
     with session_scope(eng) as s:
         tid = _new(s, u["mudur"], u["ali"])
-        assert tasks.complete_task(s, u["mudur"], tid) == tasks.DONE
+        assert tasks.complete_task(s, u["mudur"], tid, result="Yapıldı, kontrol edildi") == tasks.DONE
         assert s.get(Task, tid).approved_by == "mudur"
 
 
@@ -147,14 +156,14 @@ def test_dates_are_checked(org):
     with session_scope(eng) as s:
         with pytest.raises(tasks.TaskError, match="önce olamaz"):
             _new(s, u["mudur"], u["ali"], start=5, end=1)
-        with pytest.raises(tasks.TaskError, match="Planlanan bitiş"):
+        with pytest.raises(tasks.TaskError, match="Termin girilmeli"):
             tasks.create_task(s, u["mudur"], title="Bitişsiz")
         tid = _new(s, u["mudur"], u["ali"])
         with pytest.raises(tasks.TaskError, match="ileri bir tarih"):
             tasks.start_task(s, u["ali"], tid, TODAY + timedelta(days=1))
         tasks.start_task(s, u["ali"], tid, TODAY - timedelta(days=1))
         with pytest.raises(tasks.TaskError, match="başladığı tarihten önce"):
-            tasks.complete_task(s, u["ali"], tid, TODAY - timedelta(days=3))
+            tasks.complete_task(s, u["ali"], tid, TODAY - timedelta(days=3), result="Yapıldı, kontrol edildi")
         with pytest.raises(tasks.TaskError, match="0 ile 100"):
             tasks.set_progress(s, u["ali"], tid, 120)
 
@@ -194,8 +203,8 @@ def test_what_each_role_may_do(org):
     eng, u, d = org
     with session_scope(eng) as s:
         tid = _new(s, u["mudur"], u["ali"])
-        with pytest.raises(tasks.TaskError, match="oluşturma yetkiniz"):
-            _new(s, u["ali"], u["ali"])
+        own = _new(s, u["ali"], u["ayse"])                                 # staff: a proposal, for oneself
+        assert s.get(Task, own).status == tasks.PROPOSED and s.get(Task, own).owner_id == u["ali"]["id"]
         with pytest.raises(tasks.TaskError, match="oluşturma yetkiniz"):
             _new(s, u["top"], u["ali"])
         with pytest.raises(tasks.TaskError, match="kendi biriminize"):
@@ -204,14 +213,15 @@ def test_what_each_role_may_do(org):
             tasks.update_task(s, u["ali"], tid, title="Ben değiştirdim")
         with pytest.raises(tasks.TaskError):
             tasks.start_task(s, u["ayse"], tid)                             # not her task
-        tasks.complete_task(s, u["ali"], tid)
+        tasks.complete_task(s, u["ali"], tid, result="Yapıldı, kontrol edildi")
         with pytest.raises(tasks.TaskError, match="onaylama yetkiniz"):
             tasks.approve_task(s, u["ali"], tid)
         with pytest.raises(tasks.TaskError, match="görme yetkiniz"):
             tasks.approve_task(s, u["umudur"], tid)                          # another department's manager
         tasks.approve_task(s, u["admin"], tid)                               # the administrator may
         assert tasks.actions(s.get(auth.User, u["ali"]["id"]), s.get(Task, tid)) == {
-            "edit": False, "start": False, "progress": False, "complete": False, "approve": False, "return": False,
+            "edit": False, "approve_plan": False, "start": False, "progress": False, "hold": False, "resume": False,
+            "suspend": False, "delay": False, "request": False, "complete": False, "approve": False, "return": False,
             "cancel": False, "reopen": False, "comment": True, "attach": True}
 
 
@@ -232,8 +242,9 @@ def test_every_change_is_in_the_sealed_history(org):
     with session_scope(eng) as s:
         tid = _new(s, u["mudur"], u["ali"])
         changed = tasks.update_task(s, u["mudur"], tid, title="Kompresör yıllık bakımı", owner_id=u["ayse"]["id"],
-                                    priority="HIGH", plan_end=TODAY + timedelta(days=9), description="yeni kapsam")
-        assert set(changed) == {"Başlık", "Sorumlu", "Öncelik", "Plan bitiş", "Açıklama"}
+                                    priority="HIGH", plan_end=TODAY + timedelta(days=9), description="yeni kapsam",
+                                    reason="Kapsam genişledi")
+        assert set(changed) == {"Başlık", "Sorumlu", "Öncelik", "Termin", "Açıklama"}
         assert tasks.update_task(s, u["mudur"], tid, title="Kompresör yıllık bakımı") == []   # nothing changed
         hist = tasks.get_task(s, u["mudur"], tid)["history"]
         owner = next(h for h in hist if h["field"] == "owner")
@@ -249,11 +260,11 @@ def test_notifications_on_assign_approval_and_reminders(org):
         soon = _new(s, u["mudur"], u["ayse"], start=-1, end=1, title="Yaklaşan iş")
         kinds = lambda who: [n["kind"] for n in tasks.notifications(s, u[who])]
         assert kinds("ali") == ["ASSIGNED"] and kinds("ayse") == ["ASSIGNED"]
-        assert tasks.reminders(s) == 3                     # overdue: owner + manager; due soon: owner
+        assert tasks.reminders(s) == 4                     # overdue: owner + manager, reason missing; due soon
         assert tasks.reminders(s) == 0                     # once per task and plan date
-        assert set(kinds("ali")) == {"ASSIGNED", "OVERDUE"} and "OVERDUE" in kinds("mudur")
+        assert set(kinds("ali")) == {"ASSIGNED", "OVERDUE", "NO_REASON"} and "OVERDUE" in kinds("mudur")
         assert "DUE_SOON" in kinds("ayse")
-        tasks.complete_task(s, u["ali"], tid)
+        tasks.complete_task(s, u["ali"], tid, result="Yapıldı, kontrol edildi", delay=LATE)
         assert "APPROVAL" in kinds("mudur")
         tasks.approve_task(s, u["mudur"], tid)
         assert "APPROVED" in kinds("ali")
@@ -269,7 +280,7 @@ def test_no_manager_means_administrators_approve(org):
     with session_scope(eng) as s:
         departments.update(s, d["bakim"], "Bakım", None)
         tid = _new(s, u["admin"], u["ali"], department_id=d["bakim"])
-        tasks.complete_task(s, u["ali"], tid)
+        tasks.complete_task(s, u["ali"], tid, result="Yapıldı, kontrol edildi")
         assert [n["kind"] for n in tasks.notifications(s, u["admin"])] == ["APPROVAL"]
 
 
@@ -393,13 +404,16 @@ def test_excel_export_has_the_separate_durations(org, tmp_path):
     with session_scope(eng) as s:
         tid = _new(s, u["mudur"], u["ali"], start=-10, end=-5)
         tasks.start_task(s, u["ali"], tid, TODAY - timedelta(days=9))
-        tasks.complete_task(s, u["mudur"], tid, TODAY - timedelta(days=2))
+        tasks.complete_task(s, u["mudur"], tid, TODAY - timedelta(days=2), result="Yapıldı, kontrol edildi",
+                            delay=LATE)
         rows = tasks.list_tasks(s, u["admin"], view="all")
         path = excel.export_tasks(rows, str(tmp_path / "x.xlsx"), tasks.summary(s, u["admin"]))
     book = load_workbook(path)
     head = [c.value for c in book["İşler"][1]]
     row = dict(zip(head, [c.value for c in book["İşler"][2]]))
-    assert row["Plan süresi (gün)"] == 6 and row["Gerçek süre (gün)"] == 8 and row["Gecikme (gün)"] == 3
+    t = lambda n: TODAY + timedelta(days=n)
+    assert row["Plan süresi (iş günü)"] == wd(t(-10), t(-5)) and row["Gerçek süre (iş günü)"] == wd(t(-9), t(-2))
+    assert row["Gecikme (iş günü)"] == wd(t(-5), t(-2))
     assert row["Durum"] == "Tamamlandı" and book["Özet"]["B2"].value == 1
 
 
@@ -450,7 +464,7 @@ def test_panel_order_counts_and_approvals(org):
         later = _new(s, u["mudur"], u["ali"], start=0, end=40, title="Uzak iş")
         week = _new(s, u["mudur"], u["ali"], start=-1, end=0, title="Bugün biten iş")
         done = _new(s, u["mudur"], u["ali"], start=-2, end=1, title="Biten iş")
-        tasks.complete_task(s, u["ali"], done)
+        tasks.complete_task(s, u["ali"], done, result="Yapıldı, kontrol edildi")
     with session_scope(eng) as s:
         p = tasks.my_panel(s, u["ali"])
         assert [r["id"] for r in p["mine"]] == [late, week, later, done]      # overdue first, waiting last
@@ -494,7 +508,8 @@ def test_panel_on_the_web_and_the_management_dashboard_for_managers_only(org):
         tid = _new(s, u["mudur"], u["ali"])
         d = web_pages.call(s, u["ali"], "home", "r", {})
         assert d["mine"][0]["id"] == tid and d["mine"][0]["new"] and d["counts"]["new"] == 1
-        assert "path" not in str(d) and set(d) == {"notices", "counts", "week_end", "mine", "approve", "assigned"}
+        assert "path" not in str(d) and set(d) == {"notices", "counts", "week_end", "week_start", "week", "status", "requests", "mine",
+                                               "approve", "assigned"}
         assert web_pages.call(s, u["mudur"], "home", "r", {})["assigned"][0]["seen"] is False
         with pytest.raises(web_pages.PageError):
             web_pages.call(s, u["ali"], "dashboard", "r", {})            # staff: Panelim, not the management view
@@ -565,3 +580,159 @@ def test_department_units_on_the_web(org):
         assert lists["rows"][0]["departments"] == ["Bakım", "Üretim"]
         with pytest.raises(web_pages.PageError):
             web_pages.call(s, u["mudur"], "department_places", "r", {"id": d["bakim"]})   # the departments page: admin
+
+
+# ---------------------------------------------------------------- the standard: deadlines, delays, holds, requests
+def test_first_deadline_never_changes_and_a_revision_needs_a_reason(org):
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        tid = _new(s, u["mudur"], u["ali"], start=-3, end=2)
+        with pytest.raises(tasks.TaskError, match="nedenini"):
+            tasks.update_task(s, u["mudur"], tid, plan_end=TODAY + timedelta(days=9))
+        tasks.update_task(s, u["mudur"], tid, plan_end=TODAY + timedelta(days=9), reason="Parça gecikti")
+        d = tasks.get_task(s, u["mudur"], tid)
+        assert d["first_due"] == TODAY + timedelta(days=2) and d["plan_end"] == TODAY + timedelta(days=9)
+        assert d["revisions"] == 1 and d["extension"] == wd(TODAY + timedelta(days=2), TODAY + timedelta(days=9))
+        assert any("Neden: Parça gecikti" in c["text"] for c in d["comments"])
+    from operix.errors import DataGuardError
+    with pytest.raises(DataGuardError, match="İlk termin"):
+        with session_scope(eng) as s:
+            s.get(Task, tid).first_due = TODAY                           # around the services: the guard holds
+
+
+def test_on_time_is_judged_by_the_first_deadline(org):
+    """A revised deadline met is still late against the first one: the revision never improves the rate."""
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        tid = _new(s, u["mudur"], u["ali"], start=-10, end=-6)
+        tasks.update_task(s, u["mudur"], tid, plan_end=TODAY, reason="Kapsam genişledi")
+        tasks.complete_task(s, u["ali"], tid, TODAY - timedelta(days=1), result="Bitti", delay=LATE)
+        d = tasks.get_task(s, u["ali"], tid)
+        assert d["late_days"] == 0 and d["late_first"] > 0 and d["on_time"] is False
+        assert tasks.summary(s, u["admin"])["on_time_rate"] == 0.0
+
+
+def test_hold_suspend_and_resume(org):
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        tid = _new(s, u["mudur"], u["ali"], start=-5, end=-1)
+        tasks.start_task(s, u["ali"], tid, TODAY - timedelta(days=4))
+        with pytest.raises(tasks.TaskError, match="nedenini"):
+            tasks.hold_task(s, u["ali"], tid, "")
+        tasks.hold_task(s, u["ali"], tid, "Yedek parça bekleniyor", "Tedarikçi", TODAY + timedelta(days=2))
+        d = tasks.get_task(s, u["ali"], tid)
+        assert d["status"] == tasks.ON_HOLD and d["overdue"]              # the deadline does not stop
+        assert d["holds"][0]["reason"] == "Yedek parça bekleniyor" and d["holds"][0]["ended_at"] is None
+        assert "HOLD" in [n["kind"] for n in tasks.notifications(s, u["mudur"])]
+        with pytest.raises(tasks.TaskError, match="devam ettirin"):
+            tasks.complete_task(s, u["ali"], tid, result="Bitti", delay=LATE)
+        with pytest.raises(tasks.TaskError, match="askıya alabilir"):
+            tasks.suspend_task(s, u["ali"], tid, "Ben durdurdum")
+        tasks.suspend_task(s, u["mudur"], tid, "Yıllık duruşa kadar bekleyecek")
+        with pytest.raises(tasks.TaskError, match="yetkiniz"):
+            tasks.resume_task(s, u["ali"], tid, "Devam")                  # a manager's decision: a manager lifts it
+        tasks.resume_task(s, u["mudur"], tid, "Duruş tarihi öne alındı")
+        d = tasks.get_task(s, u["ali"], tid)
+        assert d["status"] == tasks.IN_PROGRESS and all(h["ended_at"] for h in d["holds"]) and len(d["holds"]) == 2
+
+
+def test_a_staff_task_is_approved_twice_and_a_manager_chooses_closing_approval(org):
+    eng, u, d = org
+    with session_scope(eng) as s:
+        own = tasks.create_task(s, u["ali"], title="Atölye düzeni", plan_end=TODAY + timedelta(days=3),
+                                owner_id=u["ayse"]["id"], needs_approval=False)
+        t = s.get(Task, own)
+        assert (t.status, t.owner_id, t.department_id, t.needs_approval, t.first_due) == (
+            tasks.PROPOSED, u["ali"]["id"], d["bakim"], True, None)
+        assert "PLAN" in [n["kind"] for n in tasks.notifications(s, u["mudur"])]
+        assert own in [r["id"] for r in tasks.my_panel(s, u["mudur"])["approve"]]
+        with pytest.raises(tasks.TaskError):
+            tasks.start_task(s, u["ali"], own)                            # not before the plan is approved
+        tasks.update_task(s, u["ali"], own, plan_end=TODAY + timedelta(days=4))   # the proposer may still edit
+        with pytest.raises(tasks.TaskError, match="onaylama yetkiniz"):
+            tasks.approve_plan(s, u["ali"], own)
+        tasks.approve_plan(s, u["mudur"], own)
+        assert s.get(Task, own).first_due == TODAY + timedelta(days=4)
+        assert tasks.complete_task(s, u["ali"], own, result="Düzenlendi") == tasks.WAITING     # and closing too
+        quick = _new(s, u["mudur"], u["ali"], start=-1, end=3, title="Basit iş", needs_approval=False)
+        assert tasks.complete_task(s, u["ali"], quick, result="Yapıldı") == tasks.DONE         # manager chose so
+        assert s.get(Task, quick).approved_by == "ali"
+        rejected = tasks.create_task(s, u["ali"], title="Gereksiz iş", plan_end=TODAY + timedelta(days=3))
+        tasks.cancel_task(s, u["mudur"], rejected, "Bu iş başka ekipte")
+        assert s.get(Task, rejected).status == tasks.CANCELLED
+
+
+def test_a_save_on_an_old_version_is_refused(org):
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        tid = _new(s, u["mudur"], u["ali"])
+        v = tasks.get_task(s, u["mudur"], tid)["version"]
+    with session_scope(eng) as s:
+        tasks.update_task(s, u["mudur"], tid, title="Birinci kişinin başlığı", version=v)
+    with session_scope(eng) as s:
+        with pytest.raises(tasks.TaskError, match="başka biri"):
+            tasks.update_task(s, u["mudur"], tid, title="İkinci kişinin başlığı", version=v)
+        assert s.get(Task, tid).title == "Birinci kişinin başlığı" and s.get(Task, tid).version > v
+
+
+def test_delay_records_reasons_actions_and_the_missing_reason_flag(org):
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        tid = _new(s, u["mudur"], u["ali"], start=-6, end=-2)
+        assert tasks.get_task(s, u["ali"], tid)["delay_missing"]
+        assert tasks.summary(s, u["admin"])["delay_missing"] == 1
+        with pytest.raises(tasks.TaskError, match="listeden"):
+            tasks.add_delay(s, u["ali"], tid, "G99", "olmaz", "aksiyon", TODAY)
+        with pytest.raises(tasks.TaskError, match="aksiyon"):
+            tasks.add_delay(s, u["ali"], tid, "G01", "Parça yok", "", TODAY)
+        tasks.add_delay(s, u["ali"], tid, "G01", "Parça yok", "Sipariş takibi", TODAY + timedelta(days=1),
+                        source_kind="OUT", source="Tedarikçi", revised_due=TODAY + timedelta(days=5))
+        d = tasks.get_task(s, u["ali"], tid)
+        assert not d["delay_missing"] and d["next_action"] == "Sipariş takibi"
+        assert d["plan_end"] == TODAY - timedelta(days=2)                 # staff: the new date is only asked for
+        assert d["requests"][0]["kind"] == "DUE" and d["requests"][0]["status"] == "OPEN"
+        assert "REQUEST" in [n["kind"] for n in tasks.notifications(s, u["mudur"])]
+        tasks.add_delay(s, u["ali"], tid, "G03", "Tedarikçi teslimi kaydı", "Yeni tarih teyidi",
+                        TODAY + timedelta(days=2))
+        recs = tasks.get_task(s, u["ali"], tid)["delays"]
+        assert [x["reason"] for x in recs] == ["G03", "G01"] and recs[1]["resolved_at"] and not recs[0]["resolved_at"]
+    from operix.errors import DataGuardError
+    with pytest.raises(DataGuardError, match="Gecikme kaydı"):
+        with session_scope(eng) as s:
+            s.delete(s.scalars(select(tasks.TaskDelay)).first())
+
+
+def test_requests_are_decided_by_the_manager(org):
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        tid = _new(s, u["mudur"], u["ali"], start=-2, end=3)
+        assert tasks.actions(s.get(auth.User, u["ali"]["id"]), s.get(Task, tid))["request"]
+        rid = tasks.request_change(s, u["ali"], tid, "DUE", (TODAY + timedelta(days=8)).isoformat(), "Servis geç")
+        with pytest.raises(tasks.TaskError, match="zaten var"):
+            tasks.request_change(s, u["ali"], tid, "DUE", (TODAY + timedelta(days=9)).isoformat(), "Yine")
+        assert [r["id"] for r in tasks.my_panel(s, u["mudur"])["requests"]] == [rid]
+        with pytest.raises(tasks.TaskError, match="yetkiniz"):
+            tasks.decide_request(s, u["ali"], rid, True)
+        tasks.decide_request(s, u["mudur"], rid, True)
+        t = s.get(Task, tid)
+        assert t.plan_end == TODAY + timedelta(days=8) and t.first_due == TODAY + timedelta(days=3)
+        assert "DECIDED" in [n["kind"] for n in tasks.notifications(s, u["ali"])]
+        move = tasks.request_change(s, u["ali"], tid, "TRANSFER", str(u["ayse"]["id"]), "İzne çıkıyorum")
+        with pytest.raises(tasks.TaskError, match="gerekçesini"):
+            tasks.decide_request(s, u["mudur"], move, False)
+        tasks.decide_request(s, u["mudur"], move, False, "Önce işi bitir")
+        assert s.get(Task, tid).owner_id == u["ali"]["id"]
+
+
+def test_durations_are_work_days_with_holidays(org):
+    from operix.db import set_setting
+    eng, u, _ = org
+    mon = TODAY - timedelta(days=TODAY.weekday())                         # this week's Monday
+    with session_scope(eng) as s:
+        set_setting(s, "holidays", (mon + timedelta(days=2)).isoformat())  # Wednesday is a holiday
+        off = (mon - TODAY).days
+        tid = _new(s, u["mudur"], u["ali"], start=off, end=off + 4)
+        d = tasks.get_task(s, u["ali"], tid)
+        assert d["plan_days"] == 3                                        # Tue, Thu, Fri (Wed is a holiday)
+    assert workdays.WorkCalendar().between(mon, mon) == 0 and workdays.WorkCalendar().between(mon + timedelta(4),
+                                                                                             mon + timedelta(7)) == 1

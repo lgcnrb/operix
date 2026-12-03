@@ -60,7 +60,7 @@ def run(report: str | None = None) -> int:
             tid = tasks.create_task(s, me, title="Deneme işi", department_id=d, owner_id=u.id,
                                     plan_start=date.today() - timedelta(days=2), plan_end=date.today())
             tasks.start_task(s, me, tid)
-            _need(tasks.complete_task(s, me, tid) == tasks.DONE)
+            _need(tasks.complete_task(s, me, tid, result="Yapıldı, kontrol edildi") == tasks.DONE)
             _need(not tasks.integrity(s), "iş tutarlılığı")
             for chain in seal.CHAINS.values():
                 _need(seal.verify(s, chain)["ok"], f"mühür {chain.table}")

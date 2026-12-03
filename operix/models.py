@@ -67,8 +67,11 @@ class User(Base):
 
 class Task(Base):
     """A job / task / project step. Status flow (services/tasks.py):
-        PLANNED → IN_PROGRESS → WAITING_APPROVAL → DONE        (any open status → CANCELLED)
-    A manager closing a task skips WAITING_APPROVAL. DONE and WAITING_APPROVAL need the actual end date (DB guard)."""
+        PROPOSED → PLANNED → IN_PROGRESS ⇄ ON_HOLD → WAITING_APPROVAL → DONE   (SUSPENDED by a manager; any open
+        status → CANCELLED). DONE and WAITING_APPROVAL need the actual end date (DB guard).
+    Deadlines: `first_due` is the first deadline (T0), set once and never changed (DB guard); `plan_end` is the current
+    deadline (T1), changed only with a reason. `version` grows with every change (two people editing the same task:
+    the second save is refused instead of silently overwriting)."""
     __tablename__ = "task"
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(160))
@@ -92,6 +95,70 @@ class Task(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     # where the task came from when it was imported ("<file>#<row>"): importing the same file again adds nothing twice
     import_ref: Mapped[str] = mapped_column(String(160), default="", server_default="", index=True)
+    first_due: Mapped[date | None] = mapped_column(Date, nullable=True)                    # T0: never changes
+    requester_id: Mapped[int | None] = mapped_column(Integer, nullable=True)               # who asked for the task
+    machine: Mapped[str] = mapped_column(String(120), default="", server_default="")       # list: machine / equipment
+    next_action: Mapped[str] = mapped_column(String(200), default="", server_default="")   # what happens next
+    follow_up: Mapped[date | None] = mapped_column(Date, nullable=True)                    # when it is checked next
+    needs_approval: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")  # closing needs approval
+    result: Mapped[str] = mapped_column(Text, default="", server_default="")               # what was done (closing)
+    solution: Mapped[str] = mapped_column(String(12), default="", server_default="")       # '' | PERMANENT | TEMPORARY
+    quality_note: Mapped[str] = mapped_column(String(200), default="", server_default="")  # e.g. import findings
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+
+
+class TaskDelay(Base):
+    """A delay record of a task (the standard's §7): reason code, explanation, source, action, who acts, follow-up.
+    Kept forever; a new reason opens a new record (the old one is resolved, never changed otherwise — DB guard)."""
+    __tablename__ = "task_delay"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    username: Mapped[str] = mapped_column(String(40), default="")
+    reason: Mapped[str] = mapped_column(String(4))                    # G01…G16
+    note: Mapped[str] = mapped_column(Text, default="")
+    source_kind: Mapped[str] = mapped_column(String(8), default="")   # IN (inside the team) | OUT (supplier, other unit…)
+    source: Mapped[str] = mapped_column(String(120), default="")      # which unit / supplier
+    impact: Mapped[str] = mapped_column(String(200), default="")
+    action: Mapped[str] = mapped_column(String(200), default="")
+    action_owner_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    revised_due: Mapped[date | None] = mapped_column(Date, nullable=True)
+    follow_up: Mapped[date | None] = mapped_column(Date, nullable=True)
+    due_at_record: Mapped[date | None] = mapped_column(Date, nullable=True)   # the deadline that was missed
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class TaskHold(Base):
+    """A period a task did not move: ON_HOLD (an obstacle, by whoever works on it) or SUSPENDED (a manager's decision).
+    The deadline does not stop. Only the end of an open period can be written later (DB guard)."""
+    __tablename__ = "task_hold"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))                     # HOLD | SUSPEND
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    username: Mapped[str] = mapped_column(String(40), default="")
+    reason: Mapped[str] = mapped_column(String(200), default="")
+    party: Mapped[str] = mapped_column(String(120), default="")       # who / what it waits for
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    end_username: Mapped[str] = mapped_column(String(40), default="")
+    end_note: Mapped[str] = mapped_column(String(200), default="")
+
+
+class TaskRequest(Base):
+    """Something only a manager may decide, asked for by the person doing the task: a new deadline (DUE) or giving the
+    task to someone else (TRANSFER). Until the decision nothing changes; the request and the decision are kept."""
+    __tablename__ = "task_request"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))                     # DUE | TRANSFER
+    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    username: Mapped[str] = mapped_column(String(40), default="")
+    value: Mapped[str] = mapped_column(String(40), default="")        # ISO date | user id
+    reason: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(10), default="OPEN")   # OPEN | APPROVED | REJECTED
+    decided_by: Mapped[str] = mapped_column(String(40), default="")
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    decision_note: Mapped[str] = mapped_column(String(200), default="")
 
 
 class TaskLog(Base):

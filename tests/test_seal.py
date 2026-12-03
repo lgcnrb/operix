@@ -22,7 +22,7 @@ def _db(tmp_path, n=3):
                                     plan_start=date.today() - timedelta(days=3), plan_end=date.today())
             tasks.start_task(s, me, tid)
             tasks.add_comment(s, me, tid, "ilerliyor")
-        tasks.complete_task(s, me, tid)
+        tasks.complete_task(s, me, tid, result="Yapıldı, kontrol edildi")
     return e, path
 
 

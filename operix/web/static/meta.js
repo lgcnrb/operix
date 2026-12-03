@@ -252,11 +252,11 @@ const META = {
    "help": [
     [
      "Kartlar",
-     "Toplam, tamamlanan, devam eden, geciken, iptal edilen ve öncelikli iş sayıları. Karta tıklayınca o işlerin listesi açılır. Toplam = tamamlanan + devam eden + geciken + iptal."
+     "Toplam, tamamlanan, devam eden, geciken, iptal edilen ve yüksek / kritik iş sayıları. Karta tıklayınca o işlerin listesi açılır. Toplam = tamamlanan + devam eden + geciken + iptal + öneri."
     ],
     [
      "Oranlar",
-     "Tamamlanma oranı iptal edilenler dışındaki işlerin yüzde kaçının bittiğini, zamanında bitirme oranı bitenlerin yüzde kaçının plan tarihinde bittiğini gösterir. Hiç iş yoksa '—' görünür."
+     "Tamamlanma oranı tamamlanan ÷ (tamamlanan + açık) işlerdir; iptal ayrı. İlk termin başarısı biten işlerin yüzde kaçının İLK terminde ya da önce bittiğidir: termin revizyonu bu oranı iyileştirmez. Hiç iş yoksa '—' görünür."
     ],
     [
      "Listeler",
@@ -292,7 +292,7 @@ const META = {
    "help": [
     [
      "Size özel",
-     "Program bu sayfayla açılır ve yalnız sizi ilgilendirenleri gösterir: size verilen yeni işler, geciken ve bu hafta bitecek işleriniz, okunmamış bildirimleriniz."
+     "Program bu sayfayla açılır ve yalnız sizi ilgilendirenleri gösterir: açık, tamamlanan, geciken, bugün biten, bekleyen ve yeni işleriniz; önce yapılacaklar sırasıyla işleriniz (gecikme nedeni eksik, takibi gelen, geciken, bugün biten, yeni); bu haftaki yoğunluğunuz ve okunmamış bildirimleriniz."
     ],
     [
      "Yeni iş geldiğinde",
@@ -300,7 +300,7 @@ const META = {
     ],
     [
      "Yöneticiler için",
-     "'Atadığım işler' başkasına verdiğiniz açık işleri ve kişinin işi görüp görmediğini gösterir; 'Onayımı bekleyenler' tamamlandı bildirilen işlerdir."
+     "'Atadığım işler' başkasına verdiğiniz açık işleri ve kişinin işi görüp görmediğini gösterir; 'Kararımı bekleyenler' plan onayı, kapanış onayı ve termin / devir taleplerini gösterir."
     ],
     [
      "Web'de Windows bildirimi",
@@ -336,11 +336,11 @@ const META = {
    "help": [
     [
      "Birim ve personel",
-     "Her birim / kişi için toplam, tamamlanan, devam eden, geciken ve iptal edilen iş sayısı; tamamlanma ve zamanında bitirme oranı, toplam gecikme günü."
+     "Her birim / kişi için toplam, tamamlanan, açık (başlanmamış, devam eden, bekleyen, geciken), yüksek / kritik açık iş; tamamlanma ve ilk termin başarısı, ortalama verilen termin ve sonuçlandırma süresi (iş günü). İş sayısı performans puanı değildir."
     ],
     [
      "Plan ve gerçek",
-     "Biten her işin planlanan süresi, gerçekleşen süresi ve aradaki fark (sapma) ayrı ayrı hesaplanır."
+     "Biten her işin planlanan süresi, gerçekleşen süresi ve aradaki fark (sapma) ayrı ayrı, iş günüyle hesaplanır."
     ],
     [
      "Excel",
@@ -356,7 +356,7 @@ const META = {
    "help": [
     [
      "Bölümler",
-     "Görünüm ve dil, iş kuralları (yaklaşan iş için kaç gün önce uyarılsın), yedekleme ve geri yükleme, e-posta bildirimleri, arka planda çalışma, web sunucusu, destek."
+     "Görünüm ve dil, iş kuralları (çalışma günleri, tatiller, yaklaşan iş ve gecikme uyarıları), yedekleme ve geri yükleme, e-posta bildirimleri, arka planda çalışma, web sunucusu, destek."
     ]
    ],
    "icon": "sliders",
@@ -368,15 +368,19 @@ const META = {
    "help": [
     [
      "Görünümler",
-     "Üstteki sekmeler: Açık, Bana atanan, Geciken, Yaklaşan, Onay bekleyen, Tamamlanan, İptal, Tümü. Birim, sorumlu, öncelik ve kategori ile daraltabilir, arama kutusuna iş no veya kelime yazabilirsiniz."
+     "Üstteki sekmeler: Açık, Bana atanan, Geciken, Yaklaşan, Beklemede, Onay bekleyen (kapanış ve plan onayı), Tamamlanan, İptal, Tümü. Birim, hat, sorumlu, öncelik ve kategori ile daraltabilir, arama kutusuna iş no, makine veya kelime yazabilirsiniz."
     ],
     [
      "Yeni iş",
-     "'Yeni iş' düğmesi (yalnız yönetici ve birim yöneticisi). İş tanımı, birim, sorumlu, öncelik, kategori ve plan tarihleri girilir; plan bitiş tarihi zorunludur, gecikme ona göre hesaplanır."
+     "Yönetici: 'Yeni iş' — tanım, birim, sorumlu, talep eden, öncelik (düşük / normal / yüksek / kritik), hat, makine, kategori, plan başlangıcı ve termin; 'Tamamlanınca onayıma gelsin' kutusuyla kapanış onayını seçer. Personel: 'İş öner' — plan ve kapanış birim yöneticisinin onayına gider."
     ],
     [
      "İş kartı",
-     "Satıra çift tıklayın: durum, tarihler, süreler, notlar, dosyalar ve değişiklik geçmişi. Yalnız yapabileceğiniz işlemlerin düğmeleri görünür: Başlat, İlerleme, Tamamlandı, Onayla, Geri gönder, İptal, Yeniden aç."
+     "Satıra çift tıklayın: ilk ve güncel termin, süreler (iş günü), sıradaki adım, gecikme kayıtları, bekleme dönemleri, talepler, notlar, dosyalar ve değişiklik geçmişi. Yalnız yapabileceğiniz işlemlerin düğmeleri görünür: Planı onayla, Başlat, Güncelle, Beklet, Devam ettir, Gecikme bildir, Talep, Tamamlandı, Onayla, Geri gönder, Askıya al, İptal, Yeniden aç."
+    ],
+    [
+     "Aynı anda düzenleme",
+     "Siz kartı açtıktan sonra başka biri işi değiştirdiyse kaydınız reddedilir ve kart en son hâliyle yenilenir; kimsenin değişikliği sessizce kaybolmaz."
     ],
     [
      "Excel",
@@ -436,6 +440,7 @@ const META = {
  "priorityTone": {
   "CRITICAL": "danger",
   "HIGH": "warning",
+  "LOW": "muted",
   "NORMAL": "muted"
  },
  "statusTone": {
@@ -472,12 +477,16 @@ const META = {
   "Aktif",
   "Arıza / onarım",
   "Arşiv",
+  "Askıda",
+  "Askıya alındı",
   "Ayar değiştirdi",
   "Ayarlar ve yedekleme",
   "Açık",
   "Açıklama",
   "Bana atanan işler",
   "Başlık",
+  "Beklemede",
+  "Bekletildi",
   "Birim",
   "Birim bazlı iş performansı",
   "Birim değiştirdi",
@@ -486,22 +495,26 @@ const META = {
   "Birim yönetimi",
   "Biten işlerin planlanan ve gerçekleşen süreleri",
   "Bitiş tarihi yaklaşan işler",
-  "Bitiş tarihi yaklaşıyor",
   "Bulunamadı",
   "Denetim / kontrol",
   "Denetim kaydı",
   "Devam ediyor",
+  "Devam ettirildi",
   "Dil dosyası",
   "Dosya eklendi",
   "Dosya indirildi",
   "Dosya kaldırıldı",
   "Dosya yüklendi",
   "Durum",
+  "Düşük",
   "Excel aktardı",
   "Excel indirildi",
   "Excel'den aktarıldı",
   "Eğitim",
   "Geciken işler",
+  "Gecikme kaydı",
+  "Gecikme nedeni eksik",
+  "Gecikme uyarısı (yönetici)",
   "Gecikti",
   "Geri gönderildi",
   "Gerçek başlangıç",
@@ -515,10 +528,13 @@ const META = {
   "Hazır seçenekler değiştirilemez",
   "Her şey: kullanıcılar, birimler, ayarlar, yedekleme ve tüm işler.",
   "Hesap kilitlendi",
+  "Kapanış onayı",
+  "Karar bekleyen talep",
   "Kategori",
   "Kayıt",
   "Kendi biriminde iş oluşturur, sorumlu atar, takip eder; tamamlanan işi onaylar veya geri gönderir.",
-  "Kendisine atanan işleri görür; başlatır, ilerlemesini, notunu ve dosyasını ekler, tamamlandı bildirir.",
+  "Kendi işini önerme (yönetici onayıyla)",
+  "Kendisine atanan işleri görür; başlatır, bekletir, gecikme bildirir, tamamlandı bildirir. Kendi işini önerir; plan ve kapanış birim yöneticisinin onayına gider.",
   "Kilit açtı",
   "Kilitli",
   "Kim neyi değiştirdi",
@@ -532,6 +548,7 @@ const META = {
   "Kurulum / montaj",
   "Liste değiştirdi",
   "Listeler (iş kategorileri, yerler)",
+  "Makine / ekipman",
   "Mavi",
   "Mor",
   "Normal",
@@ -553,9 +570,12 @@ const META = {
   "Personel raporu",
   "Plan / gerçek süre",
   "Plan başlangıç",
-  "Plan bitiş",
   "Plan bitiş tarihi geçmiş açık işler",
+  "Plan onaylandı",
+  "Plan onayı bekleyen iş",
+  "Plan onayı bekliyor",
   "Planlandı",
+  "Planınız onaylandı",
   "Proje",
   "Raporlar",
   "Satın alma",
@@ -563,12 +583,22 @@ const META = {
   "Sayfa verisi",
   "Sistem yöneticisi",
   "Size iş atandı",
+  "Sonraki aksiyon",
+  "Sonuç",
   "Sorumlu",
   "Sorumlusu olduğum açık işler",
+  "Takip tarihi",
+  "Takip tarihi geçti",
+  "Talebiniz karara bağlandı",
+  "Talep",
+  "Talep eden",
+  "Talep kararı",
   "Tamamlanan işler",
   "Tamamlandı",
   "Tamamlanmış, onayınızı bekleyen işler",
   "Temizlik / düzen",
+  "Termin",
+  "Termin yaklaşıyor",
   "Turkuaz",
   "Turuncu",
   "Tüm birimlerin işlerini görme",
@@ -585,10 +615,10 @@ const META = {
   "Yeni iş",
   "Yeniden açıldı",
   "Yeşil",
+  "Yüksek",
   "Zaman çizelgesi",
   "Çıkış",
   "Öncelik",
-  "Öncelikli",
   "Örnek veri yüklendi",
   "Üst yönetim",
   "İdari iş",
@@ -597,7 +627,9 @@ const META = {
   "İptal edildi",
   "İstek reddedildi",
   "İyileştirme",
+  "İş askıya alındı",
   "İş aç, sorumlu ata, tarih ve öncelik belirle",
+  "İş beklemeye alındı",
   "İş gecikti",
   "İş güvenliği",
   "İş iptal edildi",

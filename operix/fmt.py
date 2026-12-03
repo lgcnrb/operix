@@ -34,4 +34,4 @@ def stamp(d: datetime | None) -> str:
 
 
 def days(n: int | None) -> str:
-    return "" if n is None else f"{n} gün"
+    return "" if n is None else f"{n} iş günü"           # every duration is counted in work days

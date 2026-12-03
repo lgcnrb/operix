@@ -79,6 +79,16 @@ class NestedTransactionError(RuntimeError):
 _NEW_COLUMNS: list[tuple[str, str, str]] = [
     ("task", "place", "VARCHAR(120) NOT NULL DEFAULT ''"),
     ("task", "import_ref", "VARCHAR(160) NOT NULL DEFAULT ''"),
+    ("task", "first_due", "DATE"),
+    ("task", "requester_id", "INTEGER"),
+    ("task", "machine", "VARCHAR(120) NOT NULL DEFAULT ''"),
+    ("task", "next_action", "VARCHAR(200) NOT NULL DEFAULT ''"),
+    ("task", "follow_up", "DATE"),
+    ("task", "needs_approval", "BOOLEAN NOT NULL DEFAULT 1"),
+    ("task", "result", "TEXT NOT NULL DEFAULT ''"),
+    ("task", "solution", "VARCHAR(12) NOT NULL DEFAULT ''"),
+    ("task", "quality_note", "VARCHAR(200) NOT NULL DEFAULT ''"),
+    ("task", "version", "INTEGER NOT NULL DEFAULT 1"),
 ]
 
 
@@ -121,8 +131,8 @@ def _add_missing_columns(engine, *, backup: bool = True):
 # Even with a bug in the application code, or an attempt to change the database from outside (DB Browser etc.), the
 # basic rules of task tracking hold: a task is never deleted, a completed task always has its actual end date, the
 # history / comments / audit log are append-only. Messages start with "OPERIX:" (shown via errors.guard_message).
-STATUSES = ("PLANNED", "IN_PROGRESS", "WAITING_APPROVAL", "DONE", "CANCELLED")
-PRIORITIES = ("NORMAL", "HIGH", "CRITICAL")
+STATUSES = ("PROPOSED", "PLANNED", "IN_PROGRESS", "ON_HOLD", "SUSPENDED", "WAITING_APPROVAL", "DONE", "CANCELLED")
+PRIORITIES = ("LOW", "NORMAL", "HIGH", "CRITICAL")
 _STATUS_SQL = ", ".join(f"'{x}'" for x in STATUSES)
 _PRIORITY_SQL = ", ".join(f"'{x}'" for x in PRIORITIES)
 
@@ -177,6 +187,38 @@ GUARDS = {
     "trg_task_no_delete": """
         CREATE TRIGGER IF NOT EXISTS trg_task_no_delete BEFORE DELETE ON task
         BEGIN SELECT RAISE(ABORT, 'OPERIX: İş silinemez; gerekirse iptal edilir'); END""",
+    "trg_task_first_due": """
+        CREATE TRIGGER IF NOT EXISTS trg_task_first_due BEFORE UPDATE ON task
+        WHEN OLD.first_due IS NOT NULL AND NEW.first_due IS NOT OLD.first_due
+        BEGIN SELECT RAISE(ABORT, 'OPERIX: İlk termin değiştirilemez'); END""",
+    "trg_task_delay_no_delete": """
+        CREATE TRIGGER IF NOT EXISTS trg_task_delay_no_delete BEFORE DELETE ON task_delay
+        BEGIN SELECT RAISE(ABORT, 'OPERIX: Gecikme kaydı silinemez'); END""",
+    "trg_task_delay_fixed": """
+        CREATE TRIGGER IF NOT EXISTS trg_task_delay_fixed BEFORE UPDATE ON task_delay
+        WHEN NEW.reason IS NOT OLD.reason OR NEW.note IS NOT OLD.note OR NEW.task_id IS NOT OLD.task_id
+          OR NEW.ts IS NOT OLD.ts OR NEW.username IS NOT OLD.username OR NEW.action IS NOT OLD.action
+          OR NEW.due_at_record IS NOT OLD.due_at_record OR (OLD.resolved_at IS NOT NULL
+                                                             AND NEW.resolved_at IS NOT OLD.resolved_at)
+        BEGIN SELECT RAISE(ABORT, 'OPERIX: Gecikme kaydı değiştirilemez; yeni kayıt açılır'); END""",
+    "trg_task_hold_no_delete": """
+        CREATE TRIGGER IF NOT EXISTS trg_task_hold_no_delete BEFORE DELETE ON task_hold
+        BEGIN SELECT RAISE(ABORT, 'OPERIX: Bekleme kaydı silinemez'); END""",
+    "trg_task_hold_fixed": """
+        CREATE TRIGGER IF NOT EXISTS trg_task_hold_fixed BEFORE UPDATE ON task_hold
+        WHEN NEW.task_id IS NOT OLD.task_id OR NEW.kind IS NOT OLD.kind OR NEW.started_at IS NOT OLD.started_at
+          OR NEW.reason IS NOT OLD.reason OR NEW.username IS NOT OLD.username
+          OR (OLD.ended_at IS NOT NULL AND NEW.ended_at IS NOT OLD.ended_at)
+        BEGIN SELECT RAISE(ABORT, 'OPERIX: Bekleme kaydı değiştirilemez'); END""",
+    "trg_task_request_no_delete": """
+        CREATE TRIGGER IF NOT EXISTS trg_task_request_no_delete BEFORE DELETE ON task_request
+        BEGIN SELECT RAISE(ABORT, 'OPERIX: Talep kaydı silinemez'); END""",
+    "trg_task_request_fixed": """
+        CREATE TRIGGER IF NOT EXISTS trg_task_request_fixed BEFORE UPDATE ON task_request
+        WHEN NEW.task_id IS NOT OLD.task_id OR NEW.kind IS NOT OLD.kind OR NEW.value IS NOT OLD.value
+          OR NEW.reason IS NOT OLD.reason OR NEW.username IS NOT OLD.username OR NEW.ts IS NOT OLD.ts
+          OR (OLD.status <> 'OPEN' AND NEW.status IS NOT OLD.status)
+        BEGIN SELECT RAISE(ABORT, 'OPERIX: Karara bağlanmış talep değiştirilemez'); END""",
     "trg_task_closed": """
         CREATE TRIGGER IF NOT EXISTS trg_task_closed BEFORE UPDATE ON task
         WHEN OLD.status IN ('DONE', 'CANCELLED') AND NEW.status = OLD.status
@@ -219,6 +261,36 @@ MIGRATIONS = [
 MIGRATIONS.append((2, "Unit / line of a task and the reference of an imported task", lambda e: _add_missing_columns(e)))
 MIGRATIONS.append((3, "Units / lines linked to the departments that work in them (none = shared by all)",
                    lambda e: Base.metadata.create_all(e, tables=[Base.metadata.tables["place_department"]])))
+
+
+def _migrate_4(engine):
+    """First / current deadline, delays, holds, requests, four priorities, new statuses. The first deadline of an old
+    task is the planned end before its first change in the history (the history keeps the old value), else today's
+    planned end. The status / priority guards are rebuilt for the new values."""
+    _add_missing_columns(engine)
+    Base.metadata.create_all(engine, tables=[Base.metadata.tables[n] for n in ("task_delay", "task_hold",
+                                                                               "task_request")])
+    if engine.url.get_backend_name() != "sqlite":
+        return
+    from datetime import datetime as _dt
+    with engine.begin() as c:
+        for k in ("insert", "update"):
+            c.exec_driver_sql(f"DROP TRIGGER IF EXISTS trg_task_{k}_status")
+        first = {}
+        for tid, old in c.exec_driver_sql("SELECT task_id, old FROM task_log WHERE field = 'plan_end' ORDER BY id"):
+            if tid not in first and old:
+                try:
+                    first[tid] = _dt.strptime(old, "%d.%m.%Y").date().isoformat()
+                except ValueError:
+                    pass
+        for tid, end in list(c.exec_driver_sql("SELECT id, plan_end FROM task WHERE first_due IS NULL")):
+            due = first.get(tid) or end
+            if due:
+                c.exec_driver_sql("UPDATE task SET first_due = ? WHERE id = ?", (due, tid))
+
+
+MIGRATIONS.append((4, "First and current deadline, delay / hold / request records, four priorities, new statuses",
+                   _migrate_4))
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 

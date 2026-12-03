@@ -59,6 +59,13 @@ PLACES = {"Mekanik": ["Hat 1", "Hat 2", "Pres hattı", "Mekanik atölye"],
           "Elektrik": ["Hat 1", "Hat 2", "Trafo merkezi"],
           "Otomasyon": ["Hat 1", "Hat 2"],
           "Yardımcı tesisler": ["Kazan dairesi", "Pompa istasyonu"]}
+# unit → its machines / equipment (invented codes)
+MACHINES = {"Mekanik": ["Pres 2", "Konveyör 3", "Kompresör K-1", "Kaynak robotu R-2"],
+            "Elektrik": ["Pano P-4", "Trafo T-1", "Aydınlatma hattı"],
+            "Otomasyon": ["PLC-3", "Operatör paneli OP-1", "Kamera K-2"],
+            "Yardımcı tesisler": ["Soğutma kulesi", "Yangın pompası", "Jeneratör G-1"]}
+LATE_REASONS = [("G01", "Yedek parça stokta yoktu, sipariş verildi."), ("G03", "Tedarikçi teslimatı bir hafta kaydı."),
+                ("G07", "Arıza işleri öne alındı, bu iş bekledi.")]
 NOTES = ["Malzeme bekleniyor, tedarikçiden termin alındı.", "Yarısı tamamlandı, kalan kısım hafta sonu yapılacak.",
          "Ekiple görüşüldü, plan uygun.", "Ek iş çıktı; süre uzayabilir.", "Fotoğraflar eklendi."]
 
@@ -85,7 +92,7 @@ def seed_demo(s: Session, seed: int = 7) -> dict:
     me = {u: auth.user_dict(x) for u, x in users.items()}
     managers = {d: next(u for u, _f, r, dd in USERS if dd == d and r == "DEPT_MANAGER") for d in TASKS}
     staff = {d: [u for u, _f, r, dd in USERS if dd == d and r == "STAFF"] for d in TASKS}
-    n = 0
+    n, late = 0, []
     # (state, plan start offset, plan length) — around today, so every list has something
     plan = ["done_on_time", "done_late", "done_on_time", "overdue", "due_soon", "in_progress", "waiting", "planned",
             "cancelled", "done_on_time", "overdue_planned", "in_progress"]
@@ -97,6 +104,7 @@ def seed_demo(s: Session, seed: int = 7) -> dict:
         mgr = me[managers[dept]]
         people = staff[dept] or [managers[dept]]
         units = PLACES.get(dept, [])
+        machines = MACHINES.get(dept, [])
         for i, (title, cat) in enumerate(items):
             state = plan[(i + len(dept)) % len(plan)]
             owner = me[people[i % len(people)]]
@@ -112,9 +120,11 @@ def seed_demo(s: Session, seed: int = 7) -> dict:
             else:
                 start = today + timedelta(days=rnd.randint(3, 20))
             end = start + timedelta(days=length)
-            prio = rnd.choice(["NORMAL", "NORMAL", "NORMAL", "HIGH", "CRITICAL"])
+            prio = rnd.choice(["LOW", "NORMAL", "NORMAL", "NORMAL", "HIGH", "CRITICAL"])
             tid = tasks.create_task(s, mgr, title=title, category=cat, department_id=depts[dept],
                                     place=units[i % len(units)] if units else "",
+                                    machine=machines[i % len(machines)] if machines else "",
+                                    needs_approval=prio != "LOW",
                                     owner_id=owner["id"], priority=prio, plan_start=start, plan_end=end,
                                     description=f"{title}. Kapsam ve yapılacaklar sorumluyla birlikte planlanmıştır.")
             n += 1
@@ -125,18 +135,48 @@ def seed_demo(s: Session, seed: int = 7) -> dict:
                 continue
             began = min(today, start + timedelta(days=rnd.randint(0, 2)))
             tasks.start_task(s, owner, tid, began)
-            tasks.set_progress(s, owner, tid, rnd.choice([20, 40, 50, 60, 80]), rnd.choice(NOTES))
+            tasks.set_progress(s, owner, tid, rnd.choice([20, 40, 50, 60, 80]), rnd.choice(NOTES),
+                               next_action=rnd.choice(["Parça montajı ve test", "Servis firmasıyla görüşme",
+                                                       "Son kontrol ve temizlik"]),
+                               follow_up=today + timedelta(days=rnd.randint(1, 4)))
+            if state == "overdue":
+                late.append((tid, owner, mgr))
             if state.startswith("done") or state == "waiting":
                 finish = (end - timedelta(days=rnd.randint(0, 1)) if state == "done_on_time"
                           else end + timedelta(days=rnd.randint(2, 6)) if state == "done_late"
                           else min(today, end))
                 finish = max(began, min(finish, today))
-                tasks.complete_task(s, owner, tid, finish, "İş tamamlandı, kontrol edildi.")
-                if state.startswith("done"):
+                code, why = rnd.choice(LATE_REASONS)
+                st = tasks.complete_task(s, owner, tid, finish, "İş tamamlandı, kontrol edildi.",
+                                    solution=rnd.choice(["PERMANENT", "PERMANENT", "TEMPORARY"]),
+                                    delay={"reason": code, "note": why, "source_kind": "OUT" if code != "G07" else "IN"})
+                if state.startswith("done") and st == tasks.WAITING:
                     tasks.approve_task(s, mgr, tid)
+    _the_rest_of_the_flow(s, me, late, today)
     _spread_times(s, today)
     auth.audit(s, "sistem", "DEMO_SEED", f"{len(users)} kullanıcı · {len(depts)} birim · {n} iş")
     return {"users": len(users), "departments": len(depts), "tasks": n}
+
+
+def _the_rest_of_the_flow(s: Session, me: dict, late: list, today: date):
+    """What a real week also has: delay records (one overdue task is left without a reason, as it happens), a task on
+    hold, a staff member's own proposal waiting for plan approval and a deadline request."""
+    for i, (tid, owner, _mgr) in enumerate(late):
+        if i % 2 == 0:
+            code, why = LATE_REASONS[i % len(LATE_REASONS)]
+            tasks.add_delay(s, owner, tid, code, why, action="Parça gelince montaj yapılacak",
+                            follow_up=today + timedelta(days=2), source_kind="OUT", source="Tedarikçi",
+                            impact="Hat 1 planlı duruşa kaydı")
+        elif i == 1:
+            tasks.request_change(s, owner, tid, "DUE", (today + timedelta(days=7)).isoformat(),
+                                 "Servis firması gelecek hafta gelebiliyor")
+    going = s.scalar(select(Task.id).where(Task.status == tasks.IN_PROGRESS, Task.owner_id == me["zeynep.a"]["id"]))
+    if going:
+        tasks.hold_task(s, me["zeynep.a"], going, "Yedek parça bekleniyor", "Tedarikçi",
+                        today + timedelta(days=3))
+    tasks.create_task(s, me["ali.k"], title="Atölye takım dolabının düzenlenmesi", category="Temizlik / düzen",
+                      plan_start=today + timedelta(days=1), plan_end=today + timedelta(days=6), priority="LOW",
+                      description="Takımların yerlerinin işaretlenmesi ve eksiklerin listelenmesi.")
 
 
 def _spread_times(s: Session, today: date):

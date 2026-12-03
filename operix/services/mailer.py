@@ -119,13 +119,10 @@ def _sections(sections: list[tuple[str, list[str]]]) -> tuple[str, str]:
 def _all_tasks(s: Session, view: str) -> list[dict]:
     """Every task (the summary goes to management): read without a user's visibility limits."""
     from . import tasks
-    from ..models import Task, User
+    from ..models import Task
     from sqlalchemy import select
-    users = {u.id: (u.full_name or u.username) for u in s.scalars(select(User))}
-    from ..models import Department
-    depts = {d.id: d.name for d in s.scalars(select(Department))}
-    soon = tasks.due_soon_days(s)
-    rows = [tasks.to_dict(t, users, depts, None, soon) for t in s.scalars(select(Task))]
+    v = tasks.View(s)
+    rows = [tasks.to_dict(t, v) for t in s.scalars(select(Task))]
     if view == "overdue":
         return sorted((r for r in rows if r["overdue"]), key=lambda r: -r["late_days"])
     if view == "due_soon":
