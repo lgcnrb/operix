@@ -17,5 +17,5 @@
 *.exe binary
 *.zip binary
 
-# the generated single-file guides are large and generated (tools/guide_html.py)
-docs/*.html linguist-generated=true -diff
+# the generated single-file user guides (tools/guide_build.py): LF, so they match their build on every checkout
+docs/*.html text eol=lf linguist-generated=true -diff
