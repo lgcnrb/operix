@@ -6,7 +6,7 @@ given time and time to finish in work days), plan versus actual, the delay and a
 and data quality. The tables come from services/reports.py — the same as the web and Excel."""
 from datetime import datetime
 
-from PyQt6.QtWidgets import QHBoxLayout, QHeaderView
+from PyQt6.QtWidgets import QDialog, QHBoxLayout, QHeaderView, QVBoxLayout
 
 from ... import fmt
 from ...services import reports
@@ -26,6 +26,16 @@ class ReportsPage(Page):
         xl = button("Excel'e aktar", "download")
         xl.clicked.connect(self.export)
         self.actions.addWidget(xl)
+        for text, fmt_ in (("CSV", "csv"), ("PDF", "pdf")):
+            b = button(text, "file", tip=f"Raporu {text} olarak kaydet")
+            b.clicked.connect(lambda _c=False, f=fmt_: self.export_file(f))
+            self.actions.addWidget(b)
+        save = button("Sürüm kaydet", "archive", tip="Raporun bu hâlini değişmez bir sürüm olarak sakla")
+        save.clicked.connect(self.save_version)
+        self.actions.addWidget(save)
+        hist = button("Kayıtlı sürümler", "clock")
+        hist.clicked.connect(self.show_versions)
+        self.actions.addWidget(hist)
         self.seg = Segmented(REPORTS, "department")
         self.seg.changed.connect(lambda _: self.refresh())
         self.body.addWidget(self.seg)
@@ -104,7 +114,9 @@ class ReportsPage(Page):
                       num=c["v"] if h["n"] and isinstance(c["v"], (int, float)) else None)
                  for h, c in zip(rep["heads"], r["cells"])] for r in rep["rows"]]
         set_rows(t, data, [r["key"] for r in rep["rows"]])
-        self.note.setText(rep["note"])
+        m = rep.get("meta", {})
+        self.note.setText(f"{rep['note']}\n{m.get('generated_at', '')} · formül sürümü {m.get('formula_version', '')}"
+                          f" · süreler iş günü · {len(rep['rows'])} satır")
 
     def _open(self, *_):
         k = selected_key(self.table)
@@ -122,3 +134,103 @@ class ReportsPage(Page):
             heads, values = reports.excel_rows(self.rep)
             self.ctx.save_file(lambda: excel.write(path, self.rep["title"][:30].replace("/", "-"), heads, values),
                                "Rapor Excel'e aktarıldı")
+
+    def export_file(self, fmt_: str):
+        from PyQt6.QtWidgets import QFileDialog
+        from ...services import report_files
+        name = dict(REPORTS)[self.seg.current].lower().replace(" / ", "_").replace(" ", "_")
+        path, _ = QFileDialog.getSaveFileName(self, f"{fmt_.upper()} olarak kaydet",
+                                              f"rapor_{name}_{datetime.now():%Y%m%d}.{fmt_}", f"{fmt_.upper()} (*.{fmt_})")
+        if path:
+            data = report_files.csv_bytes(self.rep) if fmt_ == "csv" else report_files.pdf_bytes(self.rep)
+            from pathlib import Path
+            self.ctx.save_file(lambda: Path(path).write_bytes(data), f"Rapor {fmt_.upper()} olarak kaydedildi")
+
+    def save_version(self):
+        from ...errors import DomainError
+        from ...services import report_files
+        try:
+            with self.ctx.scope() as s:
+                sid = report_files.save_version(s, self.ctx.user, self.seg.current)
+        except DomainError as e:
+            return self.ctx.fail(str(e))
+        self.ctx.ok(f"Rapor sürümü kaydedildi: #{sid}")
+
+    def show_versions(self):
+        VersionsDialog(self.ctx, self).exec()
+
+
+class VersionsDialog(QDialog):
+    """The saved versions of the reports (never changed): open one to see it as it was, export it."""
+
+    def __init__(self, ctx, parent=None):
+        super().__init__(parent)
+        from ...services import report_files
+        self.ctx = ctx
+        self.setWindowTitle("Kayıtlı rapor sürümleri")
+        self.resize(900, 560)
+        lay = QVBoxLayout(self)
+        lay.addWidget(label("Kayıtlı rapor sürümleri", h2=True))
+        lay.addWidget(label("Kaydedildiği andaki hâliyle; sonradan değişen veriler kayıtlı sürümü değiştirmez.",
+                            muted=True, wrap=True))
+        self.list = make_table(["No", "Rapor", "Kaydeden", "Zaman", "Satır", "Formül", "Veri sürümü"], stretch=[1])
+        self.list.doubleClicked.connect(lambda _: self.open_version())
+        lay.addWidget(self.list, 1)
+        self.view = make_table([""], stretch=[0])
+        lay.addWidget(self.view, 2)
+        self.info = label("", muted=True, wrap=True)
+        lay.addWidget(self.info)
+        row = QHBoxLayout()
+        op = button("Aç", "file", variant="primary")
+        op.clicked.connect(self.open_version)
+        row.addWidget(op)
+        for text, f in (("Excel", "xlsx"), ("CSV", "csv"), ("PDF", "pdf")):
+            b = button(text, "download")
+            b.clicked.connect(lambda _c=False, ff=f: self.export(ff))
+            row.addWidget(b)
+        row.addStretch(1)
+        close = button("Kapat")
+        close.clicked.connect(self.accept)
+        row.addWidget(close)
+        lay.addLayout(row)
+        with ctx.scope() as s:
+            self.items = report_files.versions(s, ctx.user)
+        set_rows(self.list, [[Cell(f"#{v['id']}", num=v["id"], align="left"), v["title"], v["username"],
+                              Cell(v["ts"].strftime("%d.%m.%Y %H:%M"), num=v["ts"].timestamp(), align="left"),
+                              v["rows"], v["formula_version"], v["data_version"]] for v in self.items],
+                 [v["id"] for v in self.items])
+        self.rep: dict | None = None
+
+    def open_version(self):
+        from ...services import report_files
+        sid = selected_key(self.list)
+        if sid is None:
+            return self.ctx.fail("Önce bir sürüm seçin")
+        with self.ctx.scope() as s:
+            self.rep = rep = report_files.version(s, self.ctx.user, sid)
+        heads = [h["t"] for h in rep["heads"]]
+        self.view.setColumnCount(len(heads))
+        self.view.setHorizontalHeaderLabels(heads)
+        set_rows(self.view, [[Cell(c["t"], c.get("tone"), bold=c.get("bold", False)) for c in r["cells"]]
+                             for r in rep["rows"]], list(range(len(rep["rows"]))))
+        sv = rep["saved"]
+        self.info.setText(f"#{sv['id']} · {rep['title']} · {sv['username']} · {sv['ts'][:16].replace('T', ' ')} · "
+                          f"formül {rep.get('meta', {}).get('formula_version', '')} · veri sürümü {sv['data_version']}")
+
+    def export(self, fmt_: str):
+        from PyQt6.QtWidgets import QFileDialog
+        from ...services import excel, report_files
+        if not self.rep:
+            return self.ctx.fail("Önce bir sürümü açın")
+        path, _ = QFileDialog.getSaveFileName(self, "Kaydet", f"rapor_surum_{self.rep['saved']['id']}.{fmt_}",
+                                              f"{fmt_.upper()} (*.{fmt_})")
+        if not path:
+            return
+        from pathlib import Path
+        if fmt_ == "xlsx":
+            heads, values = reports.excel_rows(self.rep)
+            self.ctx.save_file(lambda: excel.write(path, self.rep["title"][:30].replace("/", "-"), heads, values),
+                               "Rapor sürümü kaydedildi")
+        else:
+            data = report_files.csv_bytes(self.rep) if fmt_ == "csv" else report_files.pdf_bytes(self.rep)
+            self.ctx.save_file(lambda: Path(path).write_bytes(data), "Rapor sürümü kaydedildi")

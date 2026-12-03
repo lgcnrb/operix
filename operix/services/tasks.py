@@ -42,7 +42,7 @@ from .. import workdays
 from ..config import FILES_DIR, can
 from ..errors import DomainError
 from ..models import (Department, Notification, Task, TaskComment, TaskDelay, TaskFile, TaskHold, TaskLog,
-                      TaskRequest, User)
+                      TaskRequest, TaskSupport, User)
 from . import picklists
 
 
@@ -69,7 +69,13 @@ DELAY_REASONS = {"G01": "Yedek parça eksikliği", "G02": "Satın alma süreci",
                  "G12": "Başka işe / birime bağımlılık", "G13": "Teknik bilgi / doküman eksikliği",
                  "G14": "Takip eksikliği", "G15": "Kapsam değişikliği", "G16": "Diğer"}
 SOURCE_KINDS = {"IN": "İç (ekip içi)", "OUT": "Dış (tedarikçi, başka birim…)"}
-REQUEST_LABELS = {"DUE": "Termin değişikliği", "TRANSFER": "İş devri"}
+REQUEST_LABELS = {"DUE": "Termin değişikliği", "TRANSFER": "İş devri", "SUPPORT": "Destek personeli",
+                  "PRIORITY": "Öncelik değişikliği", "PART": "Yedek parça", "SERVICE": "Teknik servis",
+                  "STOP": "Duruş", "CANCEL": "İptal"}
+# what the approval of a request does: DUE / TRANSFER / SUPPORT / PRIORITY / CANCEL change the task; PART, SERVICE and
+# STOP are asks for the manager to arrange: their approval opens an action for the manager (by the given date)
+EVIDENCE_RULES = {"none": "Kanıt zorunlu değil", "critical": "Kritik ve İSG işlerinde zorunlu",
+                  "all": "Bütün işlerde zorunlu"}
 FIELD_LABELS = {
     "new": "İş oluşturuldu", "title": "Başlık", "description": "Açıklama", "category": "Kategori", "place": "Hat / bölge",
     "department": "Birim", "owner": "Sorumlu", "priority": "Öncelik", "status": "Durum", "progress": "İlerleme",
@@ -81,7 +87,7 @@ FIELD_LABELS = {
     "plan_ok": "Plan onaylandı", "hold": "Bekletildi", "suspend": "Askıya alındı", "resume": "Devam ettirildi",
     "delay": "Gecikme kaydı", "request": "Talep", "decision": "Karar", "result": "Sonuç",
     "risk": "Risk", "action": "Aksiyon", "decision_ask": "Karar talebi", "link": "Bağımlılık eklendi",
-    "unlink": "Bağımlılık kaldırıldı",
+    "unlink": "Bağımlılık kaldırıldı", "support": "Destek personeli",
 }
 NOTIFY_LABELS = {"ASSIGNED": "Size iş atandı", "DUE_SOON": "Termin yaklaşıyor", "OVERDUE": "İş gecikti",
                  "APPROVAL": "Onay bekleyen iş", "APPROVED": "İşiniz onaylandı", "RETURNED": "İşiniz geri gönderildi",
@@ -89,7 +95,8 @@ NOTIFY_LABELS = {"ASSIGNED": "Size iş atandı", "DUE_SOON": "Termin yaklaşıyo
                  "HOLD": "İş beklemeye alındı", "SUSPENDED": "İş askıya alındı", "REQUEST": "Karar bekleyen talep",
                  "DECIDED": "Talebiniz karara bağlandı", "ESCALATE": "Gecikme uyarısı (yönetici)",
                  "NO_REASON": "Gecikme nedeni eksik", "FOLLOW_UP": "Takip tarihi geçti", "RISK": "Kritik risk",
-                 "ACTION": "Size aksiyon atandı", "ACTION_LATE": "Aksiyon gecikti", "DECISION": "Karar bekleniyor"}
+                 "ACTION": "Size aksiyon atandı", "ACTION_LATE": "Aksiyon gecikti", "DECISION": "Karar bekleniyor",
+                 "SUPPORT": "Destek vermeniz istendi"}
 DUE_SOON_DAYS = 3                              # default of the "due_soon_days" setting
 TITLE_MAX, TEXT_MAX = 160, 4000
 FILE_MAX_MB = 25
@@ -126,16 +133,25 @@ def works(u: User, t: Task) -> bool:
     return t.owner_id == u.id or manages(u, t)
 
 
+def _supports(u: User, t: Task) -> bool:
+    """A support person of the task: sees it, writes notes and attaches files."""
+    from sqlalchemy.orm import object_session
+    s = object_session(t)
+    return bool(s and s.scalar(select(TaskSupport.id).where(TaskSupport.task_id == t.id, TaskSupport.user_id == u.id)))
+
+
 def sees(u: User, t: Task) -> bool:
     return _sees_all(u) or works(u, t) or t.created_by == u.username or (
-        u.department_id is not None and t.department_id == u.department_id and can(u.role, "task_create"))
+        u.department_id is not None and t.department_id == u.department_id and can(u.role, "task_create")) or (
+        _supports(u, t))
 
 
 def _visible(q, u: User):
     """Limits a task query to what the user may see."""
     if _sees_all(u):
         return q
-    conds = [Task.owner_id == u.id, Task.created_by == u.username]
+    conds = [Task.owner_id == u.id, Task.created_by == u.username,
+             Task.id.in_(select(TaskSupport.task_id).where(TaskSupport.user_id == u.id))]
     if can(u.role, "task_create"):
         if u.department_id is not None:
             conds.append(Task.department_id == u.department_id)
@@ -424,6 +440,8 @@ def get_task(s: Session, who: dict, task_id: int) -> dict:
     d["requests"] = [_request_dict(r, v) for r in s.scalars(select(TaskRequest).where(TaskRequest.task_id == t.id)
                                                             .order_by(TaskRequest.id.desc()))]
     d["revisions"] = sum(1 for h in d["history"] if h["field"] == "plan_end")
+    d["supporters"] = [{"id": x.user_id, "name": v.users.get(x.user_id, "")}
+                       for x in s.scalars(select(TaskSupport).where(TaskSupport.task_id == t.id).order_by(TaskSupport.id))]
     d["can"] = actions(u, t)
     return d
 
@@ -435,8 +453,17 @@ def _request_dict(r: TaskRequest, v: View) -> dict:
             shown = date.fromisoformat(r.value).strftime("%d.%m.%Y")
         except ValueError:
             pass
-    elif r.kind == "TRANSFER" and r.value.isdigit():
+    elif r.kind in ("TRANSFER", "SUPPORT") and r.value.isdigit():
         shown = v.users.get(int(r.value), r.value)
+    elif r.kind == "STOP":
+        try:
+            shown = date.fromisoformat(r.value).strftime("%d.%m.%Y")
+        except ValueError:
+            pass
+    elif r.kind == "PRIORITY":
+        shown = PRIORITY_LABELS.get(r.value, r.value)
+    elif r.kind == "CANCEL":
+        shown = "—"
     return {"id": r.id, "task_id": r.task_id, "kind": r.kind, "label": REQUEST_LABELS.get(r.kind, r.kind),
             "ts": r.ts, "username": r.username, "value": r.value, "shown": shown, "reason": r.reason,
             "status": r.status, "decided_by": r.decided_by, "decided_at": r.decided_at,
@@ -463,7 +490,8 @@ def actions(u: User, t: Task) -> dict:
             "return": approver and st == WAITING,
             "cancel": (m and st in (PROPOSED, *OPEN)) or proposer,
             "reopen": m and st in CLOSED,
-            "comment": w or (sees(u, t) and st in (PROPOSED, *OPEN)), "attach": w or proposer}
+            "comment": w or (sees(u, t) and st in (PROPOSED, *OPEN)), "attach": w or proposer or (
+                st in OPEN and _supports(u, t)), "support": m and st in (PROPOSED, *OPEN)}
 
 
 # ---------------------------------------------------------------- writing
@@ -763,6 +791,9 @@ def complete_task(s: Session, who: dict, task_id: int, on: date | None = None, n
     end = _past_or_today(on, "Bitiş tarihi")
     if t.actual_start and end < t.actual_start:
         raise TaskError("Bitiş tarihi işin başladığı tarihten önce olamaz")
+    if _needs_evidence(s, t) and not s.scalar(select(TaskFile.id).where(TaskFile.task_id == t.id,
+                                                                        TaskFile.removed.is_(False))):
+        raise TaskError("Bu işin kapanışı için kanıt gerekli: önce fotoğraf veya belge ekleyin")
     first = t.first_due or t.plan_end
     if first and end > first and not s.scalar(select(TaskDelay.id).where(TaskDelay.task_id == t.id)):
         if not delay:
@@ -794,6 +825,53 @@ def complete_task(s: Session, who: dict, task_id: int, on: date | None = None, n
         notify(s, t.owner_id, t, "APPROVED", f"#{t.id} {t.title}", f"approved|{t.id}|{_stamp()}")
     _log.info("TASK COMPLETE | #%s | %s | by %s", t.id, t.status, u.username)
     return t.status
+
+
+def _evidence_rule(s: Session) -> str:
+    from ..db import get_setting
+    v = get_setting(s, "evidence_rule", "none")
+    return v if v in EVIDENCE_RULES else "none"
+
+
+def _needs_evidence(s: Session, t: Task) -> bool:
+    """Closing needs a photo / document (the standard's D2): the setting says for which tasks — critical and OHS
+    (category 'İş güvenliği' / İSG) tasks, every task, or none."""
+    rule = _evidence_rule(s)
+    if rule == "all":
+        return True
+    if rule == "critical":
+        k = picklists.key(t.category or "")
+        return t.priority == "CRITICAL" or "guvenlig" in k or k.startswith("isg")
+    return False
+
+
+def add_supporter(s: Session, who: dict, task_id: int, user_id: int):
+    u = actor(s, who)
+    t = _get(s, u, task_id)
+    if not manages(u, t):
+        raise TaskError("Destek personelini yalnız işin yöneticisi ekler")
+    o = _check_owner(s, int(user_id) if str(user_id).isdigit() else None)
+    if o is None or o == t.owner_id:
+        raise TaskError("Destek verecek kişiyi seçin (işin sorumlusu dışında)")
+    if s.scalar(select(TaskSupport.id).where(TaskSupport.task_id == t.id, TaskSupport.user_id == o)):
+        raise TaskError("Bu kişi zaten destek veriyor")
+    s.add(TaskSupport(task_id=t.id, user_id=o, username=u.username))
+    s.flush()
+    _log_change(s, t, u, "support", "", _names(s)[0].get(o, ""))
+    if o != u.id:
+        notify(s, o, t, "SUPPORT", f"#{t.id} {t.title} · destek vermeniz istendi", f"support|{t.id}|{o}|{_stamp()}")
+
+
+def remove_supporter(s: Session, who: dict, task_id: int, user_id: int):
+    u = actor(s, who)
+    t = _get(s, u, task_id)
+    if not manages(u, t):
+        raise TaskError("Destek personelini yalnız işin yöneticisi çıkarır")
+    x = s.scalar(select(TaskSupport).where(TaskSupport.task_id == t.id, TaskSupport.user_id == int(user_id)))
+    if x is None:
+        raise TaskError("Bu kişi destek vermiyor")
+    _log_change(s, t, u, "support", _names(s)[0].get(x.user_id, ""), "çıkarıldı")
+    s.delete(x)
 
 
 def _resolve_delays(s: Session, t: Task):
@@ -1022,20 +1100,30 @@ def request_change(s: Session, who: dict, task_id: int, kind: str, value: str, r
     reason = (reason or "").strip()
     if len(reason) < 3:
         raise TaskError("Talebin gerekçesini yazın")
-    if kind == "DUE":
+    if kind in ("DUE", "STOP"):
         try:
             due = date.fromisoformat(str(value))
         except ValueError:
-            raise TaskError("Yeni termin tarihi geçersiz") from None
+            raise TaskError("Tarih geçersiz") from None
         if due < today():
-            raise TaskError("Yeni termin geçmiş bir gün olamaz")
-        _check_plan(t.plan_start, due)
+            raise TaskError("Tarih geçmiş bir gün olamaz")
+        if kind == "DUE":
+            _check_plan(t.plan_start, due)
         value = due.isoformat()
-    else:
+    elif kind in ("TRANSFER", "SUPPORT"):
         o = _check_owner(s, int(value) if str(value).isdigit() else None)
         if o is None or o == t.owner_id:
-            raise TaskError("İşin devredileceği kişiyi seçin")
+            raise TaskError("İşin devredileceği kişiyi seçin" if kind == "TRANSFER" else "Destek verecek kişiyi seçin")
         value = str(o)
+    elif kind == "PRIORITY":
+        if value not in PRIORITY_LABELS or value == t.priority:
+            raise TaskError("Yeni önceliği seçin")
+    elif kind == "CANCEL":
+        value = ""
+    else:                                          # PART / SERVICE: what is needed, in a few words
+        value = _text(value, 40)
+        if len(value) < 2:
+            raise TaskError("Ne gerektiğini kısaca yazın")
     if s.scalar(select(TaskRequest.id).where(TaskRequest.task_id == t.id, TaskRequest.kind == kind,
                                              TaskRequest.status == "OPEN")):
         raise TaskError("Bu iş için karar bekleyen aynı türde bir talep zaten var")
@@ -1068,10 +1156,23 @@ def decide_request(s: Session, who: dict, request_id: int, approve: bool, note: 
             raise TaskError("İş artık açık değil; talep onaylanamaz")
         if r.kind == "DUE":
             update_task(s, who, t.id, reason=f"Talep ({r.username}): {r.reason}", plan_end=date.fromisoformat(r.value))
-        else:
+        elif r.kind == "TRANSFER":
             update_task(s, who, t.id, owner_id=int(r.value))
-    r.status = "APPROVED" if approve else "REJECTED"
-    r.decided_by, r.decided_at, r.decision_note = u.username, datetime.now(), note[:200]
+        elif r.kind == "SUPPORT":
+            add_supporter(s, who, t.id, int(r.value))
+        elif r.kind == "PRIORITY":
+            update_task(s, who, t.id, priority=r.value)
+        elif r.kind == "CANCEL":
+            r.status = "APPROVED"                  # decided before the task closes (a closed task's requests end)
+            r.decided_by, r.decided_at, r.decision_note = u.username, datetime.now(), note[:200]
+            cancel_task(s, who, t.id, f"Talep ({r.username}): {r.reason}"[:200])
+        else:                                      # part / service / stop: the manager arranges it — an action
+            from . import risks
+            due = date.fromisoformat(r.value) if r.kind == "STOP" else today() + timedelta(days=3)
+            risks.add_action(s, who, t.id, f"{REQUEST_LABELS[r.kind]}: {r.value or r.reason}"[:200], u.id, due)
+    if r.status == "OPEN":
+        r.status = "APPROVED" if approve else "REJECTED"
+        r.decided_by, r.decided_at, r.decision_note = u.username, datetime.now(), note[:200]
     _log_change(s, t, u, "decision", REQUEST_LABELS.get(r.kind, r.kind), "onaylandı" if approve else f"reddedildi: {note}")
     _seen(s, 0, t.id, "REQUEST")
     asker = s.scalar(select(User.id).where(User.username == r.username))
@@ -1115,7 +1216,8 @@ def add_file(s: Session, who: dict, task_id: int, name: str, data: bytes | None 
     never reused, the original name is kept for display."""
     u = actor(s, who)
     t = _get(s, u, task_id)
-    if not works(u, t):
+    if not (works(u, t) or (t.status in OPEN and _supports(u, t)) or (t.status == PROPOSED
+                                                                       and t.created_by == u.username)):
         raise TaskError("Bu işe dosya ekleme yetkiniz yok")
     name = Path(name or (src and Path(src).name) or "dosya").name[:160]
     ext = Path(name).suffix.lower()

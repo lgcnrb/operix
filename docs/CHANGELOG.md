@@ -21,6 +21,17 @@ Newest first. "Schema N" means the database is upgraded to version N automatical
   time), missing planned ends get an editable suggestion, "Completed" rows without an end date come in as In
   progress, repeated rows are skipped, and importing the same file again creates no duplicates. An empty template
   with drop-down lists can be downloaded.
+- **Support staff, more requests, closing evidence, CSV / PDF and saved report versions** (schema 6):
+  - a task can have support staff: they see it and add notes and files; the task stays its owner's;
+  - staff can ask for a deadline change, handover, support, priority change, spare part, technical service, a stop
+    or a cancellation; the unit manager decides, and an approved part / service / stop request opens an action for
+    the manager;
+  - Settings → Task rules: a photo or document can be required to close a task (never / critical and OHS tasks /
+    every task);
+  - every report can be downloaded as CSV (Excel reads the Turkish letters; a cell is never a formula) and PDF
+    (header on every page, page numbers; no extra package), and saved as a version that never changes later;
+  - [docs/STANDARD_COVERAGE.md](STANDARD_COVERAGE.md): where each of the standard's 100 analysis criteria is
+    computed.
 - **Flow, bottlenecks and closing quality** (the standard's stage 4): cumulative flow per week, the wait in every
   stage (plan approval, start, hold, suspension, closing approval, requests, decisions) with the stage waiting most,
   and closing quality (reopened tasks and rate, permanent / temporary solutions, approval time, the last four weeks'

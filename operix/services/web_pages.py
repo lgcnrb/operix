@@ -227,6 +227,7 @@ def task_options(s, user, p):
             "sources": [{"key": k, "label": v} for k, v in tasks.SOURCE_KINDS.items()],
             "solutions": [{"key": k, "label": v} for k, v in tasks.SOLUTION_LABELS.items()],
             "requests": [{"key": k, "label": v} for k, v in tasks.REQUEST_LABELS.items()],
+            "priorities_all": [{"key": k, "label": v} for k, v in tasks.PRIORITY_LABELS.items()],
             "my_department": me.department_id, "admin": me.role == "ADMIN", "me": me.id,
             "manager": can(me.role, "task_create")}
 
@@ -328,6 +329,15 @@ def task_request(s, user, p):
     return {"text": "Talep yöneticiye gönderildi"}
 
 
+@write("task_support")
+def task_support(s, user, p):
+    if p.get("remove"):
+        tasks.remove_supporter(s, user, _i(p, "id"), _i(p, "user_id"))
+        return {"text": "Destek personeli çıkarıldı"}
+    tasks.add_supporter(s, user, _i(p, "id"), _i(p, "user_id"))
+    return {"text": "Destek personeli eklendi"}
+
+
 @write("task_decide")
 def task_decide(s, user, p):
     ok = bool(p.get("approve"))
@@ -336,6 +346,25 @@ def task_decide(s, user, p):
 
 
 # ---------------------------------------------------------------- risks, actions, decisions, dependencies
+@write("report_save", "reports")
+def report_save(s, user, p):
+    from . import report_files
+    sid = report_files.save_version(s, user, str(p.get("key", "department")))
+    return {"id": sid, "text": f"Rapor sürümü kaydedildi: #{sid}"}
+
+
+@read("report_versions", "reports")
+def report_versions(s, user, p):
+    from . import report_files
+    return report_files.versions(s, user, p.get("key") or None)
+
+
+@read("report_version", "reports")
+def report_version(s, user, p):
+    from . import report_files
+    return report_files.version(s, user, _i(p, "id"))
+
+
 @read("risks")
 def risks_overview(s, user, p):
     from . import risks
@@ -567,6 +596,8 @@ def settings(s, user, p):
     return {"company_name": get_setting(s, "company_name", ""), "due_soon_days": str(tasks.due_soon_days(s)),
             "escalate_days": get_setting(s, "escalate_days", "7"), "escalate_top_days": get_setting(s, "escalate_top_days", "15"),
             "work_week": get_setting(s, "work_week", workdays.DEFAULT_WEEK),
+            "evidence_rule": get_setting(s, "evidence_rule", "none"),
+            "evidence_rules": [[k, v] for k, v in tasks.EVIDENCE_RULES.items()],
             "work_weeks": [[k, v] for k, v in workdays.WEEKS.items()],
             "holidays": "\n".join(d.strftime("%d.%m.%Y") for d in workdays.parse_holidays(get_setting(s, "holidays", ""))),
             "session_idle_min": get_setting(s, "session_idle_min", str(IDLE_DEFAULT_MIN)),
@@ -581,6 +612,9 @@ def setting_save(s, user, p):
     key, value = p.get("key"), p.get("value")
     if key == "company_name" and isinstance(value, str):
         value = clean_company(value)
+    elif key == "evidence_rule":
+        if value not in tasks.EVIDENCE_RULES:
+            raise PageError("Geçersiz ayar")
     elif key == "work_week":
         from .. import workdays
         if value not in workdays.WEEKS:
@@ -714,10 +748,18 @@ def export_file(s, name: str, p: dict, user: dict | None = None) -> tuple[str, b
                 raise PageError(f"Yetkiniz yok: {PERMISSION_LABELS['reports']}")
             key = p.get("key", "department")
             data = call(s, user, "report", "r", {"key": key})
-            from . import reports
+            from . import report_files, reports
+            if p.get("snap"):                                     # a saved version, as it was
+                data = report_files.version(s, user, _i(p, "snap"))
+            fmt_ = p.get("fmt", "xlsx")
+            stem = f"rapor_{key}_{datetime.now():%Y%m%d}"
+            if fmt_ == "csv":
+                return f"{stem}.csv", report_files.csv_bytes(data)
+            if fmt_ == "pdf":
+                return f"{stem}.pdf", report_files.pdf_bytes(data)
             heads, values = reports.excel_rows(data)
             excel.write(str(f), data["title"][:30].replace("/", "-"), heads, values)
-            fname = f"rapor_{key}_{datetime.now():%Y%m%d}.xlsx"
+            fname = f"{stem}.xlsx"
         else:
             raise KeyError(name)
         return fname, f.read_bytes()

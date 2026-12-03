@@ -54,6 +54,9 @@ Object.assign(L, {
   openOnly: "Açık işler", allTasks2: "Tüm işler", noneInRange: "Bu aralıkta iş yok",
   legendG: "açık çubuk: plan · koyu çubuk: gerçekleşen · gri çizgi: ilk termin · kesikli kırmızı: gecikme · kırmızı çizgi: bugün",
   rDept: "Birim", rOwner: "Personel", rCat: "Kategori", rVar: "Plan / gerçek süre", kRate: "Tamamlanma oranı",
+  saveVersion: "Sürüm kaydet", saveVersionTip: "Raporun bu hâlini değişmez bir sürüm olarak sakla", versions: "Kayıtlı sürümler",
+  versionsNote: "Kaydedildiği andaki hâliyle; sonradan değişen veriler kayıtlı sürümü değiştirmez. Açmak için satıra çift tıklayın.",
+  noVersions: "Kayıtlı sürüm yok.", formulaV: "formül sürümü", nRowsWd: "süreler iş günü · {n} satır", rKindR: "Rapor", rows2: "Satır",
   rFlow: "Akış ve darboğaz", rClosing: "Kapanış kalitesi", cfdT: "Kümülatif akış", cfdSub: "Hafta sonlarında durumlara göre iş sayısı (son 12 hafta)",
   rMachine: "Makine / ekipman", rDelays: "Gecikmeler", rPareto: "Gecikme nedenleri", rQuality: "Veri kalitesi",
   paretoSub: "Geciken iş sayısına göre, en çok görülen önce", qComplete: "eksiksizlik: dolu zorunlu alanlar",
@@ -134,6 +137,10 @@ Object.assign(L, {
   needResult: "Yapılan işi / sonucu yazın", needAction: "Yapılacak aksiyonu yazın", needNote: "Açıklamayı yazın",
   lateNoReason: " · neden yok", lateW: "gecikti", lateDoneNoDays: "geç bitti", tResult: "Sonuç", tQuality: "Veri kalitesi",
   wkDays: "Pzt,Sal,Çar,Per,Cum,Cmt,Paz", kMyOpen: "Açık işlerim",
+  iSupport: "Destek", aSupport: "Destek personeli", current: "Şu an",
+  qSupport: "Destek verenler işi görür, not ve dosya ekler; iş sorumlusunun kalır, destek verenin iş sayısına eklenmez.",
+  qRequest2: "Birim yöneticisi karar verir; karar verilene kadar iş olduğu gibi kalır. Parça, servis ve duruş talepleri onaylanınca yöneticiye aksiyon açılır.",
+  qDate: "Tarih", qPerson: "Kişi", qNewPrio: "Yeni öncelik", qWhatL: "Ne gerekiyor", qWhat: "Ne gerekiyor (örn. 6205 rulman, 2 adet)",
   tRisk: "Risk ve aksiyon", risksH: "Riskler", actionsH: "Aksiyonlar", decisionsH: "Kararlar", linksH: "Bağımlılıklar",
   addRisk: "Risk ekle", updRisk: "Güncelle", addAction: "Aksiyon ekle", actDone: "Yapıldı", actVerify: "Doğrula",
   askDecision: "Karar talebi", saveDecision: "Kararı kaydet", addLink: "Bağımlılık ekle", noRisks: "Risk kaydı yok.",
@@ -642,6 +649,7 @@ async function taskCard(id) {
       ["iPlanStart", day(x.plan_start)], ["iActStart", startKnown], ["iActEnd", day(x.actual_end)],
       ["iLateFirst", x.late_first ? wd(x.late_first) : t("none")], ["iPlanDays", wd(x.plan_days)], ["iActDays", wd(x.actual_days)],
       ["iNext", x.next_action || "—"], ["iFollow", day(x.follow_up)], ["iApproval", x.needs_approval ? t("needed") : t("notNeeded")],
+      ["iSupport", (x.supporters || []).map(s2 => s2.name).join(", ") || "—"],
       ["iApproved", x.approved_by ? `${x.approved_by} · ${dt(x.approved_at)}` : "—"], ["iProgress", "%" + x.progress],
       ["iVariance", x.variance_days === null ? "—" : (x.variance_days > 0 ? "+" : "") + wd(x.variance_days)]];
     const hold = x.holds.find(hh => !hh.ended_at);
@@ -754,9 +762,24 @@ async function taskCard(id) {
     add("request", "aRequest", "message", "", async () => {
       const kind = sel(opt.requests.map(r => [r.key, tr(r.label)])), due = inp("date", later(7), { min: today });
       const who = sel(users.filter(([uid]) => uid !== x.owner_id));
-      const v = await formDialog(t("aRequest"), t("qRequest"), [["kind", t("rKind"), kind], ["due", t("qNewDue"), due], ["owner", t("qNewOwner"), who],
-        ["note", t("rReason"), area(t("qWhy"))]], t("send"), { check: v => longEnough(v.note) ? null : t("needReason") });
-      if (v) await run("task_request", { kind: v.kind, value: v.kind === "DUE" ? v.due : v.owner, note: v.note }); });
+      const prio = sel(opt.priorities_all.filter(p2 => p2.key !== x.priority).map(p2 => [p2.key, tr(p2.label)]));
+      const what = inp("text", "", { maxlength: 40, placeholder: t("qWhat") });
+      const showKind = () => { const k = kind.value;
+        for (const [el, on] of [[due, k === "DUE" || k === "STOP"], [who, k === "TRANSFER" || k === "SUPPORT"], [prio, k === "PRIORITY"], [what, k === "PART" || k === "SERVICE"]]) {
+          el.hidden = !on; const lb = el.previousElementSibling; if (lb && lb.tagName === "LABEL") lb.hidden = !on; } };
+      kind.addEventListener("change", showKind); setTimeout(showKind, 0);
+      const v = await formDialog(t("aRequest"), t("qRequest2"), [["kind", t("rKind"), kind], ["due", t("qDate"), due], ["owner", t("qPerson"), who],
+        ["prio", t("qNewPrio"), prio], ["what", t("qWhatL"), what], ["note", t("rReason"), area(t("qWhy"))]], t("send"),
+        { check: v => longEnough(v.note) ? null : t("needReason") });
+      if (v) await run("task_request", { kind: v.kind, note: v.note,
+        value: v.kind === "DUE" || v.kind === "STOP" ? v.due : v.kind === "TRANSFER" || v.kind === "SUPPORT" ? v.owner : v.kind === "PRIORITY" ? v.prio : v.what }); });
+    add("support", "aSupport", "users", "", async () => {
+      const taken = new Set([...(x.supporters || []).map(s2 => s2.id), x.owner_id]);
+      const pick = sel(users.filter(([uid]) => !taken.has(uid)));
+      const list = h("div", { class: "list" }, ...(x.supporters || []).map(s2 => h("div", { class: "bar" }, h("span", { class: "grow", text: s2.name }),
+        btn("", "x", "ghost", async () => { await run("task_support", { user_id: s2.id, remove: 1 }); document.querySelectorAll(".dlg").forEach(dd => dd.dispatchEvent(new Event("dismiss"))); }, t("remove")))));
+      const v = await formDialog(t("aSupport"), t("qSupport"), [["", t("current"), list], ["user_id", t("qPerson"), pick]], t("addUnit"));
+      if (v && v.user_id) await run("task_support", { user_id: v.user_id }); });
     add("complete", "aComplete", "check", "primary", async () => {
       const direct = !x.needs_approval || c.approve || (can("task_approve") && c.edit);
       const date = inp("date", today, { max: today, min: x.actual_start || null });
@@ -1024,7 +1047,10 @@ ROUTES.reports = async (root, key = "department") => {
   const KEYS = [["department", t("rDept")], ["place", t("rPlace")], ["machine", t("rMachine")], ["owner", t("rOwner")], ["category", t("rCat")],
     ["variance", t("rVar")], ["delays", t("rDelays")], ["pareto", t("rPareto")], ["flow", t("rFlow")], ["closing", t("rClosing")], ["quality", t("rQuality")]];
   if (!KEYS.some(([k]) => k === key)) key = "department";
-  header(root, "reports", [linkBtn(t("excel"), "download", "/api/x/report?key=" + key)]);
+  header(root, "reports", [linkBtn(t("excel"), "download", "/api/x/report?key=" + key), linkBtn("CSV", "file", "/api/x/report?fmt=csv&key=" + key),
+    linkBtn("PDF", "file", "/api/x/report?fmt=pdf&key=" + key),
+    btn(t("saveVersion"), "archive", "", async () => { try { await act("report_save", { key }); } catch (e) { fail(e); } }, t("saveVersionTip")),
+    btn(t("versions"), "clock", "", () => versionsDialog())]);
   const K = [kpi(t("kRate"), "check", "success"), kpi(t("kOnTime"), "clock", "primary"), kpi(t("kLateSum"), "alert", "danger"), kpi(t("kVar"), "activity", "warning")];
   const box = h("div"), note = h("div", { class: "muted small" }), chart = h("div");
   const chartCard = card(t("rPareto"), t("paretoSub"), [], chart), cfdBox = h("div"), cfdCard = card(t("cfdT"), t("cfdSub"), [], cfdBox);
@@ -1051,10 +1077,25 @@ ROUTES.reports = async (root, key = "department") => {
     box.replaceChildren(table(d.heads.map((hh, i) => ({ t: tr(hh.t), n: hh.n ? 1 : 0, b: i === 0 ? 1 : 0, wrap: hh.t === "İş tanımı" || hh.t === "Ne yapılmalı" ? 1 : 0 })),
       d.rows.map(r => ({ key: r.key, cells: r.cells.map(c => ({ node: c.tone || c.bold ? h(c.bold ? "b" : "span", { class: tone(c), text: tr(c.t) }) : null,
         t: tr(c.t), v: c.v })) })), { onOpen: k2 => { const r = d.rows.find(x => x.key === k2); if (r && r.task) taskCard(r.task); } }).el);
-    note.textContent = tr(d.note);
+    note.textContent = tr(d.note) + ` · ${d.meta.generated_at} · ${t("formulaV")} ${d.meta.formula_version} · ${fill("nRowsWd", { n: d.rows.length })}`;
   }
   await load();
 };
+async function versionsDialog() {                         // saved report versions: as they were, never changed
+  let list;
+  try { list = await rd("report_versions"); } catch (e) { return fail(e); }
+  const view = h("div"), info = h("div", { class: "muted small" });
+  const show = async id => {
+    const v = await rd("report_version", { id });
+    view.replaceChildren(table(v.heads.map(hh => ({ t: tr(hh.t), n: hh.n ? 1 : 0 })), v.rows.map((r, i) => ({ key: i, cells: r.cells.map(c => ({ t: tr(c.t), v: c.v })) }))).el);
+    info.replaceChildren(`#${v.saved.id} · ${tr(v.title)} · ${v.saved.username} · ${dt(v.saved.ts)} · ${t("formulaV")} ${v.meta.formula_version} · `,
+      ...["xlsx", "csv", "pdf"].map(f => linkBtn(f.toUpperCase(), "download", `/api/x/report?key=${v.key}&snap=${v.saved.id}&fmt=${f}`, "link")));
+  };
+  dialog(t("versions"), h("div", { class: "col" }, h("p", { class: "muted", text: t("versionsNote") }),
+    list.length ? table([{ t: t("colNo") }, { t: t("rKindR"), wrap: 1 }, { t: t("userH") }, { t: t("time") }, { t: t("rows2"), n: 1 }, { t: t("formulaV") }],
+      list.map(v => ({ key: v.id, cells: [{ t: "#" + v.id, v: v.id }, tr(v.title), v.username, { t: dt(v.ts), v: v.ts }, v.rows, v.formula_version] })), { onOpen: id => show(id) }).el
+      : h("div", { class: "muted", text: t("noVersions") }), info, view), [], true);
+}
 
 // ================================================================ Departments
 ROUTES.departments = async root => {

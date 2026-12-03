@@ -514,34 +514,97 @@ class CompleteDialog(_Dialog):
 
 
 class RequestDialog(_Dialog):
-    """Ask the manager: a new deadline or giving the task to someone else."""
+    """Ask the manager (the standard's P08): a new deadline, a transfer, support, a priority change, a spare part, a
+    technical service, a production stop or cancelling. Until the decision the task stays as it is."""
 
     def __init__(self, parent, t: dict, users: list[dict]):
-        super().__init__(parent, "Talep", "Termin ve sorumlu değişikliğine birim yöneticisi karar verir. Karar "
-                                          "verilene kadar iş olduğu gibi kalır.")
+        super().__init__(parent, "Talep", "Birim yöneticisi karar verir; karar verilene kadar iş olduğu gibi kalır. "
+                                          "Parça, servis ve duruş talepleri onaylanınca yöneticiye aksiyon açılır.")
         self.kind = _combo(list(tasks.REQUEST_LABELS.items()))
         self.due = date_edit((t.get("plan_end") or date.today()) + timedelta(days=7))
         self.due.setMinimumDate(_qdate(date.today()))
         self.owner = _combo([(u["id"], u["name"]) for u in users if u["id"] != t.get("owner_id")])
+        self.prio = _combo([(k, v) for k, v in tasks.PRIORITY_LABELS.items() if k != t.get("priority")])
+        self.what = _line("Ne gerekiyor (örn. 6205 rulman, 2 adet)", 40)
         self.reason = _text("Gerekçe (zorunlu)")
         self.form.addRow("Talep", self.kind)
-        self.form.addRow("Yeni termin", self.due)
-        self.form.addRow("Yeni sorumlu", self.owner)
+        self.form.addRow("Tarih", self.due)
+        self.form.addRow("Kişi", self.owner)
+        self.form.addRow("Yeni öncelik", self.prio)
+        self.form.addRow("Ne gerekiyor", self.what)
         self.form.addRow("Gerekçe", self.reason)
         self.kind.currentIndexChanged.connect(self._kind)
         self.finish("Gönder")
         self._kind()
 
     def _kind(self, *_):
-        due = self.kind.currentData() == "DUE"
-        for w, on in ((self.due, due), (self.owner, not due)):
+        k = self.kind.currentData()
+        for w, on in ((self.due, k in ("DUE", "STOP")), (self.owner, k in ("TRANSFER", "SUPPORT")),
+                      (self.prio, k == "PRIORITY"), (self.what, k in ("PART", "SERVICE"))):
             w.setVisible(on)
             self.form.labelForField(w).setVisible(on)
 
     def values(self) -> tuple[str, str, str]:
-        kind = self.kind.currentData()
-        value = _pydate(self.due.date()).isoformat() if kind == "DUE" else str(self.owner.currentData())
-        return kind, value, self.reason.toPlainText()
+        k = self.kind.currentData()
+        value = (_pydate(self.due.date()).isoformat() if k in ("DUE", "STOP") else
+                 str(self.owner.currentData()) if k in ("TRANSFER", "SUPPORT") else
+                 self.prio.currentData() if k == "PRIORITY" else self.what.text() if k in ("PART", "SERVICE") else "")
+        return k, value, self.reason.toPlainText()
+
+
+class SupportDialog(_Dialog):
+    """Support staff of a task: they see it, write notes and attach files; the task stays the owner's."""
+
+    def __init__(self, parent, ctx, t: dict, users: list[dict]):
+        super().__init__(parent, "Destek personeli", "Destek verenler işi görür, not ve dosya ekler; iş sorumlusunun "
+                                                     "kalır, destek verenin iş sayısına eklenmez.")
+        self.ctx, self.t = ctx, t
+        self.current = make_table(["Destek veren"], stretch=[0])
+        self.current.setMinimumHeight(140)
+        self.lay.addWidget(self.current)
+        row = QHBoxLayout()
+        taken = {s["id"] for s in t.get("supporters", [])} | {t.get("owner_id")}
+        self.pick = _combo([(u["id"], u["name"]) for u in users if u["id"] not in taken])
+        add = button("Ekle", "plus", variant="primary")
+        add.clicked.connect(self.add)
+        rem = button("Çıkar", "x")
+        rem.clicked.connect(self.remove)
+        row.addWidget(self.pick, 1)
+        row.addWidget(add)
+        row.addWidget(rem)
+        self.lay.addLayout(row)
+        self.lay.addWidget(self.err)
+        close = button("Kapat")
+        close.clicked.connect(self.accept)
+        self.lay.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
+        self.changed = False
+        self._fill()
+
+    def _fill(self):
+        set_rows(self.current, [[x["name"]] for x in self.t.get("supporters", [])],
+                 [x["id"] for x in self.t.get("supporters", [])])
+
+    def _run(self, fn):
+        try:
+            with self.ctx.scope() as s:
+                fn(s)
+                self.t = tasks.get_task(s, self.ctx.user, self.t["id"])
+        except DomainError as e:
+            return self.fail(str(e))
+        self.changed = True
+        self.err.hide()
+        self._fill()
+
+    def add(self):
+        if self.pick.currentData() is None:
+            return self.fail("Destek verecek kişiyi seçin")
+        self._run(lambda s: tasks.add_supporter(s, self.ctx.user, self.t["id"], self.pick.currentData()))
+
+    def remove(self):
+        uid = selected_key(self.current)
+        if uid is None:
+            return self.fail("Önce listeden birini seçin")
+        self._run(lambda s: tasks.remove_supporter(s, self.ctx.user, self.t["id"], uid))
 
     def save(self):
         if len(self.reason.toPlainText().strip()) < 3:
@@ -775,6 +838,7 @@ class TaskDialog(QDialog):
                  ("Gerçek süre", fmt.days(t["actual_days"]) or dash),
                  ("Sonraki aksiyon", t["next_action"] or dash), ("Takip tarihi", fmt.day(t["follow_up"]) or dash),
                  ("Kapanış onayı", "gerekli" if t["needs_approval"] else "gerekmez"),
+                 ("Destek", ", ".join(x["name"] for x in t.get("supporters", [])) or dash),
                  ("Onaylayan", f"{t['approved_by']} · {fmt.stamp(t['approved_at'])}" if t["approved_by"] else dash),
                  ("İlerleme", f"%{t['progress']}"),
                  ("Sapma", (f"{t['variance_days']:+d} iş günü" if t["variance_days"] is not None else dash))]
@@ -832,6 +896,7 @@ class TaskDialog(QDialog):
                 ("progress", "Güncelle", "activity", "", self.update),
                 ("hold", "Beklet", "clock", "", self.hold), ("resume", "Devam ettir", "play", "", self.resume),
                 ("delay", "Gecikme bildir", "alert", "", self.delay), ("request", "Talep", "message", "", self.request),
+                ("support", "Destek personeli", "users", "", self.support),
                 ("complete", "Tamamlandı", "check", "primary", self.complete),
                 ("approve", "Onayla", "check-square", "primary", self.approve),
                 ("return", "Geri gönder", "rotate-ccw", "", self.send_back),
@@ -927,6 +992,14 @@ class TaskDialog(QDialog):
             kind, value, reason = d.values()
             self._run(lambda s: tasks.request_change(s, self.ctx.user, self.task_id, kind, value, reason,
                                                      version=self.v), "Talep yöneticiye gönderildi")
+
+    def support(self):
+        d = SupportDialog(self, self.ctx, self.t, self._users)
+        d.exec()
+        if d.changed:
+            self.changed = True
+            self.ctx.data_changed.emit()
+            self.reload()
 
     def decide(self, approve: bool):
         rid = selected_key(self.reqs)

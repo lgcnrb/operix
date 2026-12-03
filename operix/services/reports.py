@@ -18,6 +18,7 @@ REPORTS = [("department", "Birim"), ("place", "Hat / bölge"), ("machine", "Maki
            ("pareto", "Gecikme nedenleri"), ("flow", "Akış ve darboğaz"), ("closing", "Kapanış kalitesi"),
            ("quality", "Veri kalitesi")]
 GROUPS = ("department", "place", "machine", "owner", "category")
+FORMULA_VERSION = "1.0"           # raise when a definition of a figure changes (saved versions keep theirs)
 
 
 def cell(text, v=None, tone: str | None = None, bold: bool = False) -> dict:
@@ -47,7 +48,10 @@ def build(s: Session, who: dict, key: str) -> dict:
         raise tasks.TaskError("Bilinmeyen rapor")
     rows = tasks.list_tasks(s, who, view="all", limit=10 ** 9)
     sm = tasks.summary(s, who, rows=rows)
-    out = {"key": key, "title": dict(REPORTS)[key], "kpis": kpis(rows, sm)}
+    from datetime import datetime as _dt
+    out = {"key": key, "title": dict(REPORTS)[key], "kpis": kpis(rows, sm),
+           "meta": {"generated_at": _dt.now().strftime("%d.%m.%Y %H:%M"), "formula_version": FORMULA_VERSION,
+                    "tasks": len(rows), "days": "iş günü"}}
     if key in GROUPS:
         out.update(_groups(s, who, key, rows))
     elif key == "variance":

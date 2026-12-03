@@ -232,6 +232,7 @@ GUARDS = {
         CREATE TRIGGER IF NOT EXISTS trg_task_link_self BEFORE INSERT ON task_link
         WHEN NEW.before_id = NEW.after_id
         BEGIN SELECT RAISE(ABORT, 'OPERIX: Bir iş kendisine bağlanamaz'); END""",
+    **_append_only("report_snapshot", "Kayıtlı rapor sürümü"),
     "trg_task_closed": """
         CREATE TRIGGER IF NOT EXISTS trg_task_closed BEFORE UPDATE ON task
         WHEN OLD.status IN ('DONE', 'CANCELLED') AND NEW.status = OLD.status
@@ -307,6 +308,9 @@ MIGRATIONS.append((4, "First and current deadline, delay / hold / request record
 MIGRATIONS.append((5, "Risks, corrective / preventive actions, management decisions and task dependencies",
                    lambda e: Base.metadata.create_all(e, tables=[Base.metadata.tables[n] for n in (
                        "task_risk", "task_action", "task_decision", "task_link")])))
+MIGRATIONS.append((6, "Support staff of a task and saved report versions",
+                   lambda e: Base.metadata.create_all(e, tables=[Base.metadata.tables[n] for n in (
+                       "task_support", "report_snapshot")])))
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 

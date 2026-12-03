@@ -222,7 +222,7 @@ def test_what_each_role_may_do(org):
         assert tasks.actions(s.get(auth.User, u["ali"]["id"]), s.get(Task, tid)) == {
             "edit": False, "approve_plan": False, "start": False, "progress": False, "hold": False, "resume": False,
             "suspend": False, "delay": False, "request": False, "complete": False, "approve": False, "return": False,
-            "cancel": False, "reopen": False, "comment": True, "attach": True}
+            "cancel": False, "reopen": False, "comment": True, "attach": True, "support": False}
 
 
 def test_inactive_user_cannot_act(org):
@@ -911,3 +911,90 @@ def test_flow_bottlenecks_and_closing_quality(org):
         closing = {r["key"]: r["cells"][1] for r in reports.build(s, u["admin"], "closing")["rows"]}
         assert closing["Yeniden açılan iş"]["v"] == 1 and closing["Yeniden açılma oranı"]["t"] == "%100"
         assert closing["Son 4 hafta: yeni iş"]["v"] == 2
+
+
+# ---------------------------------------------------------------- support staff, more requests, evidence, report files
+def test_support_staff_see_and_help_but_the_task_stays_the_owners(org):
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        tid = _new(s, u["mudur"], u["ali"])
+        with pytest.raises(tasks.TaskError, match="görme yetkiniz"):
+            tasks.get_task(s, u["ayse"], tid)
+        with pytest.raises(tasks.TaskError, match="yöneticisi"):
+            tasks.add_supporter(s, u["ali"], tid, u["ayse"]["id"])
+        tasks.add_supporter(s, u["mudur"], tid, u["ayse"]["id"])
+        assert "SUPPORT" in [n["kind"] for n in tasks.notifications(s, u["ayse"])]
+        d = tasks.get_task(s, u["ayse"], tid)
+        assert [x["name"] for x in d["supporters"]] == ["Ayse"] and d["can"]["comment"] and d["can"]["attach"]
+        assert not d["can"]["complete"] and not d["can"]["start"]
+        tasks.add_comment(s, u["ayse"], tid, "Pompayı ben söktüm")
+        tasks.add_file(s, u["ayse"], tid, "foto.jpg", data=b"\xff\xd8\xff" + b"0" * 20)
+        assert tid in [r["id"] for r in tasks.list_tasks(s, u["ayse"], view="all")]
+        assert tasks.my_panel(s, u["ayse"])["mine"] == []                     # never counted as her task
+        tasks.remove_supporter(s, u["mudur"], tid, u["ayse"]["id"])
+        with pytest.raises(tasks.TaskError):
+            tasks.get_task(s, u["ayse"], tid)
+
+
+def test_more_request_kinds(org):
+    from operix.services import risks
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        tid = _new(s, u["mudur"], u["ali"], start=-1, end=5)
+        for kind, value in (("SUPPORT", str(u["ayse"]["id"])), ("PRIORITY", "CRITICAL"), ("PART", "6205 rulman")):
+            rid = tasks.request_change(s, u["ali"], tid, kind, value, "Gerekli")
+            tasks.decide_request(s, u["mudur"], rid, True)
+        t = s.get(Task, tid)
+        assert t.priority == "CRITICAL" and [x["name"] for x in tasks.get_task(s, u["mudur"], tid)["supporters"]] == ["Ayse"]
+        assert any("Yedek parça" in a["text"] for a in risks.task_data(s, u["mudur"], tid)["actions"])
+        with pytest.raises(tasks.TaskError, match="Ne gerektiğini"):
+            tasks.request_change(s, u["ali"], tid, "SERVICE", "", "Servis lazım")
+        rid = tasks.request_change(s, u["ali"], tid, "CANCEL", "", "İhtiyaç kalmadı")
+        tasks.decide_request(s, u["mudur"], rid, True)
+        assert s.get(Task, tid).status == tasks.CANCELLED
+
+
+def test_closing_evidence_rule(org):
+    from operix.db import set_setting
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        set_setting(s, "evidence_rule", "critical")
+        crit = _new(s, u["mudur"], u["ali"], priority="CRITICAL", title="Kritik iş")
+        normal = _new(s, u["mudur"], u["ali"], title="Normal iş")
+        osh = _new(s, u["mudur"], u["ali"], title="Yangın tüpü", category="İş güvenliği")
+        tasks.complete_task(s, u["ali"], normal, result="Bitti")                # not needed here
+        for tid in (crit, osh):
+            with pytest.raises(tasks.TaskError, match="kanıt"):
+                tasks.complete_task(s, u["ali"], tid, result="Bitti")
+        tasks.add_file(s, u["ali"], crit, "foto.jpg", data=b"\xff\xd8\xff" + b"0" * 20)
+        tasks.complete_task(s, u["ali"], crit, result="Bitti")
+
+
+def test_report_files_csv_pdf_and_saved_versions(org):
+    from operix.services import report_files, reports
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        _new(s, u["mudur"], u["ali"], title='=HYPERLINK("x") deneme')
+        rep = reports.build(s, u["admin"], "owner")
+        data = report_files.csv_bytes(reports.build(s, u["admin"], "quality"))
+        assert data.startswith(b"\xef\xbb\xbf") and b"'=HYPERLINK" in data   # UTF-8 BOM; never a formula
+        pdf = report_files.pdf_bytes(rep)
+        assert pdf.startswith(b"%PDF") and len(pdf) > 1000
+        import re                                          # a readable file: every xref offset points at its object
+        offs = [int(m) for m in re.findall(rb"(\d{10}) 00000 n", pdf)]
+        assert offs and all(pdf[o:].startswith(f"{n} 0 obj".encode()) for n, o in enumerate(offs, 1))
+        assert b"/Gbreve /gbreve /Idotaccent /dotlessi /Scedilla /scedilla" in pdf
+        assert report_files._pdf_text("İş (ağ)") == bytes([130, 133]) + rb" \(a" + bytes([129]) + rb"\)"
+        with authz.acting("STAFF", "ali"), pytest.raises(report_files.ReportFileError):
+            report_files.save_version(s, u["ali"], "owner")
+        sid = report_files.save_version(s, u["mudur"], "owner")
+        assert [v["id"] for v in report_files.versions(s, u["mudur"])] == [sid]
+        assert [v["id"] for v in report_files.versions(s, u["admin"])] == [sid]   # administrators see all
+        assert report_files.versions(s, u["umudur"]) == []                       # another manager: not his
+        v = report_files.version(s, u["mudur"], sid)
+        assert v["rows"] == rep["rows"] and v["saved"]["id"] == sid and v["meta"]["formula_version"] == reports.FORMULA_VERSION
+    from operix.errors import DataGuardError
+    from operix.models import ReportSnapshot
+    with pytest.raises(DataGuardError, match="Kayıtlı rapor"):
+        with session_scope(eng) as s:
+            s.get(ReportSnapshot, sid).title = "Değiştirildi"

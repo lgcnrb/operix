@@ -542,6 +542,8 @@ const META = {
   "Bulunamadı",
   "Denetim / kontrol",
   "Denetim kaydı",
+  "Destek personeli",
+  "Destek vermeniz istendi",
   "Devam ediyor",
   "Devam ettirildi",
   "Dil dosyası",

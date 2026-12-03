@@ -263,6 +263,15 @@ class SettingsPage(Page):
         self.holidays.setPlaceholderText("Tatil günleri — her satıra bir tarih: 01.01.2027")
         self.holidays.setFixedHeight(84)
         self.holidays.setEnabled(admin)
+        self.evidence = QComboBox()
+        from ...services import tasks as _t
+        for k, v in _t.EVIDENCE_RULES.items():
+            self.evidence.addItem(v, k)
+        self.evidence.setMinimumHeight(36)
+        self.evidence.setEnabled(admin)
+        self.evidence.setToolTip("Kapanışta fotoğraf / belge (kanıt) hangi işlerde zorunlu")
+        dr.addWidget(label("Kapanış kanıtı", muted=True))
+        dr.addWidget(self.evidence)
         wr.addWidget(label("Çalışma günleri", muted=True))
         wr.addWidget(self.week)
         wr.addWidget(self.holidays, 1)
@@ -653,6 +662,7 @@ class SettingsPage(Page):
             self.esc.setValue(_tasks._int_setting(s, "escalate_days", 7))
             self.esc_top.setValue(_tasks._int_setting(s, "escalate_top_days", 15))
             self.week.setCurrentIndex(max(0, self.week.findData(get_setting(s, "work_week", _wd.DEFAULT_WEEK))))
+            self.evidence.setCurrentIndex(max(0, self.evidence.findData(get_setting(s, "evidence_rule", "none"))))
             self.holidays.setPlainText("\n".join(d.strftime("%d.%m.%Y")
                                                   for d in _wd.parse_holidays(get_setting(s, "holidays", ""))))
             mdir, mlast = get_setting(s, "backup_mirror_dir", ""), get_setting(s, "backup_mirror_last", "")
@@ -821,6 +831,7 @@ class SettingsPage(Page):
             set_setting(s, "escalate_top_days", str(self.esc_top.value()))
             set_setting(s, "work_week", self.week.currentData())
             set_setting(s, "holidays", holidays)
+            set_setting(s, "evidence_rule", self.evidence.currentData())
             auth.audit(s, self.ctx.username, "SETTING",
                        f"iş kuralları: yaklaşan {self.due_days.value()} iş günü, uyarı {self.esc.value()}/"
                        f"{self.esc_top.value()} iş günü, çalışma günleri {self.week.currentText()}, "

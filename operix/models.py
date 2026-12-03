@@ -221,6 +221,33 @@ class TaskDecision(Base):
     decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class TaskSupport(Base):
+    """A person who helps on a task (the standard's 'destek personeli'): sees it, writes notes and attaches files; the
+    task stays the owner's (support never adds to anyone's task counts)."""
+    __tablename__ = "task_support"
+    __table_args__ = (UniqueConstraint("task_id", "user_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id"), index=True)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    username: Mapped[str] = mapped_column(String(40), default="")
+
+
+class ReportSnapshot(Base):
+    """A report saved as a version (the standard's §21.2): what it showed, for whom, with which formula version and
+    data version. Never changed or deleted: a later computation is a new version."""
+    __tablename__ = "report_snapshot"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    username: Mapped[str] = mapped_column(String(40), default="")
+    key: Mapped[str] = mapped_column(String(20))
+    title: Mapped[str] = mapped_column(String(80), default="")
+    formula_version: Mapped[str] = mapped_column(String(12), default="")
+    data_version: Mapped[str] = mapped_column(String(20), default="")
+    rows: Mapped[int] = mapped_column(Integer, default=0)
+    content: Mapped[str] = mapped_column(Text, default="")              # the report as JSON
+
+
 class TaskLink(Base):
     """A dependency between two tasks (the standard's §10): FS finish-to-start (default), SS, FF, SF, with a lag in
     work days. No task depends on itself and no cycle is allowed (services/risks.py)."""

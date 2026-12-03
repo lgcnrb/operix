@@ -419,7 +419,7 @@ def test_every_web_action_is_permission_checked():
                    "task_approve", "task_return", "task_cancel", "task_reopen", "task_comment", "task_file",
                    "task_file_remove", "task_plan_ok", "task_hold", "task_resume", "task_suspend", "task_delay",
                    "task_request", "task_decide", "risk_add", "risk_update", "action_add", "action_set",
-                   "decision_ask", "decision_set", "link_add", "link_remove"}
+                   "decision_ask", "decision_set", "link_add", "link_remove", "task_support"}
     for name, (_fn, mode, perm) in web_pages.REG.items():
         if perm is None:
             assert name in (open_reads if mode == "r" else open_writes), name

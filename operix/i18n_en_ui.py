@@ -2005,4 +2005,35 @@ Akış ve kapanış || Flow and closing
 Akış ve darboğaz: hafta sonlarındaki durum dağılımı ve her aşamadaki bekleme süreleri. Kapanış kalitesi: yeniden açılan işler, kalıcı / geçici çözüm, onay süresi, son 4 haftanın iş birikimi. || Flow and bottlenecks: the state at the end of each week and the waits in every stage. Closing quality: reopened tasks, permanent / temporary solutions, approval time, the backlog of the last 4 weeks.
 Düzeltilmesi gereken kayıtlar ve ne yapılacağı; eksiksizlik ve geçerlilik oranları ayrı. || The records to fix and what to do; completeness and validity rates apart.
 Rapor tabloları ekrandakiyle aynı hesaplamayla Excel'e aktarılır. || Report tables go to Excel with the same computation as on screen.
+Kayıtlı sürümler || Saved versions
+Kayıtlı rapor sürümleri || Saved report versions
+Raporun bu hâlini değişmez bir sürüm olarak sakla || Keep the report as it is now as a version that never changes
+Kaydedildiği andaki hâliyle; sonradan değişen veriler kayıtlı sürümü değiştirmez. || As it was when saved; data changed later does not change a saved version.
+Kaydedildiği andaki hâliyle; sonradan değişen veriler kayıtlı sürümü değiştirmez. Açmak için satıra çift tıklayın. || As it was when saved; data changed later does not change a saved version. Double-click a row to open it.
+Kayıtlı sürüm yok. || No saved versions.
+Formül || Formula
+Veri sürümü || Data version
+formül sürümü || formula version
+süreler iş günü · {} satır || durations in work days · {} rows
+{} · formül sürümü {} · süreler iş günü · {} satır || {} · formula version {} · durations in work days · {} rows
+#{} · {} · {} · {} · formül {} · veri sürümü {} || #{} · {} · {} · {} · formula {} · data version {}
+Önce bir sürümü açın || Open a version first
+Rapor sürümü kaydedildi: #{} || Report version saved: #{}
+Kapanış kanıtı || Closing evidence
+Kapanış kanıtı (fotoğraf / belge) || Closing evidence (photo / document)
+Kapanışta fotoğraf / belge (kanıt) hangi işlerde zorunlu || For which tasks a photo / document (evidence) is required at closing
+Kanıt zorunlu değil || Evidence not required
+Kritik ve İSG işlerinde zorunlu || Required for critical and OHS tasks
+Bütün işlerde zorunlu || Required for every task
+Bu işin kapanışı için kanıt gerekli: önce fotoğraf veya belge ekleyin || Closing this task needs evidence: add a photo or document first
+Birim yöneticisi karar verir; karar verilene kadar iş olduğu gibi kalır. Parça, servis ve duruş talepleri onaylanınca yöneticiye aksiyon açılır. || The unit manager decides; until then the task stays as it is. An approved part, service or stop request opens an action for the manager.
+Ne gerekiyor (örn. 6205 rulman, 2 adet) || What is needed (e.g. 6205 bearing, 2 pcs)
+Yeni öncelik || New priority
+Destek verenler işi görür, not ve dosya ekler; iş sorumlusunun kalır, destek verenin iş sayısına eklenmez. || Supporters see the task and add notes and files; the task stays its owner's and does not count among the supporter's tasks.
+Çıkar || Remove
+Destek personeli || Support staff
+Destek personeli çıkarıldı || Support staff removed
+Destek personeli eklendi || Support staff added
+Yedek parça || Spare part
+Duruş || Stop
 """
