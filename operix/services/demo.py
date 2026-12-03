@@ -174,6 +174,23 @@ def _the_rest_of_the_flow(s: Session, me: dict, late: list, today: date):
     if going:
         tasks.hold_task(s, me["zeynep.a"], going, "Yedek parça bekleniyor", "Tedarikçi",
                         today + timedelta(days=3))
+    from . import risks                          # risks, actions, a decision and dependencies (all invented)
+    mgr = me["bakim.mudur"]
+    mek = list(s.scalars(select(Task.id).where(Task.status.in_(tasks.ACTIVE), Task.department_id == s.scalar(
+        select(Task.department_id).where(Task.created_by == "bakim.mudur").limit(1))).order_by(Task.id)))
+    if len(mek) >= 3:
+        r = risks.add_risk(s, mgr, mek[0], "Yedek parça tedarikinde gecikme", "SUPPLY", 4, 4,
+                           "Tek tedarikçi var, son iki siparişte teslim kaydı.", prevention="İkinci tedarikçiden teklif",
+                           fallback="Eski parça revize edilerek kullanılır", follow_up=today + timedelta(days=3))
+        risks.add_action(s, mgr, mek[0], "İkinci tedarikçiden teklif al", me["ali.k"]["id"],
+                         today + timedelta(days=2), risk_id=r)
+        risks.add_risk(s, mgr, mek[1], "Planlı duruşta aksama", "PRODUCTION", 3, 4, "Duruş tarihi kesinleşmedi.")
+        risks.add_action(s, mgr, mek[1], "Duruş tarihini üretimle teyit et", me["bakim.mudur"]["id"],
+                         today - timedelta(days=1))
+        risks.ask_decision(s, mgr, mek[0], "Revizyon mu, yeni parça mı?", "Bakım müdürü",
+                           today + timedelta(days=4))
+        risks.link(s, mgr, mek[0], mek[1])
+        risks.link(s, mgr, mek[1], mek[2], "SS", 1)
     tasks.create_task(s, me["ali.k"], title="Atölye takım dolabının düzenlenmesi", category="Temizlik / düzen",
                       plan_start=today + timedelta(days=1), plan_end=today + timedelta(days=6), priority="LOW",
                       description="Takımların yerlerinin işaretlenmesi ve eksiklerin listelenmesi.")

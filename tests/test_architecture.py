@@ -258,3 +258,16 @@ def test_schema_3_database_gets_first_deadlines_from_the_history(tmp_path, monke
         assert s.get(Task, tid).first_due == date(2026, 11, 10)
         s.get(Task, tid).status = "ON_HOLD"                               # a new status passes the rebuilt guard
     eng.dispose()
+
+
+def test_schema_4_database_gets_risk_tables(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DATA_DIR", tmp_path)
+    eng = make_engine(f"sqlite:///{tmp_path / 'v4.db'}")
+    init_db(eng)
+    with eng.begin() as c:
+        for name in ("task_risk", "task_action", "task_decision", "task_link"):
+            c.exec_driver_sql(f"DROP TABLE {name}")
+        c.exec_driver_sql("PRAGMA user_version = 4")
+    init_db(eng)
+    assert db.schema_version(eng) == db.SCHEMA_VERSION and db.missing_columns(eng) == [] and health_check(eng) == []
+    eng.dispose()

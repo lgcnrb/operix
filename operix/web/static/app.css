@@ -471,3 +471,12 @@ a.li:hover { background: var(--surface2); }
 .mg-cur { background: var(--primary); } .mg-cur.hold { background: var(--warning); } .mg-late { background: var(--danger); }
 .mg-today { width: 2px; top: -3px !important; height: 24px !important; background: var(--danger); border-radius: 0 !important; }
 .g-first { position: absolute; top: 3px; bottom: 3px; width: 2px; background: var(--muted); }   /* the first deadline (baseline) */
+/* risk matrix (qualitative, §9.1): level colour + text, the count of open risks */
+.rmx { display: grid; grid-template-columns: auto repeat(5, 1fr); gap: 4px; align-items: center; }
+.rmx .c { text-align: center; }
+.rmx-c { border: 1px solid var(--border); border-radius: 6px; min-height: 44px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; font-size: 12px; cursor: pointer; background: var(--surface2); color: var(--text); }
+.rmx-c.danger { background: var(--danger-soft); color: var(--danger); } .rmx-c.warning { background: var(--warning-soft); color: var(--warning); }
+.rmx-c.primary { background: var(--primary-soft); color: var(--primary); } .rmx-c.success { background: var(--success-soft); color: var(--success); }
+.rmx-c.sel { outline: 2px solid var(--text); } .rmx-c b { font-size: 14px; }
+

@@ -133,6 +133,37 @@ Object.assign(L, {
   needResult: "Yapılan işi / sonucu yazın", needAction: "Yapılacak aksiyonu yazın", needNote: "Açıklamayı yazın",
   lateNoReason: " · neden yok", lateW: "gecikti", lateDoneNoDays: "geç bitti", tResult: "Sonuç", tQuality: "Veri kalitesi",
   wkDays: "Pzt,Sal,Çar,Per,Cum,Cmt,Paz", kMyOpen: "Açık işlerim",
+  tRisk: "Risk ve aksiyon", risksH: "Riskler", actionsH: "Aksiyonlar", decisionsH: "Kararlar", linksH: "Bağımlılıklar",
+  addRisk: "Risk ekle", updRisk: "Güncelle", addAction: "Aksiyon ekle", actDone: "Yapıldı", actVerify: "Doğrula",
+  askDecision: "Karar talebi", saveDecision: "Kararı kaydet", addLink: "Bağımlılık ekle", noRisks: "Risk kaydı yok.",
+  noActions: "Aksiyon yok.", noDecisions: "Karar talebi yok.", noLinks: "Bağımlılık yok.", riskT: "Risk", catT: "Kategori",
+  probT: "Olasılık", impT: "Etki", levelT: "Seviye", prevT: "Önlem", fallbackT: "Alternatif", whyT: "Gerekçe",
+  noPrev: "önlem yok", riskPh: "Risk (örn. Yedek parça tedarikinde gecikme)", prevPh: "Önleyici aksiyon (örn. İkinci tedarikçiden teklif)",
+  fallbackPh: "Alternatif plan (isteğe bağlı)", whyPh: "Gerekçe: neden bu olasılık ve etki (isteğe bağlı)",
+  qRisk: "Henüz gerçekleşmemiş olası bir olay. Seviye nitel matristen gelir (puan değildir); kritik riskte yöneticiye hemen bildirim gider.",
+  qRiskState: "Durum ve önlem sonrası kalan risk", residP: "Kalan olasılık", residI: "Kalan etki", noResid: "— kalan risk değerlendirilmedi —",
+  qRiskNote: "Ne oldu / neden (gerçekleşti ve kapatıldı için zorunlu)", actionT: "Aksiyon", actionPh: "Aksiyon (örn. Duruş tarihini üretimle teyit et)",
+  qAction2: "Düzeltici / önleyici aksiyon: kim, neyi, ne zamana kadar yapacak. Yapılınca yönetici doğrular.", dueT: "Termin",
+  noRiskLink: "— bir riske bağlı değil —", qActNote: "Ne yapıldı / kanıt (isteğe bağlı)", qActCancel: "İptal nedeni",
+  decisionT: "Beklenen karar", authorityT: "Yetkili", targetT: "Hedef", decidedT: "Karar", waitingW: "bekleniyor",
+  qDecision: "İşin ilerlemesi için beklenen yönetim kararı; yönetici karar verene kadar açık kalır.",
+  decisionPh: "Beklenen karar (örn. Revizyon mu, yeni parça mı?)", authorityPh: "Yetkili (örn. Birim yöneticisi, Satın alma)",
+  decisionGiven: "Verilen karar", qLink: "Bu iş, seçilen işe bağlıdır (ön koşul). Döngü oluşturan bağımlılık eklenmez; tarihler kendiliğinden değişmez.",
+  beforeT: "Ön koşul işi", kindT: "Tür", lagT: "Gecikme / örtüşme (iş günü)", dirT: "Yön", waitsFor: "bekliyor (ön koşul)",
+  waitedBy: "bunu bekliyor", notDone: "bitmedi", doneW: "tamam", remove: "Kaldır", needRisk: "Riskin tanımını yazın",
+  needActionT: "Aksiyonu yazın", needDecision: "Beklenen kararı yazın", needWhat: "Ne olduğunu kısaca yazın",
+  rkOpen: "Açık risk", rkCritical: "Kritik risk", rkActLate: "Geciken aksiyon", rkDecisions: "Bekleyen karar",
+  rkWarnings: "Erken uyarı", rkCritPath: "Kritik yoldaki iş", vRisks: "Riskler", vActions: "Aksiyonlar", vDecisions: "Kararlar",
+  vWarnings: "Erken uyarılar", vCritical: "Kritik yol", matrixT: "Risk matrisi", matrixSub: "Açık riskler · olasılık × etki · hücreye tıklayınca liste süzülür",
+  probImp: "Olasılık \\ Etki", noPrevN: "{n} riskte önlem yok", allPrev: "hepsinde önlem var", critLevel: "kritik seviyede",
+  nOpenActs: "{n} açık aksiyon", decisionWait: "yönetim kararı bekleniyor", signalNote: "sinyal, kesin gecikme değil",
+  estEnd: "tahmini bitiş {d}", noDeps: "bağımlı iş yok", signalT: "Sinyal", esT: "En erken başlangıç", efT: "En erken bitiş",
+  floatT: "Bolluk", estT: "Tahmini bitiş", verifyWait: " · doğrulama bekliyor", askerT: "İsteyen", plusWd: "+{n} iş günü",
+  riskNote: "Seviye nitel matristen gelir (puan değildir). Kritik güvenlik riskinde matris beklenmeden İSG prosedürü uygulanır.",
+  actNote: "Açık ve doğrulama bekleyen aksiyonlar; termini geçen kırmızı. Yapıldı / doğrulama iş kartının 'Risk ve aksiyon' sekmesinden.",
+  decNote: "Haftalık toplantıda karar gerektiren işler ayrı gündemdir; hedef tarihi geçen kırmızı.",
+  warnNote: "Erken uyarılar risk sinyalidir, kesin gecikme tahmini değildir.",
+  cpNote: "Bağımlı açık işler, bugünden itibaren iş günüyle: bolluk = geç başlangıç − erken başlangıç; 0 kritik yoldur, eksi değer termine plana göre yetişilemeyeceğini gösterir. Tarihler kendiliğinden değiştirilmez.",
   kOpenAll: "Açık işler", kSoon7: "Yaklaşan terminler", kDecideAll: "Karar bekleyen", kMissing: "Gecikme nedeni eksik",
   allMachines: "Tüm makineler", weekFlow: "Haftalık faaliyet", weekFlowSub: "Açılan ve biten işler (son 12 hafta)",
   openNow: "Hafta sonunda açık iş: {n}", loadCard: "İş yükü dağılımı", loadSub: "Dönemde biten + bugün açık işler, duruma göre",
@@ -608,7 +639,7 @@ async function taskCard(id) {
     const openReq = x.requests.filter(r => r.status === "OPEN").length;
     const tabs = seg([["desc", t("tDesc")], ["notes", `${t("tNotes")} (${x.comments.length})`], ["delays", `${t("tDelays")} (${x.delays.length + x.holds.length})`],
       ["requests", `${t("tRequests")} (${openReq || x.requests.length})`], ["files", `${t("tFiles")} (${x.files.filter(f => !f.removed).length})`],
-      ["history", t("tHistory")]], tab, v => { tab = v; draw(); });
+      ["risk", t("tRisk")], ["history", t("tHistory")]], tab, v => { tab = v; draw(); });
     let pane;
     if (tab === "desc") pane = h("div", { class: "col" }, h("p", { class: "wrap", style: "white-space:pre-wrap", text: x.description || t("noDesc") }),
       x.result ? h("div", {}, h("b", { text: t("tResult") + (x.solution_label ? ` (${tr(x.solution_label)})` : "") }), h("p", { style: "white-space:pre-wrap", text: x.result })) : null,
@@ -662,6 +693,9 @@ async function taskCard(id) {
             { node: !f.removed && (c.attach || c.edit) ? btn("", "trash", "ghost", async () => {
               if (await ask(t("removeFile") + " · " + f.name)) await run("task_file_remove", { file_id: f.id });
             }, t("removeFile")) : h("span") }] }))).el : h("div", { class: "muted", text: t("noFiles") }));
+    } else if (tab === "risk") {
+      pane = h("div", { class: "col" }, h("div", { class: "muted", text: t("loading") }));
+      riskPane(x, opt, reload).then(el => pane.replaceWith(el)).catch(fail);
     } else pane = table([{ t: t("time") }, { t: t("userH") }, { t: t("change") }, { t: t("oldV"), wrap: 1 }, { t: t("newV"), wrap: 1 }],
       x.history.map((r, i) => ({ key: i, cells: [{ t: dt(r.ts), v: r.ts }, r.username, tr(r.label), r.old, r.new] })), { sort: 0, desc: 1 }).el;
     const acts = [];
@@ -755,6 +789,159 @@ async function taskCard(id) {
   }
   draw();
 }
+
+async function riskPane(x, opt, reload) {               // the card's 'Risk ve aksiyon' tab (= desktop RiskPane)
+  const d = await rd("task_risks", { id: x.id }), id = x.id;
+  const users = opt.users.map(u => [u.id, u.name]), today = iso(new Date()), later = n => iso(new Date(Date.now() + n * 864e5));
+  const run = async (name, data) => { try { await act(name, data); await reload(); } catch (e) { fail(e); } };
+  const work = d.can.work, manage = d.can.manage;
+  const LT = { "Kritik": "danger", "Yüksek": "warning", "Orta": "primary", "Düşük": "success" };
+  const sect = (title, buttons, body) => h("div", { class: "col" }, h("div", { class: "bar" }, h("b", { class: "grow", text: title }), ...buttons), body);
+  const risksT = d.risks.length ? table([{ t: t("riskT"), wrap: 1, b: 1 }, { t: t("catT") }, { t: t("levelT") }, { t: t("prevT"), wrap: 1 }, { t: t("iFollow") }, { t: t("status") }, { t: "" }],
+    d.risks.map(r => ({ key: r.id, cells: [r.title, tr(r.category_label), { node: pill(r.level, LT[r.level]), v: r.level },
+      r.prevention || { node: h("span", { class: "tone-warning", text: t("noPrev") }), v: "" }, day(r.follow_up),
+      tr(r.status_label) + (r.residual ? ` · ${r.residual}` : ""),
+      { node: work ? btn("", "edit", "ghost", () => riskState(r), t("updRisk")) : h("span"), v: "" }] }))).el : h("div", { class: "muted", text: t("noRisks") });
+  async function riskState(r) {
+    const v = await formDialog(t("updRisk"), `${r.title} · ${r.level}`, [["status", t("status"), sel(d.statuses.map(([k, l]) => [k, tr(l)]), r.status)],
+      ["residual_probability", t("residP"), sel([["", t("noResid")], ...[...d.probability].reverse().map(([k, l]) => [k, tr(l)])])],
+      ["residual_impact", t("residI"), sel([["", "—"], ...d.impact.map(([k, l]) => [k, tr(l)])])], ["note", t("note"), area(t("qRiskNote"), 2)]], t("save"),
+      { check: v => (v.status === "OCCURRED" || v.status === "CLOSED") && !longEnough(v.note) ? t("needWhat") : null });
+    if (v) await run("risk_update", { risk_id: r.id, ...v });
+  }
+  const addRisk = async () => {
+    const lv = h("b"), prob = sel([...d.probability].reverse().map(([k, l]) => [k, tr(l)]), 3), imp = sel(d.impact.map(([k, l]) => [k, tr(l)]), 3);
+    const MATRIX = { 5: ["Orta", "Yüksek", "Kritik", "Kritik", "Kritik"], 4: ["Düşük", "Orta", "Yüksek", "Kritik", "Kritik"], 3: ["Düşük", "Orta", "Orta", "Yüksek", "Kritik"],
+      2: ["Düşük", "Düşük", "Orta", "Orta", "Yüksek"], 1: ["Düşük", "Düşük", "Düşük", "Orta", "Yüksek"] };
+    const show = () => { lv.textContent = tr(MATRIX[prob.value][imp.value - 1]); };
+    prob.addEventListener("change", show); imp.addEventListener("change", show); show();
+    const v = await formDialog(t("addRisk"), t("qRisk"), [["title", t("riskT"), inp("text", "", { maxlength: 200, placeholder: t("riskPh") })],
+      ["category", t("catT"), sel(d.categories.map(([k, l]) => [k, tr(l)]))], ["probability", t("probT"), prob], ["impact", t("impT"), imp], ["", t("levelT"), lv],
+      ["rationale", t("whyT"), area(t("whyPh"), 2)], ["owner_id", t("colOwner"), sel(users, x.owner_id || "")],
+      ["prevention", t("prevT"), inp("text", "", { maxlength: 200, placeholder: t("prevPh") })],
+      ["fallback", t("fallbackT"), inp("text", "", { maxlength: 200, placeholder: t("fallbackPh") })], ["follow_up", t("iFollow"), inp("date", later(7), { min: today })]],
+      t("save"), { check: v => longEnough(v.title) ? null : t("needRisk") });
+    if (v) await run("risk_add", { id, ...v });
+  };
+  const actionsT = d.actions.length ? table([{ t: t("actionT"), wrap: 1, b: 1 }, { t: t("colOwner") }, { t: t("dueT") }, { t: t("status") }, { t: t("note"), wrap: 1 }, { t: "" }],
+    d.actions.map(a => ({ key: a.id, cells: [a.text, a.owner || "—", { node: h("span", { class: a.late ? "tone-danger" : "", text: day(a.due) }), v: a.due || "" },
+      { node: pill(tr(a.status_label), a.late ? "danger" : a.status === "VERIFIED" ? "success" : ""), v: a.status }, a.done_note || "",
+      { node: h("span", { class: "bar" }, a.status === "OPEN" && work ? btn("", "check", "", () => setAct(a, "DONE"), t("actDone")) : null,
+        a.status === "DONE" && manage ? btn("", "check-square", "primary", () => setAct(a, "VERIFIED"), t("actVerify")) : null,
+        a.status === "OPEN" && manage ? btn("", "x", "", () => setAct(a, "CANCELLED"), t("aCancel")) : null), v: "" }] }))).el : h("div", { class: "muted", text: t("noActions") });
+  async function setAct(a, status) {
+    const v = await actionDialog(status === "DONE" ? t("actDone") : status === "VERIFIED" ? t("actVerify") : t("aCancel"), a.text,
+      { note: status === "CANCELLED" ? t("qActCancel") : t("qActNote"), required: status === "CANCELLED", ok: t("save") });
+    if (v) await run("action_set", { action_id: a.id, status, note: v.note });
+  }
+  const addAction = async () => {
+    const v = await formDialog(t("addAction"), t("qAction2"), [["text", t("actionT"), inp("text", "", { maxlength: 200, placeholder: t("actionPh") })],
+      ["owner_id", t("colOwner"), sel(users, x.owner_id || "")], ["due", t("dueT"), inp("date", later(3), { min: today })],
+      ["risk_id", t("riskT"), sel([["", t("noRiskLink")], ...d.risks.filter(r => r.status === "OPEN" || r.status === "CONTROLLED").map(r => [r.id, r.title])])]],
+      t("save"), { check: v => longEnough(v.text) ? null : t("needActionT") });
+    if (v) await run("action_add", { id, ...v });
+  };
+  const decisionsT = d.decisions.length ? table([{ t: t("decisionT"), wrap: 1, b: 1 }, { t: t("authorityT") }, { t: t("targetT") }, { t: t("decidedT"), wrap: 1 }, { t: "" }],
+    d.decisions.map(q => ({ key: q.id, cells: [q.question, q.authority || "—", { node: h("span", { class: q.late ? "tone-danger" : "", text: day(q.target) }), v: q.target || "" },
+      q.decision || { node: h("span", { class: "tone-warning", text: t("waitingW") }), v: "" },
+      { node: q.status === "OPEN" && manage ? btn("", "check", "primary", async () => {
+        const v = await actionDialog(t("saveDecision"), q.question, { note: t("decisionGiven"), required: 1, ok: t("save") });
+        if (v) await run("decision_set", { decision_id: q.id, decision: v.note }); }, t("saveDecision")) : h("span"), v: "" }] }))).el
+    : h("div", { class: "muted", text: t("noDecisions") });
+  const ask = async () => {
+    const v = await formDialog(t("askDecision"), t("qDecision"), [["question", t("decisionT"), inp("text", "", { maxlength: 200, placeholder: t("decisionPh") })],
+      ["authority", t("authorityT"), inp("text", "", { maxlength: 120, placeholder: t("authorityPh") })], ["target", t("targetT"), inp("date", later(3), { min: today })]],
+      t("send"), { check: v => longEnough(v.question) ? null : t("needDecision") });
+    if (v) await run("decision_ask", { id, ...v });
+  };
+  const links = [...d.before.map(p => ({ ...p, dir: t("waitsFor") })), ...d.after.map(p => ({ ...p, dir: t("waitedBy") }))];
+  const linksT = links.length ? table([{ t: t("colTitle"), wrap: 1 }, { t: t("dirT") }, { t: t("kindT") }, { t: t("lagT"), n: 1 }, { t: t("status") }, { t: "" }],
+    links.map(p => ({ key: p.id, cells: [`#${p.task_id} ${p.title}`, p.dir, tr(p.kind_label), p.lag ? (p.lag > 0 ? "+" : "") + p.lag : "—",
+      p.blocking === undefined ? "" : { node: pill(p.blocking ? t("notDone") : t("doneW"), p.blocking ? "warning" : "success"), v: p.blocking ? 0 : 1 },
+      { node: manage ? btn("", "trash", "ghost", () => run("link_remove", { link_id: p.id }), t("remove")) : h("span"), v: "" }] }))).el
+    : h("div", { class: "muted", text: t("noLinks") });
+  const addLink = async () => {
+    const rows = (await rd("tasks", { view: "open" })).rows.filter(r => r.id !== id);
+    const v = await formDialog(t("addLink"), t("qLink"), [["before_id", t("beforeT"), sel(rows.map(r => [r.id, `#${r.id} ${r.title}`]))],
+      ["kind", t("kindT"), sel(d.kinds.map(([k, l]) => [k, tr(l)]), "FS")], ["lag", t("lagT"), inp("number", "0", { min: -60, max: 120 })]], t("addLink"));
+    if (v) await run("link_add", { id, ...v });
+  };
+  return h("div", { class: "col" },
+    sect(t("risksH"), work ? [btn(t("addRisk"), "plus", "primary", addRisk)] : [], risksT),
+    sect(t("actionsH"), work ? [btn(t("addAction"), "plus", "", addAction)] : [], actionsT),
+    sect(t("decisionsH"), [btn(t("askDecision"), "message", "", ask)], decisionsT),
+    sect(t("linksH"), manage ? [btn(t("addLink"), "plus", "", addLink)] : [], linksT));
+}
+
+// ================================================================ Risk ve aksiyon (= desktop RisksPage)
+ROUTES.risks = async (root, view = "risks") => {
+  const VIEWS = [["risks", t("vRisks")], ["actions", t("vActions")], ["decisions", t("vDecisions")], ["warnings", t("vWarnings")], ["critical", t("vCritical")]];
+  if (!VIEWS.some(([k]) => k === view)) view = "risks";
+  header(root, "risks");
+  const K = { risks: kpi(t("rkOpen"), "alert", "warning"), critical: kpi(t("rkCritical"), "flag", "danger"), actions_late: kpi(t("rkActLate"), "clock", "danger"),
+    decisions: kpi(t("rkDecisions"), "check-square", "warning"), warnings: kpi(t("rkWarnings"), "activity", "primary"), critical_path: kpi(t("rkCritPath"), "trend", "danger") };
+  const goView = { risks: "risks", critical: "risks", actions_late: "actions", decisions: "decisions", warnings: "warnings", critical_path: "critical" };
+  for (const [k, el] of Object.entries(K)) { el.classList.add("click"); el.tabIndex = 0; el.onclick = () => go("#/risks/" + goView[k]); }
+  const LT = { "Kritik": "danger", "Yüksek": "warning", "Orta": "primary", "Düşük": "success" };
+  let cell = null, d = null;
+  const mx = h("div", { class: "rmx" }), box = h("div"), note = h("div", { class: "muted small" });
+  const mCard = card(t("matrixT"), t("matrixSub"), [], mx);
+  root.append(h("div", { class: "kpis" }, Object.values(K)), h("div", { class: "bar" }, seg(VIEWS, view, v => go("#/risks/" + v))),
+    h("div", { class: "row" }, h("div", { class: "w2" + (view === "risks" ? "" : " hidden") }, mCard), h("div", { class: "w3" }, card(null, null, null, box, note))));
+  if (view !== "risks") mCard.parentElement.hidden = true;
+  live(() => load());
+  function matrix() {
+    mx.replaceChildren(h("span", { class: "muted small", text: t("probImp") }), ...Object.values(d.impact).map(n => h("span", { class: "muted small c", text: tr(n) })),
+      ...[5, 4, 3, 2, 1].flatMap((p, i) => [h("span", { class: "muted small", text: tr(d.probability[p]) }),
+        ...[1, 2, 3, 4, 5].map(j => { const n = d.matrix[i][j - 1], lv = d.levels[i][j - 1];
+          return h("button", { type: "button", class: `rmx-c ${LT[lv]}${cell && cell[0] === p && cell[1] === j ? " sel" : ""}`, title: `${n}`,
+            onclick: () => { cell = cell && cell[0] === p && cell[1] === j ? null : [p, j]; matrix(); fillTable(); } }, h("span", { text: tr(lv) }), n ? h("b", { text: String(n) }) : null); })]));
+  }
+  function fillTable() {
+    let cols, rows, text;
+    const no = id => ({ t: "#" + id, v: id });
+    if (view === "risks") {
+      cols = [{ t: t("colNo") }, { t: t("riskT"), b: 1, wrap: 1 }, { t: t("colTitle"), wrap: 1 }, { t: t("catT") }, { t: t("levelT") }, { t: t("colOwner") }, { t: t("prevT"), wrap: 1 }, { t: t("iFollow") }, { t: t("status") }];
+      rows = d.risks.filter(r => !cell || (r.probability === cell[0] && r.impact === cell[1])).map(r => ({ key: r.task_id, cells: [no(r.task_id), r.title, r.task_title, tr(r.category_label),
+        { node: pill(tr(r.level), LT[r.level]), v: r.level }, r.owner || "—", r.prevention || { node: h("span", { class: "tone-warning", text: t("noPrev") }), v: "" }, day(r.follow_up), tr(r.status_label)] }));
+      text = t("riskNote");
+    } else if (view === "actions") {
+      cols = [{ t: t("colNo") }, { t: t("actionT"), b: 1, wrap: 1 }, { t: t("colTitle"), wrap: 1 }, { t: t("colOwner") }, { t: t("dueT") }, { t: t("status") }];
+      rows = d.actions.map(a => ({ key: a.task_id, cells: [no(a.task_id), a.text, a.task_title, a.owner || "—", { node: h("span", { class: a.late ? "tone-danger" : "", text: day(a.due) }), v: a.due || "" },
+        { node: pill(tr(a.status_label) + (a.status === "DONE" ? t("verifyWait") : ""), a.late ? "danger" : a.status === "DONE" ? "warning" : ""), v: a.status }] }));
+      text = t("actNote");
+    } else if (view === "decisions") {
+      cols = [{ t: t("colNo") }, { t: t("decisionT"), b: 1, wrap: 1 }, { t: t("colTitle"), wrap: 1 }, { t: t("authorityT") }, { t: t("targetT") }, { t: t("askerT") }];
+      rows = d.decisions.map(q => ({ key: q.task_id, cells: [no(q.task_id), q.question, q.task_title, q.authority || "—", { node: h("span", { class: q.late ? "tone-danger" : "", text: day(q.target) }), v: q.target || "" }, q.username] }));
+      text = t("decNote");
+    } else if (view === "warnings") {
+      cols = [{ t: t("colNo") }, { t: t("colTitle"), wrap: 1 }, { t: t("colOwner") }, { t: t("signalT"), wrap: 1 }];
+      rows = d.warnings.map((w, i) => ({ key: w.task_id, cells: [no(w.task_id), w.title, w.owner || "—", { node: h("span", { class: "tone-warning", text: tr(w.text) }), v: w.code }] }));
+      text = t("warnNote");
+    } else {
+      cols = [{ t: t("colNo") }, { t: t("colTitle"), wrap: 1 }, { t: t("colOwner") }, { t: t("esT"), n: 1 }, { t: t("efT"), n: 1 }, { t: t("floatT"), n: 1 }, { t: t("estT") }, { t: t("fDue") }];
+      rows = d.critical.rows.map(r => ({ key: r.id, cells: [no(r.id), r.critical ? { node: h("b", { text: r.title }), v: r.title } : r.title, r.owner || "—",
+        { t: fill("plusWd", { n: r.es }), v: r.es }, { t: fill("plusWd", { n: r.ef }), v: r.ef },
+        { node: h("b", { class: r.critical ? "tone-danger" : "", text: fill("wd", { n: r.float }) }), v: r.float },
+        { node: h("span", { class: r.late ? "tone-danger" : "", text: day(r.end_date) }), v: r.end_date }, day(r.deadline)] }));
+      text = t("cpNote");
+    }
+    box.replaceChildren(table(cols, rows, { onOpen: id => taskCard(id) }).el);
+    note.textContent = text;
+  }
+  async function load() {
+    d = await rd("risks");
+    const c = d.counts;
+    K.risks.set(fmt(c.risks), c.no_action ? fill("noPrevN", { n: c.no_action }) : t("allPrev"), c.no_action ? "warning" : "");
+    K.critical.set(fmt(c.critical), t("critLevel"), c.critical ? "danger" : "success");
+    K.actions_late.set(fmt(c.actions_late), fill("nOpenActs", { n: d.actions.length }), c.actions_late ? "danger" : "");
+    K.decisions.set(fmt(c.decisions), t("decisionWait"), c.decisions ? "warning" : "");
+    K.warnings.set(fmt(c.warnings), t("signalNote"));
+    K.critical_path.set(fmt(c.critical_path), d.critical.end ? fill("estEnd", { d: day(d.critical.end) }) : t("noDeps"), c.critical_path ? "danger" : "");
+    matrix(); fillTable();
+  }
+  await load();
+};
 
 // ================================================================ Calendar (time line)
 ROUTES.calendar = async root => {

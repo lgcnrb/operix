@@ -219,6 +219,19 @@ GUARDS = {
           OR NEW.reason IS NOT OLD.reason OR NEW.username IS NOT OLD.username OR NEW.ts IS NOT OLD.ts
           OR (OLD.status <> 'OPEN' AND NEW.status IS NOT OLD.status)
         BEGIN SELECT RAISE(ABORT, 'OPERIX: Karara bağlanmış talep değiştirilemez'); END""",
+    "trg_task_risk_no_delete": """
+        CREATE TRIGGER IF NOT EXISTS trg_task_risk_no_delete BEFORE DELETE ON task_risk
+        BEGIN SELECT RAISE(ABORT, 'OPERIX: Risk kaydı silinemez; kapatılır'); END""",
+    "trg_task_action_no_delete": """
+        CREATE TRIGGER IF NOT EXISTS trg_task_action_no_delete BEFORE DELETE ON task_action
+        BEGIN SELECT RAISE(ABORT, 'OPERIX: Aksiyon kaydı silinemez; iptal edilir'); END""",
+    "trg_task_decision_no_delete": """
+        CREATE TRIGGER IF NOT EXISTS trg_task_decision_no_delete BEFORE DELETE ON task_decision
+        BEGIN SELECT RAISE(ABORT, 'OPERIX: Karar kaydı silinemez'); END""",
+    "trg_task_link_self": """
+        CREATE TRIGGER IF NOT EXISTS trg_task_link_self BEFORE INSERT ON task_link
+        WHEN NEW.before_id = NEW.after_id
+        BEGIN SELECT RAISE(ABORT, 'OPERIX: Bir iş kendisine bağlanamaz'); END""",
     "trg_task_closed": """
         CREATE TRIGGER IF NOT EXISTS trg_task_closed BEFORE UPDATE ON task
         WHEN OLD.status IN ('DONE', 'CANCELLED') AND NEW.status = OLD.status
@@ -291,6 +304,9 @@ def _migrate_4(engine):
 
 MIGRATIONS.append((4, "First and current deadline, delay / hold / request records, four priorities, new statuses",
                    _migrate_4))
+MIGRATIONS.append((5, "Risks, corrective / preventive actions, management decisions and task dependencies",
+                   lambda e: Base.metadata.create_all(e, tables=[Base.metadata.tables[n] for n in (
+                       "task_risk", "task_action", "task_decision", "task_link")])))
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 

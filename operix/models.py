@@ -161,6 +161,80 @@ class TaskRequest(Base):
     decision_note: Mapped[str] = mapped_column(String(200), default="")
 
 
+class TaskRisk(Base):
+    """A risk of a task (the standard's §9): something that has not happened yet. Probability and impact are 1…5;
+    the level comes from the qualitative matrix (computed, never stored). Never deleted: closed or marked occurred."""
+    __tablename__ = "task_risk"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    username: Mapped[str] = mapped_column(String(40), default="")
+    title: Mapped[str] = mapped_column(String(200))
+    category: Mapped[str] = mapped_column(String(20), default="")
+    probability: Mapped[int] = mapped_column(Integer, default=3)
+    impact: Mapped[int] = mapped_column(Integer, default=3)
+    rationale: Mapped[str] = mapped_column(Text, default="")
+    owner_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    prevention: Mapped[str] = mapped_column(String(200), default="")
+    fallback: Mapped[str] = mapped_column(String(200), default="")
+    due: Mapped[date | None] = mapped_column(Date, nullable=True)
+    follow_up: Mapped[date | None] = mapped_column(Date, nullable=True)
+    residual_probability: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    residual_impact: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(String(12), default="OPEN")     # OPEN | CONTROLLED | OCCURRED | CLOSED
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+
+class TaskAction(Base):
+    """A corrective / preventive action (CAPA) of a task, a risk or a delay: who does what by when; done, then
+    verified by a manager. Never deleted (cancelled with a reason)."""
+    __tablename__ = "task_action"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
+    risk_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    username: Mapped[str] = mapped_column(String(40), default="")
+    text: Mapped[str] = mapped_column(String(200))
+    owner_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    due: Mapped[date | None] = mapped_column(Date, nullable=True)
+    status: Mapped[str] = mapped_column(String(10), default="OPEN")     # OPEN | DONE | VERIFIED | CANCELLED
+    done_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    done_note: Mapped[str] = mapped_column(String(200), default="")
+    verified_by: Mapped[str] = mapped_column(String(40), default="")
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class TaskDecision(Base):
+    """A management decision a task waits for (the standard's §11): the question, who decides, by when; the
+    decision and when it was made. Never deleted."""
+    __tablename__ = "task_decision"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    username: Mapped[str] = mapped_column(String(40), default="")
+    question: Mapped[str] = mapped_column(String(200))
+    authority: Mapped[str] = mapped_column(String(120), default="")
+    target: Mapped[date | None] = mapped_column(Date, nullable=True)
+    status: Mapped[str] = mapped_column(String(10), default="OPEN")     # OPEN | DECIDED
+    decision: Mapped[str] = mapped_column(Text, default="")
+    decided_by: Mapped[str] = mapped_column(String(40), default="")
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class TaskLink(Base):
+    """A dependency between two tasks (the standard's §10): FS finish-to-start (default), SS, FF, SF, with a lag in
+    work days. No task depends on itself and no cycle is allowed (services/risks.py)."""
+    __tablename__ = "task_link"
+    __table_args__ = (UniqueConstraint("before_id", "after_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    before_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
+    after_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(2), default="FS")
+    lag: Mapped[int] = mapped_column(Integer, default=0)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    username: Mapped[str] = mapped_column(String(40), default="")
+
+
 class TaskLog(Base):
     """History of a task: who changed what, from what to what. Append-only (DB guard) and sealed (seal.py)."""
     __tablename__ = "task_log"

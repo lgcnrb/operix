@@ -8,6 +8,7 @@ NAV = [
     ("dashboard", "Yönetim paneli", "activity", "reports", "dashboard", "DashboardPage"),
     ("tasks", "İşler", "check-square", None, "tasks", "TasksPage"),
     ("calendar", "Takvim", "calendar", None, "calendar", "CalendarPage"),
+    ("risks", "Risk ve aksiyon", "alert", None, "risks", "RisksPage"),
     ("reports", "Raporlar", "trend", "reports", "reports", "ReportsPage"),
     ("audit_log", "Denetim kaydı", "shield", "audit", "audit_log", "AuditLogPage"),
     ("departments", "Birimler", "layers", "departments", "departments", "DepartmentsPage"),
@@ -18,7 +19,7 @@ NAV = [
 ]
 # Sidebar sections (same order as NAV); the title also appears in the top bar as "Section › Page"
 SECTIONS = [
-    ("Genel", ["home", "dashboard", "tasks", "calendar"]),
+    ("Genel", ["home", "dashboard", "tasks", "calendar", "risks"]),
     ("Kayıtlar", ["reports", "audit_log"]),
     ("Tanımlar", ["departments", "picklists"]),
     ("Sistem", ["users", "settings"]),

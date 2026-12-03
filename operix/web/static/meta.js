@@ -352,6 +352,34 @@ const META = {
    "subtitle": "İş ve süreç performansı, gecikmeler ve nedenleri, veri kalitesi · bütün süreler iş günü",
    "title": "Raporlar"
   },
+  "risks": {
+   "help": [
+    [
+     "Riskler",
+     "Henüz gerçekleşmemiş olası olaylar. Olasılık ve etki seçilir; seviye nitel matristen gelir (Düşük, Orta, Yüksek, Kritik — puan değildir). Matristeki hücreye tıklayınca liste süzülür. Kritik riskte yöneticiye hemen bildirim gider; kritik güvenlik riskinde İSG prosedürü beklenmeden uygulanır."
+    ],
+    [
+     "Aksiyonlar",
+     "Düzeltici / önleyici aksiyon: kim, neyi, ne zamana kadar yapacak. Sorumlusu 'Yapıldı' der, işin yöneticisi doğrular. Termini geçen aksiyon için sorumluya bildirim gider."
+    ],
+    [
+     "Kararlar",
+     "İşin ilerlemesi için beklenen yönetim kararları; yönetici kararı kaydedene kadar açık kalır."
+    ],
+    [
+     "Erken uyarılar",
+     "Plan başlangıcı geçen, termini yaklaşıp açık aksiyonu olan, takibi geçen, iki kez revize edilen, ön koşulu bitmeyen işler ve bir kişide yığılan terminler. Sinyaldir, kesin gecikme tahmini değildir."
+    ],
+    [
+     "Kritik yol",
+     "İş kartından eklenen bağımlılıklarla (ön koşul) bağlı açık işler, iş günüyle: bolluğu 0 olan işler kritik yoldadır; eksi bolluk termine plana göre yetişilemeyeceğini gösterir. Döngü oluşturan bağımlılık eklenmez, tarihler kendiliğinden değişmez."
+    ]
+   ],
+   "icon": "alert",
+   "menu": "Risk ve aksiyon",
+   "subtitle": "Gerçekleşmeden önce riskler, düzeltici / önleyici aksiyonlar, bekleyen kararlar ve kritik yol",
+   "title": "Risk ve aksiyon"
+  },
   "settings": {
    "help": [
     [
@@ -474,6 +502,8 @@ const META = {
   ]
  ],
  "words": [
+  "Aksiyon",
+  "Aksiyon gecikti",
   "Aktif",
   "Arıza / onarım",
   "Arşiv",
@@ -484,6 +514,8 @@ const META = {
   "Açık",
   "Açıklama",
   "Bana atanan işler",
+  "Bağımlılık eklendi",
+  "Bağımlılık kaldırıldı",
   "Başlık",
   "Beklemede",
   "Bekletildi",
@@ -529,7 +561,10 @@ const META = {
   "Her şey: kullanıcılar, birimler, ayarlar, yedekleme ve tüm işler.",
   "Hesap kilitlendi",
   "Kapanış onayı",
+  "Karar",
+  "Karar bekleniyor",
   "Karar bekleyen talep",
+  "Karar talebi",
   "Kategori",
   "Kayıt",
   "Kendi biriminde iş oluşturur, sorumlu atar, takip eder; tamamlanan işi onaylar veya geri gönderir.",
@@ -541,6 +576,7 @@ const META = {
   "Kişi bazlı iş performansı",
   "Koyu",
   "Kritik",
+  "Kritik risk",
   "Kullanıcı güncelledi",
   "Kullanıcı oluşturdu",
   "Kullanıcı sildi",
@@ -577,10 +613,12 @@ const META = {
   "Planınız onaylandı",
   "Proje",
   "Raporlar",
+  "Risk",
   "Satın alma",
   "Sayfa açıldı",
   "Sayfa verisi",
   "Sistem yöneticisi",
+  "Size aksiyon atandı",
   "Size iş atandı",
   "Sonraki aksiyon",
   "Sonuç",
@@ -591,7 +629,6 @@ const META = {
   "Talebiniz karara bağlandı",
   "Talep",
   "Talep eden",
-  "Talep kararı",
   "Tamamlanan işler",
   "Tamamlandı",
   "Tamamlanmış, onayınızı bekleyen işler",

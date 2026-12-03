@@ -1775,4 +1775,183 @@ açık çubuk: plan · koyu çubuk: gerçekleşen · gri çizgi: ilk termin · k
 {} iş · <span style='color:{}'>{} geciken</span> &nbsp;·&nbsp; açık çubuk: plan · koyu çubuk: gerçekleşen · gri çizgi: ilk termin · kesikli kırmızı: gecikme · kırmızı dikey çizgi: bugün · çift tıklayınca iş açılır || {} tasks · <span style='color:{}'>{} overdue</span> &nbsp;·&nbsp; light bar: plan · dark bar: actual · grey line: first deadline · dashed red: delay · red vertical line: today · double-click opens the task
 Her iş bir satır: açık renkli çubuk planlanan, koyu çubuk gerçekleşen süredir. Termin revize edildiyse gri çizgi ilk termini gösterir. Kırmızı kesikli çizgi gecikmeyi, dikey çizgi bugünü gösterir. || One row per task: the light bar is the planned span, the dark bar the actual one. If the deadline was revised, a grey line marks the first deadline. The dashed red line is the delay, the vertical line today.
 İlk termin: {} || First deadline: {}
+Aksiyon (örn. Duruş tarihini üretimle teyit et) || Action (e.g. Confirm the stop date with production)
+Aksiyon yapıldı || Action done
+Aksiyon yok. || No actions.
+Aksiyonu doğrula || Verify the action
+Aksiyonu iptal et || Cancel the action
+Aksiyonu yalnız işin yöneticisi doğrular || Only the task's manager verifies the action
+Aksiyonu yalnız işin yöneticisi iptal eder || Only the task's manager cancels the action
+Aksiyonu yazın || Write the action
+Aksiyon kaydedildi || Action recorded
+Aksiyon gecikti || Action overdue
+Aksiyon ekle || Add an action
+Aksiyonun terminini girin || Enter the action's deadline
+Aksiyonlar || Actions
+Alternatif plan (isteğe bağlı) || Fallback plan (optional)
+Alternatif || Fallback
+Açık risk || Open risks
+Açık riskler · olasılık × etki · hücreye tıklayınca liste süzülür || Open risks · probability × impact · click a cell to filter the list
+Açık ve doğrulama bekleyen aksiyonlar; termini geçen kırmızı. Yapıldı / doğrulama iş kartının 'Risk ve aksiyon' sekmesinden. || Open actions and actions waiting for verification; overdue ones in red. Done / verify from the task card's 'Risks and actions' tab.
+Bağımlı açık işler, bugünden itibaren iş günüyle: bolluk = geç başlangıç − erken başlangıç; 0 kritik yoldur, eksi değer termine plana göre yetişilemeyeceğini gösterir. Tarihler kendiliğinden değiştirilmez. || Dependent open tasks, in work days from today: float = late start − early start; 0 is the critical path, a negative value means the deadline cannot be met as planned. Dates are never changed by themselves.
+Bağımlılık || Dependency
+Bağımlılık ekle || Add a dependency
+Bağımlılık eklendi || Dependency added
+Bağımlılık kaldırıldı || Dependency removed
+Bağımlılık yok. || No dependencies.
+Bağımlılıklar || Dependencies
+Bağımlılık bulunamadı || Dependency not found
+Bağımlılığı yalnız işin yöneticisi ekleyebilir || Only the task's manager can add a dependency
+Bağımlılığı yalnız işin yöneticisi kaldırabilir || Only the task's manager can remove a dependency
+Başlangıç → başlangıç || Start → start
+Başlangıç → bitiş || Start → finish
+Bitiş → başlangıç || Finish → start
+Bitiş → bitiş || Finish → finish
+Beklenen karar (örn. Revizyon mu, yeni parça mı?) || Decision needed (e.g. Overhaul or a new part?)
+Beklenen karar || Decision needed
+Beklenen kararı yazın || Write the decision that is needed
+Bir iş kendisine bağlanamaz || A task cannot depend on itself
+Bu aksiyonu yalnız sorumlusu veya işin yöneticisi tamamlayabilir || Only its owner or the task's manager can complete this action
+Bu bağımlılık bir döngü oluşturur (işler birbirini bekler); eklenmedi || This dependency would make a cycle (the tasks would wait for each other); not added
+Bu bağımlılık zaten var || This dependency already exists
+Bu iş, seçilen işe bağlıdır (ön koşul). Döngü oluşturan bağımlılık eklenmez; tarihler kendiliğinden değişmez. || This task depends on the chosen one (prerequisite). A dependency that makes a cycle is not added; dates do not change by themselves.
+Bu karar zaten verilmiş || This decision has already been made
+Bu kararı yalnız işin yöneticisi kaydedebilir || Only the task's manager can record this decision
+Bu işte değişiklik yetkiniz yok || You may not change this task
+Karar kaydı bulunamadı || Decision record not found
+Aksiyon bulunamadı || Action not found
+Risk bulunamadı || Risk not found
+Doğrula || Verify
+Doğrulandı || Verified
+Yapıldı || Done
+Durum ve önlem sonrası kalan risk || Status and the remaining risk after the measures
+Düzeltici / önleyici aksiyon: kim, neyi, ne zamana kadar yapacak. Sorumlusu 'Yapıldı' der, işin yöneticisi doğrular. Termini geçen aksiyon için sorumluya bildirim gider. || Corrective / preventive action: who does what by when. Its owner says 'Done', the task's manager verifies it. The owner is notified of an overdue action.
+Düzeltici / önleyici aksiyon: kim, neyi, ne zamana kadar yapacak. Yapılınca yönetici doğrular. || Corrective / preventive action: who does what by when. When done, the manager verifies it.
+En erken başlangıç || Earliest start
+En erken bitiş || Earliest finish
+Bolluk || Float
+Tahmini bitiş || Estimated finish
+Erken uyarı || Early warnings
+Erken uyarılar || Early warnings
+Erken uyarılar risk sinyalidir, kesin gecikme tahmini değildir. || Early warnings are risk signals, not a forecast of a delay.
+Gecikme / örtüşme (iş günü) || Lag / overlap (work days)
+Gecikme / örtüşme iş günü olarak yazılmalı || The lag / overlap must be in work days
+Gerekçe: neden bu olasılık ve etki (isteğe bağlı) || Reason: why this probability and impact (optional)
+Gerçekleşmeden önce riskler, düzeltici / önleyici aksiyonlar, bekleyen kararlar ve kritik yol || Risks before they happen, corrective / preventive actions, pending decisions and the critical path
+Gerçekleşti || Occurred
+Kapatıldı || Closed
+Kontrol altında || Under control
+Geçersiz aksiyon durumu || Invalid action status
+Geçersiz bağımlılık türü || Invalid dependency type
+Geçersiz risk durumu || Invalid risk status
+Haftalık toplantıda karar gerektiren işler ayrı gündemdir; hedef tarihi geçen kırmızı. || Tasks needing a decision are a separate item of the weekly meeting; those past their target date in red.
+Henüz gerçekleşmemiş olası bir olay. Seviye nitel matristen gelir (puan değildir); kritik riskte yöneticiye hemen bildirim gider. || A possible event that has not happened yet. The level comes from the qualitative matrix (not a score); a critical risk is reported to the manager at once.
+Henüz gerçekleşmemiş olası olaylar. Olasılık ve etki seçilir; seviye nitel matristen gelir (Düşük, Orta, Yüksek, Kritik — puan değildir). Matristeki hücreye tıklayınca liste süzülür. Kritik riskte yöneticiye hemen bildirim gider; kritik güvenlik riskinde İSG prosedürü beklenmeden uygulanır. || Possible events that have not happened yet. Probability and impact are chosen; the level comes from the qualitative matrix (Low, Medium, High, Critical — not a score). A click on a matrix cell filters the list. A critical risk is reported to the manager at once; for a critical safety risk the OHS procedure applies without waiting.
+Kalan olasılık || Remaining probability
+Kalan etki || Remaining impact
+— kalan risk değerlendirilmedi — || — remaining risk not assessed —
+Karar talebi || Decision request
+Karar talebi gönderildi || Decision request sent
+Karar talebi yok. || No decision requests.
+Kararı kaydet || Record the decision
+Karar kaydedildi || Decision recorded
+Karar bekleniyor || Decision waiting
+Kararlar || Decisions
+Verilen karar || The decision made
+Verilen kararı yazın || Write the decision made
+Kritik iş bekliyor veya başlamadı || A critical task is waiting or has not started
+Kritik yoldaki iş || Tasks on the critical path
+Kritik yol || Critical path
+Kritik risk || Critical risks
+Ne oldu / neden (gerçekleşti ve kapatıldı için zorunlu) || What happened / why (required for occurred and closed)
+Ne olduğunu kısaca yazın || Write briefly what happened
+Ne yapıldı / kanıt (isteğe bağlı) || What was done / proof (optional)
+Olasılık || Probability
+Seviye || Level
+Olasılık / etki || Probability / impact
+Olasılık \ Etki || Probability \ Impact
+Olasılık \\ Etki || Probability \\ Impact
+Plan başlangıcı ({}) geçti, başlanmadı || Plan start ({}) passed, not started
+Plan başlangıcı geçen, termini yaklaşıp açık aksiyonu olan, takibi geçen, iki kez revize edilen, ön koşulu bitmeyen işler ve bir kişide yığılan terminler. Sinyaldir, kesin gecikme tahmini değildir. || Tasks past their plan start, due soon with an open action, past their follow-up, revised twice, with an unfinished prerequisite, and deadlines piling up on one person. Signals, not a forecast of a delay.
+Risk (örn. Yedek parça tedarikinde gecikme) || Risk (e.g. Delay in the supply of a spare part)
+Risk bu işe ait değil || The risk does not belong to this task
+Risk güncellendi || Risk updated
+Risk kaydedildi || Risk recorded
+Risk kategorisini seçin || Choose the risk category
+Risk kaydı yok. || No risks recorded.
+Risk ve aksiyon || Risks and actions
+Risk ve aksiyon ({}) || Risks and actions ({})
+Riski güncelle || Update the risk
+Riskin tanımını yazın || Write what the risk is
+Risk ekle || Add a risk
+Riskler || Risks
+Risk matrisi || Risk matrix
+Seviye nitel matristen gelir (puan değildir). Kritik güvenlik riskinde matris beklenmeden İSG prosedürü uygulanır. || The level comes from the qualitative matrix (not a score). For a critical safety risk the OHS procedure applies without waiting for the matrix.
+Size aksiyon atandı || An action was assigned to you
+Termin yaklaştı ve açık aksiyon var || The deadline is near and an action is open
+Veri güvenliği || Data security
+İSG || OHS
+Üretim || Production
+Ekipman || Equipment
+Kalite || Quality
+Tedarik || Supply
+Personel / yetkinlik || Staff / competence
+Maliyet || Cost
+Çok az || Very little
+Az || Little
+Ciddi || Serious
+Çok ciddi || Very serious
+Çok düşük || Very low
+Çok yüksek || Very high
+Orta || Medium
+Yalnız açık aksiyon tamamlanır || Only an open action can be completed
+Yetkili (örn. Birim yöneticisi, Satın alma) || Authority (e.g. Unit manager, Purchasing)
+Yetkili || Authority
+Hedef || Target
+Hedef tarih || Target date
+Yön || Direction
+bekliyor (ön koşul) || waits for (prerequisite)
+bunu bekliyor || waits for this
+bitmedi || not finished
+hepsinde önlem var || all have a measure
+sinyal, kesin gecikme değil || a signal, not a certain delay
+tahmini bitiş {} || estimated finish {}
+yönetim kararı bekleniyor || waiting for a management decision
+{} açık aksiyon || {} open actions
+{} olasılık · {} etki · {} risk || {} probability · {} impact · {} risks
+{} seçin || Choose the {}
+{} · şu an {} || {} · now {}
+{}: önümüzdeki 7 günde {} termin || {}: {} deadlines in the next 7 days
+Ön koşul işi || Prerequisite task
+Ön koşul işi bitmedi: {} || Prerequisite not finished: {}
+Ön koşul işini seçin || Choose the prerequisite task
+Önce aksiyonun yapıldığı bildirilmeli || The action must be reported done first
+Önce bekleyen bir karar seçin || First choose a pending decision
+Önce bir aksiyon seçin || First choose an action
+Önce bir bağımlılık seçin || First choose a dependency
+Önce bir risk seçin || First choose a risk
+Önlem || Measure
+önlem yok || no measure
+{} riskte önlem yok || {} risks without a measure
+Önleyici aksiyon (örn. İkinci tedarikçiden teklif) || Preventive action (e.g. A quote from a second supplier)
+İş kartından eklenen bağımlılıklarla (ön koşul) bağlı açık işler, iş günüyle: bolluğu 0 olan işler kritik yoldadır; eksi bolluk termine plana göre yetişilemeyeceğini gösterir. Döngü oluşturan bağımlılık eklenmez, tarihler kendiliğinden değişmez. || Open tasks linked by the dependencies (prerequisites) added on the task card, in work days: tasks with 0 float are on the critical path; a negative float means the deadline cannot be met as planned. A dependency that makes a cycle is not added; dates do not change by themselves.
+İşin ilerlemesi için beklenen yönetim kararları; yönetici kararı kaydedene kadar açık kalır. || Management decisions a task waits for; open until the manager records the decision.
+İşin ilerlemesi için beklenen yönetim kararı; yönetici karar verene kadar açık kalır. || The management decision the task waits for; open until the manager decides.
+— bir riske bağlı değil — || — not linked to a risk —
+kritik seviyede || at critical level
+Geciken aksiyon || Overdue actions
+Bekleyen karar || Pending decisions
+Sinyal || Signal
+ · doğrulama bekliyor ||  · waiting for verification
+{} · doğrulama bekliyor || {} · waiting for verification
++{} iş günü || +{} work days
+Risk: {} || Risk: {}
+#{} {} · kritik risk: {} || #{} {} · critical risk: {}
+#{} {} · aksiyon: {} · termin {} || #{} {} · action: {} · deadline {}
+#{} {} · aksiyon gecikti: {} || #{} {} · action overdue: {}
+#{} {} · karar bekleniyor: {} || #{} {} · decision waiting: {}
+#{} {} · karar gecikti: {} || #{} {} · decision overdue: {}
+Termin {} kez revize edildi || Deadline revised {} times
+Seçilen kişi bulunamadı veya pasif || The chosen person was not found or is inactive
+Bağlanacak başka açık iş yok || There is no other open task to link
 """

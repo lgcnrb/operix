@@ -21,6 +21,19 @@ Newest first. "Schema N" means the database is upgraded to version N automatical
   time), missing planned ends get an editable suggestion, "Completed" rows without an end date come in as In
   progress, repeated rows are skipped, and importing the same file again creates no duplicates. An empty template
   with drop-down lists can be downloaded.
+- **Risks, actions, decisions and dependencies** (schema 5; the standard's stage 3):
+  - risk register on every task: category, probability and impact on the qualitative matrix (never a score),
+    prevention, fallback, follow-up, remaining risk, status (open, under control, occurred, closed); a critical risk
+    reaches the manager at once;
+  - corrective / preventive actions with owner and deadline, done by the owner and verified by a manager; overdue
+    actions are reminded;
+  - management decisions a task waits for, decided by its manager;
+  - dependencies (finish → start, start → start, finish → finish, start → finish, with a lag); cycles are refused,
+    dates never move by themselves; critical path with floats in work days;
+  - early warnings (plan start passed, deadline near with an open action, follow-up passed, revised twice, critical
+    task waiting, prerequisite not finished, deadlines piling up on one person);
+  - "Risk ve aksiyon" page (risk matrix, risks, actions, decisions, warnings, critical path) and a task-card tab,
+    on the desktop and on the web.
 - **Reports, dashboard and data quality** (the standard's stage 2):
   - one report engine for the desktop, the web and Excel: per unit / line / machine / person / category (open by
     state, completion, first-deadline success, given time, time to finish), plan versus actual, the delay and action

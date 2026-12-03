@@ -15,7 +15,7 @@ def test_admin_chooses_pages_and_menus_follow(tmp_path):
         auth.create_user(s, "ali", "Ali", "DEPT_MANAGER", "parola1234")
         uid = s.scalar(select(User.id).where(User.username == "ali"))
         u = auth.user_dict(s.get(User, uid))
-        assert pages_for(u) == ["home", "dashboard", "tasks", "calendar", "reports", "picklists"]     # role default
+        assert pages_for(u) == ["home", "dashboard", "tasks", "calendar", "risks", "reports", "picklists"]   # role default
         with authz.acting("ADMIN", "admin"):
             auth.set_user_pages(s, uid, ["tasks", "picklists", "users"], "admin")   # users: role may not → dropped
         u = auth.user_dict(s.get(User, uid))
@@ -29,7 +29,7 @@ def test_admin_chooses_pages_and_menus_follow(tmp_path):
 
 
 def test_staff_menu_is_short():
-    assert pages_for({"role": "STAFF", "pages": None}) == ["home", "tasks", "calendar"]   # no management dashboard
+    assert pages_for({"role": "STAFF", "pages": None}) == ["home", "tasks", "calendar", "risks"]   # no management dashboard
     assert start_page({"role": "STAFF", "pages": None}) == "home"
     assert start_page({"role": "DEPT_MANAGER", "pages": None}) == "home"
     assert start_page({"role": "MANAGEMENT", "pages": None}) == "dashboard"

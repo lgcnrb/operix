@@ -75,6 +75,19 @@ HELP: dict[str, tuple[str, list[tuple[str, str]]]] = {
          "sorumlu seçerek daraltın."),
         ("İşi açmak", "Çubuğa veya iş adına çift tıklayınca iş kartı açılır."),
     ]),
+    "RisksPage": ("Risk ve aksiyon", [
+        ("Riskler", "Henüz gerçekleşmemiş olası olaylar. Olasılık ve etki seçilir; seviye nitel matristen gelir "
+         "(Düşük, Orta, Yüksek, Kritik — puan değildir). Matristeki hücreye tıklayınca liste süzülür. Kritik riskte "
+         "yöneticiye hemen bildirim gider; kritik güvenlik riskinde İSG prosedürü beklenmeden uygulanır."),
+        ("Aksiyonlar", "Düzeltici / önleyici aksiyon: kim, neyi, ne zamana kadar yapacak. Sorumlusu 'Yapıldı' der, "
+         "işin yöneticisi doğrular. Termini geçen aksiyon için sorumluya bildirim gider."),
+        ("Kararlar", "İşin ilerlemesi için beklenen yönetim kararları; yönetici kararı kaydedene kadar açık kalır."),
+        ("Erken uyarılar", "Plan başlangıcı geçen, termini yaklaşıp açık aksiyonu olan, takibi geçen, iki kez revize "
+         "edilen, ön koşulu bitmeyen işler ve bir kişide yığılan terminler. Sinyaldir, kesin gecikme tahmini değildir."),
+        ("Kritik yol", "İş kartından eklenen bağımlılıklarla (ön koşul) bağlı açık işler, iş günüyle: bolluğu 0 olan "
+         "işler kritik yoldadır; eksi bolluk termine plana göre yetişilemeyeceğini gösterir. Döngü oluşturan bağımlılık "
+         "eklenmez, tarihler kendiliğinden değişmez."),
+    ]),
     "ReportsPage": ("Raporlar", [
         ("Birim ve personel", "Her birim / kişi için toplam, tamamlanan, açık (başlanmamış, devam eden, bekleyen, "
          "geciken), yüksek / kritik açık iş; tamamlanma ve ilk termin başarısı, ortalama verilen termin ve "

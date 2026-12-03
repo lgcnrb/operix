@@ -796,3 +796,97 @@ def test_dashboard_periods_and_previous_period(org):
         assert analytics.dashboard(s, u["admin"], "all")["tiles"]["done"]["prev"] is None
         mine = analytics.dashboard(s, u["admin"], "month", owner_id=u["ayse"]["id"])
         assert mine["tiles"]["open"]["n"] == 1
+
+
+# ---------------------------------------------------------------- stage 3: risks, actions, decisions, dependencies
+def test_risk_levels_follow_the_qualitative_matrix_and_risks_stay(org):
+    from operix.services import risks
+    assert risks.level(5, 1) == "Orta" and risks.level(4, 4) == "Kritik" and risks.level(1, 5) == "Yüksek"
+    assert risks.level(1, 1) == "Düşük" and risks.level(None, 3) is None
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        tid = _new(s, u["mudur"], u["ali"])
+        with pytest.raises(tasks.TaskError, match="kategorisini"):
+            risks.add_risk(s, u["ali"], tid, "Parça gecikebilir", "XX", 3, 3)
+        rid = risks.add_risk(s, u["ali"], tid, "Parça gecikebilir", "SUPPLY", 5, 4, prevention="İkinci tedarikçi")
+        assert "RISK" in [n["kind"] for n in tasks.notifications(s, u["mudur"])]      # critical: at once
+        with pytest.raises(tasks.TaskError, match="Ne olduğunu"):
+            risks.update_risk(s, u["ali"], rid, status="OCCURRED")
+        risks.update_risk(s, u["ali"], rid, status="CONTROLLED", residual_probability=2, residual_impact=3)
+        d = risks.task_data(s, u["ali"], tid)["risks"][0]
+        assert d["level"] == "Kritik" and d["residual"] == "Orta" and d["status_label"] == "Kontrol altında"
+        assert any(h["field"] == "risk" for h in tasks.get_task(s, u["ali"], tid)["history"])
+        with pytest.raises(tasks.TaskError):
+            risks.add_risk(s, u["emre"], tid, "Başkasının işi", "SUPPLY", 3, 3)  # cannot see / work on it
+    from operix.errors import DataGuardError
+    with pytest.raises(DataGuardError, match="Risk kaydı silinemez"):
+        with session_scope(eng) as s:
+            s.delete(s.get(risks.TaskRisk, rid))
+
+
+def test_actions_are_done_then_verified_and_decisions_by_the_manager(org):
+    from operix.services import risks
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        tid = _new(s, u["mudur"], u["ali"])
+        with pytest.raises(tasks.TaskError, match="terminini"):
+            risks.add_action(s, u["ali"], tid, "Teklif al", u["ali"]["id"], None)
+        aid = risks.add_action(s, u["mudur"], tid, "Teklif al", u["ali"]["id"], TODAY - timedelta(days=1))
+        assert "ACTION" in [n["kind"] for n in tasks.notifications(s, u["ali"])]
+        assert tasks.reminders(s) >= 1 and "ACTION_LATE" in [n["kind"] for n in tasks.notifications(s, u["ali"])]
+        with pytest.raises(tasks.TaskError, match="yapıldığı"):
+            risks.set_action(s, u["mudur"], aid, "VERIFIED")
+        risks.set_action(s, u["ali"], aid, "DONE", "Teklif geldi")
+        with pytest.raises(tasks.TaskError, match="doğrular"):
+            risks.set_action(s, u["ali"], aid, "VERIFIED")
+        risks.set_action(s, u["mudur"], aid, "VERIFIED")
+        did = risks.ask_decision(s, u["ali"], tid, "Revizyon mu, yeni parça mı?", "Birim yöneticisi")
+        with pytest.raises(tasks.TaskError, match="yöneticisi"):
+            risks.decide(s, u["ali"], did, "Yeni parça")
+        risks.decide(s, u["mudur"], did, "Yeni parça alınacak")
+        d = risks.task_data(s, u["ali"], tid)
+        assert d["actions"][0]["status"] == "VERIFIED" and d["decisions"][0]["status"] == "DECIDED"
+
+
+def test_dependencies_refuse_cycles_and_the_critical_path_has_floats(org):
+    from operix.services import risks
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        a = _new(s, u["mudur"], u["ali"], start=0, end=4, title="Çizim")
+        b = _new(s, u["mudur"], u["ali"], start=0, end=10, title="Satın alma")
+        c = _new(s, u["mudur"], u["ayse"], start=0, end=2, title="Alan hazırlığı")
+        z = _new(s, u["mudur"], u["ayse"], start=0, end=20, title="Montaj")
+        risks.link(s, u["mudur"], a, b)
+        risks.link(s, u["mudur"], b, z)
+        risks.link(s, u["mudur"], c, z)
+        with pytest.raises(tasks.TaskError, match="döngü"):
+            risks.link(s, u["mudur"], z, a)                                    # A → B → Z → A
+        with pytest.raises(tasks.TaskError, match="kendisine"):
+            risks.link(s, u["mudur"], a, a)
+        with pytest.raises(tasks.TaskError, match="yöneticisi"):
+            risks.link(s, u["ali"], a, b)                                      # staff: not the manager
+        cp = {r["id"]: r for r in risks.critical_path(s, u["admin"])["rows"]}
+        assert cp[a]["critical"] and cp[b]["critical"] and cp[z]["critical"] and not cp[c]["critical"]
+        assert cp[c]["float"] > 0 and cp[b]["es"] == cp[a]["ef"]
+        d = risks.task_data(s, u["mudur"], z)
+        assert {p["task_id"] for p in d["before"]} == {b, c} and all(p["blocking"] for p in d["before"])
+        link_id = d["before"][0]["id"]
+        risks.unlink(s, u["mudur"], link_id)
+        assert any(h["field"] == "unlink" for h in tasks.get_task(s, u["mudur"], z)["history"])
+
+
+def test_early_warnings_and_the_overview(org):
+    from operix.services import risks
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        late_start = _new(s, u["mudur"], u["ali"], start=-2, end=5, title="Başlamadı")
+        crit = _new(s, u["mudur"], u["ayse"], start=1, end=9, priority="CRITICAL", title="Kritik bekleyen")
+        rev = _new(s, u["mudur"], u["ali"], start=0, end=6, title="Revize")
+        for n in (8, 12):
+            tasks.update_task(s, u["mudur"], rev, plan_end=TODAY + timedelta(days=n), reason="Kapsam")
+        risks.add_risk(s, u["mudur"], crit, "Duruş kayabilir", "PRODUCTION", 4, 4)
+        o = risks.overview(s, u["mudur"])
+        codes = {(w["code"], w["task_id"]) for w in o["warnings"]}
+        assert {("W1", late_start), ("W4", rev), ("W5", crit)} <= codes
+        assert o["counts"]["critical"] == 1 and o["counts"]["no_action"] == 1 and sum(map(sum, o["matrix"])) == 1
+        assert risks.overview(s, u["emre"])["risks"] == []                      # another unit: nothing visible

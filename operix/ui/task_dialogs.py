@@ -658,6 +658,9 @@ class TaskDialog(QDialog):
         self.hist = make_table(["Zaman", "Kullanıcı", "Değişiklik", "Eski", "Yeni"], stretch=[4], keep=[0],
                                sort=(0, Qt.SortOrder.DescendingOrder))
         self.tabs.addTab(self.hist, "Geçmiş")
+        from .risk_pane import RiskPane                 # risks, actions, decisions, dependencies (before the history)
+        self.risk_pane = RiskPane(self)
+        self.tabs.insertTab(5, self.risk_pane, "Risk ve aksiyon")
         # actions: they wrap onto a second line in a narrow window
         bottom = QHBoxLayout()
         self.act_host = flow_host(8)
@@ -744,6 +747,12 @@ class TaskDialog(QDialog):
         self.f_add.setEnabled(can["attach"])
         self.f_remove.setEnabled(can["attach"] or can["edit"])
         self._fill_actions(can)
+        self.risk_pane.reload()
+        rd = self.risk_pane.data
+        open_risks = sum(r["status"] in ("OPEN", "CONTROLLED") for r in rd["risks"])
+        open_acts = sum(a["status"] == "OPEN" for a in rd["actions"])
+        self.tabs.setTabText(5, f"Risk ve aksiyon ({open_risks + open_acts})" if open_risks + open_acts
+                             else "Risk ve aksiyon")
 
     def _fill_info(self, t: dict):
         while self.info.count():

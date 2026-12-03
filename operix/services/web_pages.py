@@ -335,6 +335,87 @@ def task_decide(s, user, p):
     return {"text": "Talep onaylandı" if ok else "Talep reddedildi"}
 
 
+# ---------------------------------------------------------------- risks, actions, decisions, dependencies
+@read("risks")
+def risks_overview(s, user, p):
+    from . import risks
+    d = risks.overview(s, user)
+    d["critical"] = {"rows": d["critical"]["rows"], "end": d["critical"]["end"]}
+    return d
+
+
+@read("task_risks")
+def task_risks(s, user, p):
+    from . import risks
+    d = risks.task_data(s, user, _i(p, "id"))
+    d.update(categories=list(risks.CATEGORIES.items()), probability=list(risks.PROBABILITY.items()),
+             impact=list(risks.IMPACT.items()), statuses=list(risks.RISK_STATUS.items()),
+             kinds=list(risks.LINK_KINDS.items()))
+    return d
+
+
+@write("risk_add")
+def risk_add(s, user, p):
+    from . import risks
+    risks.add_risk(s, user, _i(p, "id"), str(p.get("title", "")), str(p.get("category", "")), p.get("probability"),
+                   p.get("impact"), str(p.get("rationale", "")), _oi(p, "owner_id"), str(p.get("prevention", "")),
+                   str(p.get("fallback", "")), follow_up=_d(p, "follow_up"))
+    return {"text": "Risk kaydedildi"}
+
+
+@write("risk_update")
+def risk_update(s, user, p):
+    from . import risks
+    rp, ri = p.get("residual_probability") or None, p.get("residual_impact") or None
+    risks.update_risk(s, user, _i(p, "risk_id"), status=p.get("status") or None, residual_probability=rp,
+                      residual_impact=ri, note=str(p.get("note", "")))
+    return {"text": "Risk güncellendi"}
+
+
+@write("action_add")
+def action_add(s, user, p):
+    from . import risks
+    risks.add_action(s, user, _i(p, "id"), str(p.get("text", "")), _oi(p, "owner_id"), _d(p, "due"),
+                     _oi(p, "risk_id"))
+    return {"text": "Aksiyon kaydedildi"}
+
+
+@write("action_set")
+def action_set(s, user, p):
+    from . import risks
+    risks.set_action(s, user, _i(p, "action_id"), str(p.get("status", "")), str(p.get("note", "")))
+    return {"text": risks.ACTION_STATUS.get(str(p.get("status", "")), "")}
+
+
+@write("decision_ask")
+def decision_ask(s, user, p):
+    from . import risks
+    risks.ask_decision(s, user, _i(p, "id"), str(p.get("question", "")), str(p.get("authority", "")),
+                       _d(p, "target"))
+    return {"text": "Karar talebi gönderildi"}
+
+
+@write("decision_set")
+def decision_set(s, user, p):
+    from . import risks
+    risks.decide(s, user, _i(p, "decision_id"), str(p.get("decision", "")))
+    return {"text": "Karar kaydedildi"}
+
+
+@write("link_add")
+def link_add(s, user, p):
+    from . import risks
+    risks.link(s, user, _i(p, "before_id"), _i(p, "id"), str(p.get("kind") or "FS"), p.get("lag") or 0)
+    return {"text": "Bağımlılık eklendi"}
+
+
+@write("link_remove")
+def link_remove(s, user, p):
+    from . import risks
+    risks.unlink(s, user, _i(p, "link_id"))
+    return {"text": "Bağımlılık kaldırıldı"}
+
+
 @write("task_complete")
 def task_complete(s, user, p):
     delay = None

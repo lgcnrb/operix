@@ -79,14 +79,17 @@ FIELD_LABELS = {
     "imported": "Excel'den aktarıldı", "machine": "Makine / ekipman", "requester": "Talep eden",
     "next_action": "Sonraki aksiyon", "follow_up": "Takip tarihi", "needs_approval": "Kapanış onayı",
     "plan_ok": "Plan onaylandı", "hold": "Bekletildi", "suspend": "Askıya alındı", "resume": "Devam ettirildi",
-    "delay": "Gecikme kaydı", "request": "Talep", "decision": "Talep kararı", "result": "Sonuç",
+    "delay": "Gecikme kaydı", "request": "Talep", "decision": "Karar", "result": "Sonuç",
+    "risk": "Risk", "action": "Aksiyon", "decision_ask": "Karar talebi", "link": "Bağımlılık eklendi",
+    "unlink": "Bağımlılık kaldırıldı",
 }
 NOTIFY_LABELS = {"ASSIGNED": "Size iş atandı", "DUE_SOON": "Termin yaklaşıyor", "OVERDUE": "İş gecikti",
                  "APPROVAL": "Onay bekleyen iş", "APPROVED": "İşiniz onaylandı", "RETURNED": "İşiniz geri gönderildi",
                  "CANCELLED": "İş iptal edildi", "PLAN": "Plan onayı bekleyen iş", "PLAN_OK": "Planınız onaylandı",
                  "HOLD": "İş beklemeye alındı", "SUSPENDED": "İş askıya alındı", "REQUEST": "Karar bekleyen talep",
                  "DECIDED": "Talebiniz karara bağlandı", "ESCALATE": "Gecikme uyarısı (yönetici)",
-                 "NO_REASON": "Gecikme nedeni eksik", "FOLLOW_UP": "Takip tarihi geçti"}
+                 "NO_REASON": "Gecikme nedeni eksik", "FOLLOW_UP": "Takip tarihi geçti", "RISK": "Kritik risk",
+                 "ACTION": "Size aksiyon atandı", "ACTION_LATE": "Aksiyon gecikti", "DECISION": "Karar bekleniyor"}
 DUE_SOON_DAYS = 3                              # default of the "due_soon_days" setting
 TITLE_MAX, TEXT_MAX = 160, 4000
 FILE_MAX_MB = 25
@@ -1340,7 +1343,8 @@ def reminders(s: Session, on: date | None = None) -> int:
             for uid in {t.owner_id, d.action_owner_id if d else None}:
                 n += notify(s, uid, t, "FOLLOW_UP", f"#{t.id} {t.title} · takip tarihi {_txt(t.follow_up)} geçti",
                             f"follow|{t.id}|{t.follow_up}")
-    return n
+    from . import risks                           # actions and decisions past their dates
+    return n + risks.reminders(s, on)
 
 
 def _int_setting(s: Session, key: str, default: int) -> int:
