@@ -15,7 +15,7 @@ from . import quality, tasks
 
 REPORTS = [("department", "Birim"), ("place", "Hat / bölge"), ("machine", "Makine / ekipman"), ("owner", "Personel"),
            ("category", "Kategori"), ("variance", "Plan / gerçek süre"), ("delays", "Gecikmeler"),
-           ("pareto", "Gecikme nedenleri"), ("flow", "Akış ve darboğaz"), ("closing", "Kapanış kalitesi"),
+           ("pareto", "Gecikme nedenleri"), ("slips", "Geç başlama ve hedefler"), ("flow", "Akış ve darboğaz"), ("closing", "Kapanış kalitesi"),
            ("quality", "Veri kalitesi")]
 GROUPS = ("department", "place", "machine", "owner", "category")
 FORMULA_VERSION = "1.0"           # raise when a definition of a figure changes (saved versions keep theirs)
@@ -60,6 +60,8 @@ def build(s: Session, who: dict, key: str) -> dict:
         out.update(_delays(s, rows))
     elif key == "pareto":
         out.update(_pareto(s, rows))
+    elif key == "slips":
+        out.update(_slips(s, rows))
     elif key == "flow":
         out.update(_flow(s, rows))
     elif key == "closing":
@@ -103,10 +105,42 @@ def _variance(rows) -> dict:
 
 
 def _latest_delays(s: Session) -> dict[int, TaskDelay]:
+    """The latest reason of each task's missed deadline (late starts and missed targets are reported apart)."""
     out = {}
-    for d in s.scalars(select(TaskDelay).order_by(TaskDelay.id)):
+    for d in s.scalars(select(TaskDelay).where(TaskDelay.stage.in_(tasks.DEADLINE_STAGES)).order_by(TaskDelay.id)):
         out[d.task_id] = d
     return out
+
+
+def _slips(s, rows) -> dict:
+    """Late starts and missed follow-up targets with their reasons (the standard's §7: every slip is explained)."""
+    v = tasks.View(s)
+    by_id = {r["id"]: r for r in rows}
+    out = []
+    for d in s.scalars(select(TaskDelay).where(TaskDelay.stage.in_(("START", "TARGET")))
+                       .order_by(TaskDelay.id.desc())):
+        r = by_id.get(d.task_id)
+        if r is None:
+            continue
+        days = v.cal.between(d.due_at_record, d.ts.date()) if d.due_at_record else None
+        out.append({"key": d.id, "task": r["id"], "cells": [
+            cell(f"#{r['id']}", r["id"]), cell(r["title"]), cell(r["owner"] or "—"),
+            cell(tasks.DELAY_STAGES[d.stage], tone="warning", bold=True), cell(fmt.day(d.due_at_record), d.due_at_record),
+            cell(fmt.day(d.ts.date()), d.ts.date()), _num(days),
+            cell(f"{d.reason} · {tasks.DELAY_REASONS.get(d.reason, d.reason)}"), cell(d.note)]})
+    missing = [r for r in rows if r.get("target_missing")]
+    for r in missing:
+        out.append({"key": f"m{r['id']}", "task": r["id"], "cells": [
+            cell(f"#{r['id']}", r["id"]), cell(r["title"]), cell(r["owner"] or "—"),
+            cell("Takip hedefi kaçtı", tone="danger", bold=True), cell(fmt.day(r["follow_up"]), r["follow_up"]),
+            cell("—"), _num(v.cal.between(r["follow_up"], v.on)), cell("Neden girilmedi", tone="danger"), cell("")]})
+    heads = ["No", "İş tanımı", "Sorumlu", "Ne kaçtı", "Hedef tarih", "Kayıt", "Gecikme (iş günü)", "Neden",
+             "Açıklama"]
+    starts = sum(1 for d in out if d["cells"][3]["t"] == "Geç başlama")
+    return {"heads": [{"t": h, "n": h.startswith("Gecikme")} for h in heads], "rows": out,
+            "note": f"{starts} geç başlama, {len(out) - starts - len(missing)} kaçan takip hedefi kayıtlı; "
+                    f"{len(missing)} işte takip tarihi geçti ve neden henüz girilmedi. Geç başlayan iş, başlatılırken; "
+                    f"takip tarihi ya da termin geçen iş, güncellenirken nedenini ister."}
 
 
 def _delays(s, rows) -> dict:

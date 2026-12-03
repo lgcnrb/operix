@@ -56,7 +56,7 @@ full analysis) · ⬜ not yet.
 | 31–33 | Early / on time / late | 🟡 | `facts.on_time` and `late_first`; early and exactly-on-time are not split |
 | 34 | First-deadline success | ✅ | `rep:*` "İlk termin başarısı"; dash "on time rate" |
 | 35 | Revised-deadline success | 🟡 | `rep:delays` "Güncel aşım" (against T1) |
-| 36 | Start delay | 🟡 | `quality` Q05, `risks` W1; `rep:flow` stage "Başlama" |
+| 36 | Start delay | ✅ | a late start needs its reason; `rep:slips` (late starts and missed targets); `rep:flow` |
 | 37 | Open task ageing | 🟡 | `facts.age_days`; no age-band report yet |
 | 38 | Deadline revisions | 🟡 | every change is in the history with its reason; `risks` W4 counts revisions |
 | 39 | Deadline extension (T1 − T0) | 🟡 | `rep:delays` shows first and current deadline side by side |
@@ -151,8 +151,8 @@ full analysis) · ⬜ not yet.
 
 | Status | Count |
 |---|--:|
-| ✅ implemented | 61 |
-| 🟡 partly | 36 |
+| ✅ implemented | 62 |
+| 🟡 partly | 35 |
 | ⬜ not yet | 3 |
 
 The ⬜ items and several 🟡 items need data the system does not collect yet (milestones, planned / breakdown nature,

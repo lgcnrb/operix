@@ -284,3 +284,25 @@ def test_schema_5_database_gets_support_and_report_versions(tmp_path, monkeypatc
     init_db(eng)
     assert db.schema_version(eng) == db.SCHEMA_VERSION and db.missing_columns(eng) == [] and health_check(eng) == []
     eng.dispose()
+
+
+def test_schema_6_delay_records_get_their_stage(tmp_path, monkeypatch):
+    """Old delay records were about the deadline: they become DUE, and the guard holds the new column too."""
+    monkeypatch.setattr(db, "DATA_DIR", tmp_path)
+    eng = make_engine(f"sqlite:///{tmp_path / 'v6.db'}")
+    init_db(eng)
+    with eng.begin() as c:
+        c.exec_driver_sql("INSERT INTO task (title, status, priority, progress, created_by, created_at, updated_at) "
+                          "VALUES ('Eski iş', 'IN_PROGRESS', 'NORMAL', 0, 'x', '2026-01-01', '2026-01-01')")
+        c.exec_driver_sql("DROP TRIGGER trg_task_delay_fixed")
+        c.exec_driver_sql("ALTER TABLE task_delay DROP COLUMN stage")
+        c.exec_driver_sql("INSERT INTO task_delay (task_id, ts, username, reason, note, source_kind, source, impact, "
+                          "action) VALUES (1, '2026-01-02', 'x', 'G01', 'Parça yok', '', '', '', '')")
+        c.exec_driver_sql("PRAGMA user_version = 6")
+    init_db(eng)
+    assert db.schema_version(eng) == db.SCHEMA_VERSION and db.missing_columns(eng) == [] and health_check(eng) == []
+    with eng.begin() as c:
+        assert c.exec_driver_sql("SELECT stage FROM task_delay").scalar() == "DUE"
+    with pytest.raises(Exception, match="değiştirilemez"), eng.begin() as c:
+        c.exec_driver_sql("UPDATE task_delay SET stage = 'START'")
+    eng.dispose()

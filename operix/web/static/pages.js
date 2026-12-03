@@ -59,7 +59,10 @@ Object.assign(L, {
   noVersions: "Kayıtlı sürüm yok.", formulaV: "formül sürümü", nRowsWd: "süreler iş günü · {n} satır", rKindR: "Rapor", rows2: "Satır",
   rFlow: "Akış ve darboğaz", rClosing: "Kapanış kalitesi", cfdT: "Kümülatif akış", cfdSub: "Hafta sonlarında durumlara göre iş sayısı (son 12 hafta)",
   rMachine: "Makine / ekipman", rDelays: "Gecikmeler", rPareto: "Gecikme nedenleri", rQuality: "Veri kalitesi",
-  paretoSub: "Geciken iş sayısına göre, en çok görülen önce", qComplete: "eksiksizlik: dolu zorunlu alanlar",
+  paretoSub: "Geciken iş sayısına göre, en çok görülen önce", rSlips: "Geç başlama ve hedefler", qSlipWhy: "Ne oldu, neden kaydı (zorunlu)", qLateStart: "Plan başlangıcı {d} idi: geç başlamanın nedenini girin.",
+  qLateStartUpd: "Plan başlangıcı geçti: ilerleme girince iş başlar, geç başlamanın nedenini girin.",
+  qTargetMissed: "Takip tarihi ({d}) geçti: nedenini girin", qDueMissed: "Termin ({d}) geçti: nedenini, sıradaki adımı ve takip tarihini girin",
+  needNextFollow: "Termin geçti: sıradaki adımı ve takip tarihini girin", qComplete: "eksiksizlik: dolu zorunlu alanlar",
   qValid: "geçerlilik: bulgusuz işler", qChecked: "bulgulu iş · {n} iş denetlendi", qFindings: "bulgu (bir işte birden çok olabilir)",
   kOnTime: "İlk termin başarısı", kLateSum: "Toplam gecikme", kVar: "Ortalama sapma", inFinished: "biten işler içinde",
   nowLate: "{n} iş şu an gecikmede", varSub: "gerçek − plan (biten işler)", noVar: "biten ve planı olan iş yok",
@@ -678,7 +681,7 @@ async function taskCard(id) {
     } else if (tab === "delays") {
       pane = h("div", { class: "col" }, h("b", { text: t("delayRecs") }),
         x.delays.length ? table([{ t: t("time") }, { t: t("dReason") }, { t: t("dNote"), wrap: 1 }, { t: t("dSource") }, { t: t("dAction"), wrap: 1 }, { t: t("dFollow") }, { t: t("dState") }],
-          x.delays.map(r => ({ key: r.id, cells: [{ t: dt(r.ts), v: r.ts }, `${r.reason} · ${tr(r.reason_label)}`, r.note,
+          x.delays.map(r => ({ key: r.id, cells: [{ t: dt(r.ts), v: r.ts }, `${tr(r.stage_label)} · ${r.reason} ${tr(r.reason_label)}`, r.note,
             [tr(r.source_kind_label), r.source].filter(Boolean).join(" · "), [r.action, r.action_owner].filter(Boolean).join(" · "), day(r.follow_up),
             { node: pill(r.resolved_at ? t("resolved") : t("openW"), r.resolved_at ? "" : "warning"), v: r.resolved_at ? 1 : 0 }] })), { sort: 0, desc: 1 }).el
           : h("div", { class: "muted", text: t("noDelays") }),
@@ -728,15 +731,44 @@ async function taskCard(id) {
     add("approve_plan", "aPlanOk", "check-square", "primary", async () => { const v = await actionDialog(t("aPlanOk"), t("qPlanOk"), { note: t("qApproveNote"), ok: t("aApprove") });
       if (v) await run("task_plan_ok", { note: v.note }); });
     add("edit", "aEdit", "edit", "", async () => { d.close(); await taskForm(x); });
-    add("start", "aStart", "play", "", async () => { const v = await actionDialog(t("aStart"), t("qStart"), { date: today, dateLabel: t("qStartDate"), ok: t("aStart") });
-      if (v) await run("task_start", { date: v.date }); });
+    // a slip (late start, missed follow-up target, missed deadline) needs its reason: the rows show only then
+    const lateRows = () => {
+      const reason = sel(opt.reasons.map(r => [r.key, `${r.key} · ${tr(r.label)}`])), why = area(t("qSlipWhy"), 2);
+      const hint = h("p", { class: "tone-danger small" });
+      const show = text => {
+        for (const el of [reason, why, hint]) {
+          el.hidden = !text;
+          const lb = el.previousElementSibling;
+          if (lb && lb.tagName === "LABEL") lb.hidden = !text;
+        }
+        hint.textContent = text || "";
+      };
+      return { rows: [["hint", "", hint], ["late_reason", t("dReason"), reason], ["late_note", t("dNote"), why]], show, on: () => !hint.hidden };
+    };
+    add("start", "aStart", "play", "", async () => {
+      const date = inp("date", today, { max: today }), lr = lateRows();
+      const check = () => lr.show(x.plan_start && date.value > x.plan_start ? fill("qLateStart", { d: day(x.plan_start) }) : "");
+      date.addEventListener("change", check); setTimeout(check, 0);
+      const v = await formDialog(t("aStart"), t("qStart"), [["date", t("qStartDate"), date], ...lr.rows], t("aStart"),
+        { check: v => lr.on() && !longEnough(v.late_note) ? t("needReason") : null });
+      if (v) await run("task_start", { date: v.date, ...(lr.on() ? { late_reason: v.late_reason, late_note: v.late_note } : {}) });
+    });
     add("progress", "aUpdate", "activity", "", async () => {
       const range = inp("range", x.progress, { min: 0, max: 100, step: 5 }), pv = h("b", { text: "%" + x.progress });
       range.addEventListener("input", () => (pv.textContent = "%" + range.value));
-      const next = inp("text", x.next_action || "", { maxlength: 200, placeholder: t("qNext") }), fu = inp("date", x.follow_up || "", { min: today });
+      const missed = x.target_missing || x.delay_missing;
+      const fuDefault = x.follow_up && x.follow_up >= today ? x.follow_up : missed ? later(2) : (x.follow_up || "");
+      const next = inp("text", x.next_action || "", { maxlength: 200, placeholder: t("qNext") }), fu = inp("date", fuDefault, { min: today });
+      const lr = lateRows();
+      const parts = [x.target_missing ? fill("qTargetMissed", { d: day(x.follow_up) }) : "", x.delay_missing ? fill("qDueMissed", { d: day(x.plan_end) }) : ""].filter(Boolean);
+      const startLate = x.status === "PLANNED" && x.plan_start && x.plan_start < today;
+      setTimeout(() => lr.show(parts.length ? parts.join(" · ") : startLate ? t("qLateStartUpd") : ""), 0);
       const v = await formDialog(t("aUpdate"), t("qUpdate"), [["progress", t("aProgress"), range], ["", "", pv], ["note", t("note"), area(t("qProgressNote"))],
-        ["next_action", t("iNext"), next], ["follow_up", t("iFollow"), fu]], t("save"));
-      if (v) await run("task_progress", { progress: Number(v.progress), note: v.note, next_action: v.next_action, follow_up: v.follow_up });
+        ["next_action", t("iNext"), next], ["follow_up", t("iFollow"), fu], ...lr.rows], t("save"),
+        { check: v => lr.on() && !longEnough(v.late_note) ? t("needReason")
+          : x.delay_missing && (!longEnough(v.next_action) || !v.follow_up) ? t("needNextFollow") : null });
+      if (v) await run("task_progress", { progress: Number(v.progress), note: v.note, next_action: v.next_action, follow_up: v.follow_up,
+        ...(lr.on() ? { late_reason: v.late_reason, late_note: v.late_note } : {}) });
     });
     add("hold", "aHold", "clock", "", async () => {
       const v = await formDialog(t("aHold"), t("qHold"), [["note", t("reason"), inp("text", "", { maxlength: 200, placeholder: t("qHoldReason") })],
@@ -784,7 +816,7 @@ async function taskCard(id) {
       const date = inp("date", today, { max: today, min: x.actual_start || null });
       const reason = sel(opt.reasons.map(r => [r.key, `${r.key} · ${tr(r.label)}`])), why = area(t("qLateWhy"), 2);
       const lateHint = h("p", { class: "tone-danger small" });
-      const late = () => !!(x.first_due && date.value > x.first_due && !x.delays.length);
+      const late = () => !!(x.first_due && date.value > x.first_due && !x.delays.some(r => r.stage === "DUE" || r.stage === "FINISH"));
       const showLate = () => {                         // the delay rows (and their labels) only when it ends late
         const on = late();
         for (const el of [reason, why, lateHint]) {
@@ -1044,7 +1076,7 @@ ROUTES.calendar = async root => {
 // ================================================================ Reports
 ROUTES.reports = async (root, key = "department") => {
   const KEYS = [["department", t("rDept")], ["place", t("rPlace")], ["machine", t("rMachine")], ["owner", t("rOwner")], ["category", t("rCat")],
-    ["variance", t("rVar")], ["delays", t("rDelays")], ["pareto", t("rPareto")], ["flow", t("rFlow")], ["closing", t("rClosing")], ["quality", t("rQuality")]];
+    ["variance", t("rVar")], ["delays", t("rDelays")], ["pareto", t("rPareto")], ["slips", t("rSlips")], ["flow", t("rFlow")], ["closing", t("rClosing")], ["quality", t("rQuality")]];
   if (!KEYS.some(([k]) => k === key)) key = "department";
   header(root, "reports", [linkBtn(t("excel"), "download", "/api/x/report?key=" + key), linkBtn("CSV", "file", "/api/x/report?fmt=csv&key=" + key),
     linkBtn("PDF", "file", "/api/x/report?fmt=pdf&key=" + key),

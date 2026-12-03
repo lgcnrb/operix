@@ -21,6 +21,12 @@ Newest first. "Schema N" means the database is upgraded to version N automatical
   time), missing planned ends get an editable suggestion, "Completed" rows without an end date come in as In
   progress, repeated rows are skipped, and importing the same file again creates no duplicates. An empty template
   with drop-down lists can be downloaded.
+- **Every slip has its reason** (schema 7): a task started after its planned start asks for the reason when it is
+  started; a task whose follow-up date or deadline passed asks for it at the next update (a passed deadline also
+  for the next step and the follow-up date); finishing after the first deadline still needs a deadline reason — a late
+  start never explains it. Each record keeps what was missed (start, target, deadline, finish); the new report "Geç
+  başlama ve hedefler" lists late starts and missed targets, the delay reports count deadline reasons only. A
+  suspension keeps its written reason.
 - **The person doing the work fills in the work:** only a task's owner starts it, enters progress, the next step
   and the follow-up date, puts it on hold, reports a delay, makes a request and completes it. A manager plans,
   assigns, suspends, decides, approves, returns, cancels and reopens. A task a manager opens is planned at once (no

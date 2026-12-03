@@ -3,12 +3,12 @@ fixes of the old spreadsheet, history and seals, notifications, attachments, lis
 from datetime import date, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from operix import authz, seal, workdays
 from operix.db import session_scope
-from operix.models import Notification, Task, TaskLog
-from operix.services import auth, departments, mailer, picklists, tasks
+from operix.models import Notification, Task, TaskDelay, TaskLog
+from operix.services import auth, departments, mailer, picklists, reports, tasks
 
 TODAY = date.today()
 PW = "abc12345"
@@ -37,6 +37,9 @@ def org(engine, tmp_path, monkeypatch):
     return engine, u, {"bakim": bakim, "uretim": uretim}
 
 
+SLOW = {"reason": "G07", "note": "Önceki iş uzadı"}       # a late start's reason (used only when late)
+
+
 def _new(s, who, owner=None, start=-3, end=2, **kw):
     return tasks.create_task(s, who, title=kw.pop("title", "Kompresör bakımı"), owner_id=owner["id"] if owner else None,
                              plan_start=TODAY + timedelta(days=start) if start is not None else None,
@@ -60,7 +63,7 @@ def test_planned_and_actual_durations_are_separate(org):
     eng, u, _ = org
     with session_scope(eng) as s:
         tid = _new(s, u["mudur"], u["ali"], start=-10, end=-5)
-        tasks.start_task(s, u["ali"], tid, TODAY - timedelta(days=9))
+        tasks.start_task(s, u["ali"], tid, TODAY - timedelta(days=9), late=SLOW)
         with pytest.raises(tasks.TaskError, match="gecikme nedenini"):     # after the first deadline: a reason
             tasks.complete_task(s, u["ali"], tid, TODAY - timedelta(days=2), result="Yapıldı")
         tasks.complete_task(s, u["ali"], tid, TODAY - timedelta(days=2), result="Yapıldı, kontrol edildi", delay=LATE)
@@ -70,7 +73,8 @@ def test_planned_and_actual_durations_are_separate(org):
     assert d["plan_days"] == plan and d["actual_days"] == actual and d["variance_days"] == actual - plan
     assert d["late_days"] == wd(t(-5), t(-2)) == d["late_first"] and d["on_time"] is False
     assert not d["overdue"] and d["status_label"] == "Onay bekliyor"
-    assert [x["reason"] for x in d["delays"]] == ["G03"] and d["delays"][0]["resolved_at"]
+    fin = [x for x in d["delays"] if x["stage"] in tasks.DEADLINE_STAGES]
+    assert [(x["stage"], x["reason"]) for x in fin] == [("FINISH", "G03")] and fin[0]["resolved_at"]
 
 
 def test_overdue_is_computed_never_stored(org):
@@ -125,7 +129,7 @@ def test_full_flow_with_approval_return_and_reopen(org):
     eng, u, _ = org
     with session_scope(eng) as s:
         tid = _new(s, u["mudur"], u["ali"])
-        tasks.start_task(s, u["ali"], tid)
+        tasks.start_task(s, u["ali"], tid, late=SLOW)
         tasks.set_progress(s, u["ali"], tid, 40, "yarısı yakında")
         assert tasks.complete_task(s, u["ali"], tid, result="Yapıldı, kontrol edildi") == tasks.WAITING
         with pytest.raises(tasks.TaskError, match="nedenini"):
@@ -164,7 +168,7 @@ def test_only_the_owner_does_the_work_the_manager_plans_and_approves(org):
                 call()
         with pytest.raises(tasks.TaskError, match="Değiştirilemeyen"):
             tasks.update_task(s, u["mudur"], tid, next_action="Başla")
-        tasks.start_task(s, u["ali"], tid)
+        tasks.start_task(s, u["ali"], tid, late=SLOW)
         assert tasks.complete_task(s, u["ali"], tid, result="Yapıldı, kontrol edildi") == tasks.WAITING
         own = _new(s, u["mudur"], u["mudur"], title="Müdürün kendi işi")
         assert tasks.complete_task(s, u["mudur"], own, result="Yapıldı, kontrol edildi") == tasks.DONE
@@ -181,7 +185,7 @@ def test_dates_are_checked(org):
         tid = _new(s, u["mudur"], u["ali"])
         with pytest.raises(tasks.TaskError, match="ileri bir tarih"):
             tasks.start_task(s, u["ali"], tid, TODAY + timedelta(days=1))
-        tasks.start_task(s, u["ali"], tid, TODAY - timedelta(days=1))
+        tasks.start_task(s, u["ali"], tid, TODAY - timedelta(days=1), late=SLOW)
         with pytest.raises(tasks.TaskError, match="başladığı tarihten önce"):
             tasks.complete_task(s, u["ali"], tid, TODAY - timedelta(days=3), result="Yapıldı, kontrol edildi")
         with pytest.raises(tasks.TaskError, match="0 ile 100"):
@@ -251,7 +255,7 @@ def test_inactive_user_cannot_act(org):
         tid = _new(s, u["mudur"], u["ali"])
         s.get(auth.User, u["ali"]["id"]).active = False
         with pytest.raises(tasks.TaskError, match="Oturum geçersiz"):
-            tasks.start_task(s, u["ali"], tid)
+            tasks.start_task(s, u["ali"], tid, late=SLOW)
         with pytest.raises(tasks.TaskError, match="pasif"):
             tasks.update_task(s, u["mudur"], tid, owner_id=u["ali"]["id"])
 
@@ -423,7 +427,7 @@ def test_excel_export_has_the_separate_durations(org, tmp_path):
     eng, u, _ = org
     with session_scope(eng) as s:
         tid = _new(s, u["mudur"], u["ali"], start=-10, end=-5)
-        tasks.start_task(s, u["ali"], tid, TODAY - timedelta(days=9))
+        tasks.start_task(s, u["ali"], tid, TODAY - timedelta(days=9), late=SLOW)
         tasks.complete_task(s, u["ali"], tid, TODAY - timedelta(days=2), result="Yapıldı, kontrol edildi",
                             delay=LATE)
         tasks.approve_task(s, u["mudur"], tid)
@@ -443,11 +447,11 @@ def test_excel_report_is_a_finished_report(org, tmp_path):
     """A report in Excel: title and facts, the indicators, real numbers and percentages, the note under the table,
     the header row printed on every page and a native chart where the report has one."""
     from openpyxl import load_workbook
-    from operix.services import excel, reports
+    from operix.services import excel
     eng, u, _ = org
     with session_scope(eng) as s:
         tid = _new(s, u["mudur"], u["ali"], start=-10, end=-5)
-        tasks.start_task(s, u["ali"], tid, TODAY - timedelta(days=9))
+        tasks.start_task(s, u["ali"], tid, TODAY - timedelta(days=9), late=SLOW)
         _new(s, u["mudur"], u["ali"], title="Açık iş")
         rep = reports.build(s, u["mudur"], "owner")
         excel.report_book(rep, str(tmp_path / "r.xlsx"))
@@ -498,7 +502,7 @@ def test_assigned_task_reaches_the_owners_panel_at_once(org):
         assert m["counts"]["unseen"] == 1 and m["mine"] == [] and m["notices"] == []
         assert tasks.my_panel(s, u["ayse"])["mine"] == [] and tasks.my_panel(s, u["ayse"])["notices"] == []
     with session_scope(eng) as s:
-        tasks.start_task(s, u["ali"], tid)                       # working on it = seen
+        tasks.start_task(s, u["ali"], tid, late=SLOW)                       # working on it = seen
     with session_scope(eng) as s:
         p = tasks.my_panel(s, u["ali"])
         assert not p["mine"][0]["new"] and p["notices"] == [] and p["counts"]["ongoing"] == 1
@@ -665,7 +669,7 @@ def test_hold_suspend_and_resume(org):
     eng, u, _ = org
     with session_scope(eng) as s:
         tid = _new(s, u["mudur"], u["ali"], start=-5, end=-1)
-        tasks.start_task(s, u["ali"], tid, TODAY - timedelta(days=4))
+        tasks.start_task(s, u["ali"], tid, TODAY - timedelta(days=4), late=SLOW)
         with pytest.raises(tasks.TaskError, match="nedenini"):
             tasks.hold_task(s, u["ali"], tid, "")
         tasks.hold_task(s, u["ali"], tid, "Yedek parça bekleniyor", "Tedarikçi", TODAY + timedelta(days=2))
@@ -794,7 +798,7 @@ def test_data_quality_findings_and_the_two_rates(org):
     with session_scope(eng) as s:
         assert quality.findings(s, u["admin"])["completeness"] is None          # nothing to check: "—", not 0
         late = _new(s, u["mudur"], u["ali"], start=-6, end=-2, category="Arıza / onarım")
-        tasks.start_task(s, u["ali"], late, TODAY - timedelta(days=5))
+        tasks.start_task(s, u["ali"], late, TODAY - timedelta(days=5), late=SLOW)
         _new(s, u["mudur"], None, start=-1, end=5, title="Sahipsiz iş", category="Proje")
         _new(s, u["mudur"], u["ali"], start=0, end=9, title="Kompresör bakımı ", category="Proje")
         q = quality.findings(s, u["admin"])
@@ -947,7 +951,7 @@ def test_flow_bottlenecks_and_closing_quality(org):
     eng, u, _ = org
     with session_scope(eng) as s:
         a = _new(s, u["mudur"], u["ali"], start=-3, end=4)
-        tasks.start_task(s, u["ali"], a, TODAY - timedelta(days=2))
+        tasks.start_task(s, u["ali"], a, TODAY - timedelta(days=2), late=SLOW)
         tasks.hold_task(s, u["ali"], a, "Parça bekleniyor", "Tedarikçi")
         b = _new(s, u["mudur"], u["ayse"], start=-3, end=4, title="Biten iş")
         tasks.complete_task(s, u["ayse"], b, result="Bitti", solution="TEMPORARY")
@@ -1047,3 +1051,41 @@ def test_report_files_csv_pdf_and_saved_versions(org):
     with pytest.raises(DataGuardError, match="Kayıtlı rapor"):
         with session_scope(eng) as s:
             s.get(ReportSnapshot, sid).title = "Değiştirildi"
+
+
+def test_every_slip_needs_its_reason(org):
+    """A late start, a missed follow-up target, a passed deadline and a late finish each need their reason; they are
+    kept apart (stage), so a late start never explains a late finish."""
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        tid = _new(s, u["mudur"], u["ali"], start=-6, end=-1)
+        cal = tasks.View(s).cal
+        if cal.between(TODAY - timedelta(days=6), TODAY) > 0:
+            with pytest.raises(tasks.TaskError, match="geç başlamanın nedenini"):
+                tasks.start_task(s, u["ali"], tid)
+        tasks.start_task(s, u["ali"], tid, late={"reason": "G07", "note": "Önceki iş uzadı"})
+        with pytest.raises(tasks.TaskError, match="Termin .* geçti: önce nedenini"):
+            tasks.set_progress(s, u["ali"], tid, 30)
+        with pytest.raises(tasks.TaskError, match="sıradaki adımı ve takip tarihini"):
+            tasks.set_progress(s, u["ali"], tid, 30, late={"reason": "G01", "note": "Parça yok"})
+        tasks.set_progress(s, u["ali"], tid, 30, late={"reason": "G01", "note": "Parça yok"},
+                           next_action="Parça gelince montaj", follow_up=TODAY + timedelta(days=1))
+        tasks.set_progress(s, u["ali"], tid, 40)                         # explained: no question again
+        t = s.get(Task, tid)
+        t.follow_up = TODAY - timedelta(days=1)                         # the follow-up target passes
+        assert tasks.get_task(s, u["ali"], tid)["target_missing"]
+        with pytest.raises(tasks.TaskError, match="Takip tarihi .* geçti: önce nedenini"):
+            tasks.update_follow_up(s, u["ali"], tid, "Montaj", TODAY + timedelta(days=2))
+        tasks.update_follow_up(s, u["ali"], tid, "Montaj", TODAY + timedelta(days=2),
+                               late={"reason": "G03", "note": "Tedarikçi gecikti"})
+        stages = [d.stage for d in s.scalars(select(TaskDelay).where(TaskDelay.task_id == tid).order_by(TaskDelay.id))]
+        assert stages[-2:] == ["DUE", "TARGET"] and set(stages) <= {"START", "DUE", "TARGET"}
+        assert tasks.complete_task(s, u["ali"], tid, result="Yapıldı, kontrol edildi") == tasks.WAITING  # DUE explains it
+        rep = reports.build(s, u["mudur"], "slips")
+        kinds = {r["cells"][3]["t"] for r in rep["rows"]}
+        assert "Takip hedefi kaçtı" in kinds and rep["heads"][0]["t"] == "No"
+        pareto = reports.build(s, u["mudur"], "pareto")
+        assert [r["key"] for r in pareto["rows"]] == ["G01"]                 # only deadline reasons count there
+    with session_scope(eng) as s:
+        with pytest.raises(Exception, match="değiştirilemez"):           # the stage is fixed like the rest
+            s.execute(text("UPDATE task_delay SET stage = 'DUE' WHERE stage = 'TARGET'"))

@@ -132,8 +132,19 @@ def test_staff_sees_only_own_tasks_and_works_on_them(web):
     card = ali.req(f"/api/r/task?id={ids['bakim']}")[1]
     assert card["can"]["start"] and card["can"]["complete"] and not card["can"]["approve"] and not card["can"]["edit"]
     assert all("path" not in f for f in card["files"])
-    assert ali.req("/api/w/task_start", {"id": ids["bakim"]})[0] == 200
-    assert ali.req("/api/w/task_progress", {"id": ids["bakim"], "progress": 60, "note": "yarısı bitti"})[0] == 200
+    assert card["target_missing"] is False and card["delay_missing"] is True
+    st, r, _ = ali.req("/api/w/task_start", {"id": ids["bakim"]})
+    assert st == 400 and "geç başlamanın nedenini" in r["error"]                      # started after its plan
+    assert ali.req("/api/w/task_start", {"id": ids["bakim"], "late_reason": "G07",
+                                         "late_note": "Önceki iş uzadı"})[0] == 200
+    st, r, _ = ali.req("/api/w/task_progress", {"id": ids["bakim"], "progress": 60, "note": "yarısı bitti"})
+    assert st == 400 and "nedenini" in r["error"]                                    # the deadline passed: why?
+    later = (date.today() + timedelta(days=2)).isoformat()
+    assert ali.req("/api/w/task_progress", {"id": ids["bakim"], "progress": 60, "note": "yarısı bitti",
+                                            "late_reason": "G01", "late_note": "Parça bekleniyor",
+                                            "next_action": "Parça gelince montaj", "follow_up": later})[0] == 200
+    stages = [d["stage"] for d in ali.req(f"/api/r/task?id={ids['bakim']}")[1]["delays"]]
+    assert sorted(stages) == ["DUE", "START"]
     assert ali.req("/api/w/task_complete", {"id": ids["bakim"], "date": date.today().isoformat()})[0] == 400
     st, r, _ = ali.req("/api/w/task_complete", {"id": ids["bakim"], "date": date.today().isoformat(),
                                                  "note": "Kablolar çekildi, test edildi",
@@ -337,7 +348,7 @@ def test_access_log_and_session_management(web):
     phone.req("/api/login", {"username": "veli", "password": PW})
     phone.req("/api/login", {"username": "ali", "password": PW})
     phone.req("/app.js", raw=True)
-    phone.req("/api/w/task_start", {"id": ids["bakim"]})
+    phone.req("/api/w/task_start", {"id": ids["bakim"], "late_reason": "G07", "late_note": "Önceki iş uzadı"})
     phone.req("/api/w/task_approve", {"id": ids["bakim"]})                                  # refused
     sess = srv.list_sessions()
     assert len(sess) == 1 and sess[0]["username"] == "ali" and sess[0]["device"] == "Android · Chrome"

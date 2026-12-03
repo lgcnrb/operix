@@ -366,8 +366,71 @@ class AskDialog(QDialog):
         return self.slider.value() if self.slider else 0
 
 
+class _LateBox(QWidget):
+    """The reason of a slip (late start, missed follow-up target, missed deadline): a reason code and what happened.
+    Shown only when the slip needs it."""
+
+    def __init__(self, hint: str = ""):
+        super().__init__()
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 4, 0, 0)
+        self.hint = label(hint, wrap=True)
+        self.hint.setStyleSheet(f"color:{T.c['danger']}; font-weight:600;")
+        lay.addWidget(self.hint)
+        form = QFormLayout()
+        self.reason = _combo([(k, f"{k} · {v}") for k, v in tasks.DELAY_REASONS.items()])
+        self.note = _text("Ne oldu, neden kaydı (zorunlu)", 56)
+        form.addRow("Neden", self.reason)
+        form.addRow("Açıklama", self.note)
+        lay.addLayout(form)
+
+    def value(self) -> dict | None:
+        return {"reason": self.reason.currentData(), "note": self.note.toPlainText()} if not self.isHidden() else None
+
+    def problem(self) -> str:
+        return "Nedenin açıklamasını yazın" if not self.isHidden() and len(self.note.toPlainText().strip()) < 3 else ""
+
+
+def _missed_text(t: dict) -> str:
+    """What the next update of the task must explain."""
+    parts = []
+    if t.get("target_missing"):
+        parts.append(f"Takip tarihi ({fmt.day(t['follow_up'])}) geçti: nedenini girin")
+    if t.get("delay_missing"):
+        parts.append(f"Termin ({fmt.day(t['plan_end'])}) geçti: nedenini, sıradaki adımı ve takip tarihini girin")
+    return "\n".join(parts)
+
+
+class StartDialog(AskDialog):
+    """Start: the day work began; after the planned start, the reason of the late start."""
+
+    def __init__(self, parent, t: dict):
+        super().__init__(parent, "İşi başlat", "İşe başladığınız tarih (bugün veya önce).", ok_text="Başlat",
+                         date_label="Başlangıç", default_date=date.today())
+        self.plan_start = t.get("plan_start")
+        self.late = _LateBox()
+        self.layout().insertWidget(self.layout().count() - 2, self.late)
+        self.date.dateChanged.connect(self._check)
+        self._check()
+
+    def _check(self, *_):
+        late = bool(self.plan_start and self.day > self.plan_start)
+        self.late.setVisible(late)
+        self.late.hint.setText(f"Plan başlangıcı {fmt.day(self.plan_start)} idi: geç başlamanın nedenini girin."
+                               if late else "")
+        self.adjustSize()
+
+    def save(self):
+        if self.late.problem():
+            self.err.setText(self.late.problem())
+            self.err.show()
+            return
+        self.accept()
+
+
 class UpdateDialog(AskDialog):
-    """The 'update' event: progress, what was done, the next action and its follow-up date."""
+    """The 'update' event: progress, what was done, the next action and its follow-up date; a missed follow-up
+    target or deadline asks for its reason first."""
 
     def __init__(self, parent, t: dict):
         super().__init__(parent, "Güncelle", "İlerleme, yapılanlar ve sıradaki adım. Not eklerseniz işin notlarına "
@@ -375,9 +438,30 @@ class UpdateDialog(AskDialog):
                          note="Ne yapıldı, ne kaldı (isteğe bağlı)")
         self.action = _line("Sıradaki adım (örn. Parça montajı ve test)")
         self.action.setText(t.get("next_action", ""))
-        self.follow = _OptionalDate("Takip tarihi", t.get("follow_up"), date.today())
+        follow = t.get("follow_up")
+        self.follow = _OptionalDate("Takip tarihi", follow if follow and follow >= date.today() else
+                                    (date.today() + timedelta(days=2) if t.get("target_missing") or
+                                     t.get("delay_missing") else follow), date.today())
         self.form.addRow("Sonraki aksiyon", self.action)
         self.form.addRow("Takip", self.follow)
+        self.due = bool(t.get("delay_missing"))
+        start_late = bool(t.get("status") == tasks.PLANNED and t.get("plan_start")
+                          and t["plan_start"] < date.today())
+        text = _missed_text(t) or ("Plan başlangıcı geçti: ilerleme girince iş başlar, geç başlamanın nedenini "
+                                   "girin." if start_late else "")
+        self.late = _LateBox(text)
+        self.late.setVisible(bool(text))
+        self.layout().insertWidget(self.layout().count() - 2, self.late)
+
+    def save(self):
+        msg = self.late.problem()
+        if not msg and self.due and (len(self.action.text().strip()) < 3 or not self.follow.value()):
+            msg = "Termin geçti: sıradaki adımı ve takip tarihini girin"
+        if msg:
+            self.err.setText(msg)
+            self.err.show()
+            return
+        self.accept()
 
 
 class HoldDialog(_Dialog):
@@ -483,7 +567,8 @@ class CompleteDialog(_Dialog):
 
     def needs_reason(self) -> bool:
         first = self.t.get("first_due") or self.t.get("plan_end")
-        return bool(first and _pydate(self.date.date()) > first and not self.t.get("delays"))
+        return bool(first and _pydate(self.date.date()) > first
+                    and not any(d.get("stage", "DUE") in tasks.DEADLINE_STAGES for d in self.t.get("delays", [])))
 
     def _late(self, *_):
         late = self.needs_reason()
@@ -771,11 +856,12 @@ class TaskDialog(QDialog):
             QListWidgetItem("Henüz not yok.", self.notes)
         self.tabs.setTabText(1, f"Notlar ({len(t['comments'])})")
         set_rows(self.delays, [[Cell(fmt.stamp(x["ts"]), num=x["ts"].timestamp(), align="left"),
-                                f"{x['reason']} · {x['reason_label']}", x["note"],
+                                f"{x['stage_label']} · {x['reason']} {x['reason_label']}", x["note"],
                                 " · ".join(y for y in (x["source_kind_label"], x["source"]) if y),
                                 " · ".join(y for y in (x["action"], x["action_owner"]) if y), fmt.day(x["follow_up"]),
-                                Cell("çözüldü" if x["resolved_at"] else "açık", "muted" if x["resolved_at"] else
-                                     "warning")] for x in t["delays"]], [x["id"] for x in t["delays"]])
+                                Cell("kayıtlı" if x["stage"] in ("START", "TARGET") else "çözüldü" if
+                                     x["resolved_at"] else "açık", "muted" if x["resolved_at"] else "warning")]
+                                for x in t["delays"]], [x["id"] for x in t["delays"]])
         set_rows(self.holds, [[Cell(fmt.stamp(h["started_at"]), num=h["started_at"].timestamp(), align="left"),
                                h["label"], h["reason"], h["party"],
                                fmt.stamp(h["ended_at"]) or Cell("sürüyor", "warning"), h["days"]]
@@ -940,18 +1026,17 @@ class TaskDialog(QDialog):
                       "Plan onaylandı")
 
     def start(self):
-        d = AskDialog(self, "İşi başlat", "İşe başladığınız tarih (bugün veya önce).", ok_text="Başlat",
-                      date_label="Başlangıç", default_date=date.today())
+        d = StartDialog(self, self.t)
         if d.exec():
-            self._run(lambda s: tasks.start_task(s, self.ctx.user, self.task_id, d.day, version=self.v),
-                      "İş başlatıldı")
+            self._run(lambda s: tasks.start_task(s, self.ctx.user, self.task_id, d.day, version=self.v,
+                                                 late=d.late.value()), "İş başlatıldı")
 
     def update(self):
         d = UpdateDialog(self, self.t)
         if d.exec():
             self._run(lambda s: tasks.set_progress(s, self.ctx.user, self.task_id, d.value, d.text,
                                                    next_action=d.action.text(), follow_up=d.follow.value(),
-                                                   version=self.v), f"Güncellendi · %{d.value}")
+                                                   version=self.v, late=d.late.value()), f"Güncellendi · %{d.value}")
 
     set_progress = update                              # the older name
 

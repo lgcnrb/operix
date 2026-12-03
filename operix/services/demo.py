@@ -124,7 +124,7 @@ def seed_demo(s: Session, seed: int = 7) -> dict:
             tid = tasks.create_task(s, mgr, title=title, category=cat, department_id=depts[dept],
                                     place=units[i % len(units)] if units else "",
                                     machine=machines[i % len(machines)] if machines else "",
-                                    needs_approval=prio != "LOW",
+                                    needs_approval=prio != "LOW" or state == "waiting",
                                     owner_id=owner["id"], priority=prio, plan_start=start, plan_end=end,
                                     description=f"{title}. Kapsam ve yapılacaklar sorumluyla birlikte planlanmıştır.")
             n += 1
@@ -134,13 +134,12 @@ def seed_demo(s: Session, seed: int = 7) -> dict:
                 tasks.cancel_task(s, mgr, tid, "Öncelik değişti, ihtiyaç kalmadı")
                 continue
             began = min(today, start + timedelta(days=rnd.randint(0, 2)))
-            tasks.start_task(s, owner, tid, began)
-            tasks.set_progress(s, owner, tid, rnd.choice([20, 40, 50, 60, 80]), rnd.choice(NOTES),
-                               next_action=rnd.choice(["Parça montajı ve test", "Servis firmasıyla görüşme",
-                                                       "Son kontrol ve temizlik"]),
-                               follow_up=today + timedelta(days=rnd.randint(1, 4)))
-            if state == "overdue":
+            tasks.start_task(s, owner, tid, began, late={"reason": "G07", "note": "Önceki iş uzadı, ertesi gün "
+                                                                                   "başlanabildi"})
+            if state == "overdue":                         # updated after its reason is recorded (see below)
                 late.append((tid, owner, mgr))
+            elif end >= today:                            # (a finished task was updated before its deadline)
+                _progress(s, owner, tid, random.Random(tid), today)
             if state.startswith("done") or state == "waiting":
                 finish = (end - timedelta(days=rnd.randint(0, 1)) if state == "done_on_time"
                           else end + timedelta(days=rnd.randint(2, 6)) if state == "done_late"
@@ -158,6 +157,13 @@ def seed_demo(s: Session, seed: int = 7) -> dict:
     return {"users": len(users), "departments": len(depts), "tasks": n}
 
 
+def _progress(s: Session, owner: dict, tid: int, rnd, today: date):
+    tasks.set_progress(s, owner, tid, rnd.choice([20, 40, 50, 60, 80]), rnd.choice(NOTES),
+                       next_action=rnd.choice(["Parça montajı ve test", "Servis firmasıyla görüşme",
+                                               "Son kontrol ve temizlik"]),
+                       follow_up=today + timedelta(days=rnd.randint(1, 4)))
+
+
 def _the_rest_of_the_flow(s: Session, me: dict, late: list, today: date):
     """What a real week also has: delay records (one overdue task is left without a reason, as it happens), a task on
     hold, a staff member's own proposal waiting for plan approval and a deadline request."""
@@ -167,6 +173,7 @@ def _the_rest_of_the_flow(s: Session, me: dict, late: list, today: date):
             tasks.add_delay(s, owner, tid, code, why, action="Parça gelince montaj yapılacak",
                             follow_up=today + timedelta(days=2), source_kind="OUT", source="Tedarikçi",
                             impact="Hat 1 planlı duruşa kaydı")
+            _progress(s, owner, tid, random.Random(tid), today)
         elif i == 1:
             tasks.request_change(s, owner, tid, "DUE", (today + timedelta(days=7)).isoformat(),
                                  "Servis firması gelecek hafta gelebiliyor")

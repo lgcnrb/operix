@@ -2044,4 +2044,26 @@ Sıradaki adımı ve takip tarihini yalnız işin sorumlusu girer || Only the ta
 İşi yalnız sorumlusu bekletir || Only the owner puts the task on hold
 Gecikme kaydını yalnız işin sorumlusu girer || Only the task's owner records a delay
 Talebi yalnız işin sorumlusu yapar || Only the task's owner makes a request
+Geç başlama || Late start
+Takip hedefi kaçtı || Follow-up target missed
+Termin aşıldı || Deadline passed
+Geç bitiş || Late finish
+İş plan başlangıcından ({}) {} iş günü sonra başlıyor: geç başlamanın nedenini girin || The task starts {1} work days after its planned start ({0}): enter the reason for the late start
+Takip tarihi ({}) ve termin ({}) geçti: önce nedenini girin || The follow-up date ({}) and the deadline ({}) have passed: enter the reason first
+Takip tarihi ({}) geçti: önce nedenini girin || The follow-up date ({}) has passed: enter the reason first
+Termin ({}) geçti: önce nedenini girin || The deadline ({}) has passed: enter the reason first
+Geçersiz gecikme türü || Invalid delay type
+Termin geçti: gecikmeyi gidermek için sıradaki adımı ve takip tarihini de girin || The deadline has passed: also enter the next step and the follow-up date to recover
+Geç başlama ve hedefler || Late starts and targets
+Ne kaçtı || What was missed
+{} geç başlama, {} kaçan takip hedefi kayıtlı; {} işte takip tarihi geçti ve neden henüz girilmedi. Geç başlayan iş, başlatılırken; takip tarihi ya da termin geçen iş, güncellenirken nedenini ister. || {} late starts and {} missed follow-up targets recorded; in {} tasks the follow-up date has passed and no reason is entered yet. A task started late asks for the reason when it is started; a task past its follow-up date or deadline asks for it when it is updated.
+Ne oldu, neden kaydı (zorunlu) || What happened, why it slipped (required)
+Takip tarihi ({}) geçti: nedenini girin || The follow-up date ({}) has passed: enter the reason
+Termin ({}) geçti: nedenini, sıradaki adımı ve takip tarihini girin || The deadline ({}) has passed: enter the reason, the next step and the follow-up date
+Termin geçti: sıradaki adımı ve takip tarihini girin || The deadline has passed: enter the next step and the follow-up date
+Plan başlangıcı {} idi: geç başlamanın nedenini girin. || The planned start was {}: enter the reason for the late start.
+Plan başlangıcı geçti: ilerleme girince iş başlar, geç başlamanın nedenini girin. || The planned start has passed: entering progress starts the task, enter the reason for the late start.
+kayıtlı || recorded
+Nedenin açıklamasını yazın || Write what happened
+Önceki iş uzadı, ertesi gün başlanabildi || The previous job ran long, work could start the next day
 """

@@ -279,9 +279,16 @@ def task_plan_ok(s, user, p):
     return {"text": "Plan onaylandı"}
 
 
+def _late(p: dict) -> dict | None:
+    """The reason of a slip (late start, missed target or deadline) as the form sent it."""
+    if not p.get("late_reason"):
+        return None
+    return {"reason": str(p.get("late_reason")), "note": str(p.get("late_note", ""))}
+
+
 @write("task_start")
 def task_start(s, user, p):
-    tasks.start_task(s, user, _i(p, "id"), _d(p, "date"), version=_v(p))
+    tasks.start_task(s, user, _i(p, "id"), _d(p, "date"), version=_v(p), late=_late(p))
     return {"text": "İş başlatıldı"}
 
 
@@ -290,7 +297,7 @@ def task_progress(s, user, p):
     follow = _d(p, "follow_up") if "follow_up" in p else ""
     tasks.set_progress(s, user, _i(p, "id"), _i(p, "progress"), str(p.get("note", "")),
                        next_action=p.get("next_action") if "next_action" in p else None, follow_up=follow,
-                       version=_v(p))
+                       version=_v(p), late=_late(p))
     return {"text": f"Güncellendi · %{_i(p, 'progress')}"}
 
 

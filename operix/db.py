@@ -89,6 +89,7 @@ _NEW_COLUMNS: list[tuple[str, str, str]] = [
     ("task", "solution", "VARCHAR(12) NOT NULL DEFAULT ''"),
     ("task", "quality_note", "VARCHAR(200) NOT NULL DEFAULT ''"),
     ("task", "version", "INTEGER NOT NULL DEFAULT 1"),
+    ("task_delay", "stage", "VARCHAR(8) NOT NULL DEFAULT 'DUE'"),
 ]
 
 
@@ -198,8 +199,8 @@ GUARDS = {
         CREATE TRIGGER IF NOT EXISTS trg_task_delay_fixed BEFORE UPDATE ON task_delay
         WHEN NEW.reason IS NOT OLD.reason OR NEW.note IS NOT OLD.note OR NEW.task_id IS NOT OLD.task_id
           OR NEW.ts IS NOT OLD.ts OR NEW.username IS NOT OLD.username OR NEW.action IS NOT OLD.action
-          OR NEW.due_at_record IS NOT OLD.due_at_record OR (OLD.resolved_at IS NOT NULL
-                                                             AND NEW.resolved_at IS NOT OLD.resolved_at)
+          OR NEW.due_at_record IS NOT OLD.due_at_record OR NEW.stage IS NOT OLD.stage
+          OR (OLD.resolved_at IS NOT NULL AND NEW.resolved_at IS NOT OLD.resolved_at)
         BEGIN SELECT RAISE(ABORT, 'OPERIX: Gecikme kaydı değiştirilemez; yeni kayıt açılır'); END""",
     "trg_task_hold_no_delete": """
         CREATE TRIGGER IF NOT EXISTS trg_task_hold_no_delete BEFORE DELETE ON task_hold
@@ -311,6 +312,20 @@ MIGRATIONS.append((5, "Risks, corrective / preventive actions, management decisi
 MIGRATIONS.append((6, "Support staff of a task and saved report versions",
                    lambda e: Base.metadata.create_all(e, tables=[Base.metadata.tables[n] for n in (
                        "task_support", "report_snapshot")])))
+
+
+def _migrate_7(engine):
+    """What a delay record was about (start / target / deadline / finish). Old records were about the deadline; the
+    guard that keeps a delay record fixed is rebuilt to hold the new column too."""
+    _add_missing_columns(engine)
+    if engine.url.get_backend_name() == "sqlite":
+        with engine.begin() as c:
+            c.exec_driver_sql("DROP TRIGGER IF EXISTS trg_task_delay_fixed")
+            c.exec_driver_sql(GUARDS["trg_task_delay_fixed"])
+
+
+MIGRATIONS.append((7, "Delay records tell what was missed: the start, a target, the deadline or the finish",
+                   _migrate_7))
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 

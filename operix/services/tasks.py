@@ -71,6 +71,9 @@ DELAY_REASONS = {"G01": "Yedek parça eksikliği", "G02": "Satın alma süreci",
                  "G12": "Başka işe / birime bağımlılık", "G13": "Teknik bilgi / doküman eksikliği",
                  "G14": "Takip eksikliği", "G15": "Kapsam değişikliği", "G16": "Diğer"}
 SOURCE_KINDS = {"IN": "İç (ekip içi)", "OUT": "Dış (tedarikçi, başka birim…)"}
+# what a delay record explains: every slip needs its reason
+DELAY_STAGES = {"START": "Geç başlama", "TARGET": "Takip hedefi kaçtı", "DUE": "Termin aşıldı", "FINISH": "Geç bitiş"}
+DEADLINE_STAGES = ("DUE", "FINISH")
 REQUEST_LABELS = {"DUE": "Termin değişikliği", "TRANSFER": "İş devri", "SUPPORT": "Destek personeli",
                   "PRIORITY": "Öncelik değişikliği", "PART": "Yedek parça", "SERVICE": "Teknik servis",
                   "STOP": "Duruş", "CANCEL": "İptal"}
@@ -217,8 +220,10 @@ class View:
         self.soon = due_soon_days(s)
         self.cal = workdays.from_settings(s)
         self.users, self.depts = _names(s)
-        self.recorded: set[tuple[int, date | None]] = set(s.execute(select(TaskDelay.task_id,
-                                                                           TaskDelay.due_at_record)).all())
+        rec = list(s.execute(select(TaskDelay.task_id, TaskDelay.due_at_record, TaskDelay.stage)))
+        # missed deadlines with a reason; missed follow-up targets with a reason
+        self.recorded: set[tuple[int, date | None]] = {(a, b) for a, b, st in rec if st in DEADLINE_STAGES}
+        self.targets: set[tuple[int, date | None]] = {(a, b) for a, b, st in rec if st == "TARGET"}
         self.delayed: set[int] = {tid for tid, _d in self.recorded}
 
     @classmethod
@@ -278,6 +283,8 @@ def facts(t: Task, v: "View | date | None" = None) -> dict:
         "on_time": (not late_first_by_date) if finished and first else None,
         "delay_missing": bool(overdue and (t.id, t.plan_end) not in v.recorded),
         "follow_up_late": bool(t.follow_up and t.follow_up < on and t.status in ACTIVE),
+        "target_missing": bool(t.follow_up and t.follow_up < on and t.status in ACTIVE
+                               and (t.id, t.follow_up) not in getattr(v, "targets", set())),
         "status_name": STATUS_LABELS.get(t.status, t.status),
         "status_label": OVERDUE_LABEL if overdue else STATUS_LABELS.get(t.status, t.status),
         "tone": ("danger" if overdue else "success" if t.status == DONE else "muted" if t.status == CANCELLED
@@ -448,7 +455,8 @@ def get_task(s: Session, who: dict, task_id: int) -> dict:
     d["files"] = [{"id": f.id, "ts": f.ts, "username": f.username, "name": f.name, "size": f.size,
                    "removed": f.removed, "path": str(FILES_DIR / f.stored)}
                   for f in s.scalars(select(TaskFile).where(TaskFile.task_id == t.id).order_by(TaskFile.id.desc()))]
-    d["delays"] = [{"id": x.id, "ts": x.ts, "username": x.username, "reason": x.reason,
+    d["delays"] = [{"id": x.id, "ts": x.ts, "username": x.username, "reason": x.reason, "stage": x.stage,
+                    "stage_label": DELAY_STAGES.get(x.stage, x.stage),
                     "reason_label": DELAY_REASONS.get(x.reason, x.reason), "note": x.note,
                     "source_kind": x.source_kind, "source_kind_label": SOURCE_KINDS.get(x.source_kind, ""),
                     "source": x.source, "impact": x.impact, "action": x.action,
@@ -729,24 +737,66 @@ def _past_or_today(d: date | None, what: str) -> date:
 
 
 def start_task(s: Session, who: dict, task_id: int, on: date | None = None, version: int | None = None,
-               unknown_start: bool = False):
-    """unknown_start: imported work that is going on, its real start is not known (left empty, never guessed)."""
+               unknown_start: bool = False, late: dict | None = None):
+    """unknown_start: imported work that is going on, its real start is not known (left empty, never guessed).
+    Starting after the planned start (in work days) needs the reason: late = {reason (G..), note}."""
     u = actor(s, who)
     t = _get(s, u, task_id, version)
     if not does(u, t):
         raise TaskError("İşi yalnız sorumlusu başlatır")
     if t.status != PLANNED:
         raise TaskError("Yalnız planlanmış bir iş başlatılabilir")
-    t.actual_start = None if unknown_start else _past_or_today(on, "Başlangıç tarihi")
+    start = None if unknown_start else _past_or_today(on, "Başlangıç tarihi")
+    behind = workdays.from_settings(s).between(t.plan_start, start) if start and t.plan_start else 0
+    if behind > 0 and not _IMPORTING.get() and not late:
+        raise TaskError(f"İş plan başlangıcından ({_txt(t.plan_start)}) {behind} iş günü sonra başlıyor: geç "
+                        f"başlamanın nedenini girin")
+    t.actual_start = start
     t.status = IN_PROGRESS
     t.updated_at = datetime.now()
     _log_change(s, t, u, "status", STATUS_LABELS[PLANNED], STATUS_LABELS[IN_PROGRESS])
     _log_change(s, t, u, "actual_start", "", t.actual_start or "bilinmiyor")
+    if behind > 0 and late:
+        add_delay(s, who, task_id, late.get("reason", ""), late.get("note", ""), stage="START")
+
+
+def _missed(s: Session, t: Task) -> tuple[bool, bool]:
+    """(the follow-up target passed without a reason, the deadline passed without a reason) — an update of the task
+    must explain them first."""
+    on = today()
+    if t.status not in ACTIVE:
+        return False, False
+    target = bool(t.follow_up and t.follow_up < on and not s.scalar(select(TaskDelay.id).where(
+        TaskDelay.task_id == t.id, TaskDelay.stage == "TARGET", TaskDelay.due_at_record == t.follow_up)))
+    due = bool(t.plan_end and t.plan_end < on and not s.scalar(select(TaskDelay.id).where(
+        TaskDelay.task_id == t.id, TaskDelay.stage.in_(DEADLINE_STAGES), TaskDelay.due_at_record == t.plan_end)))
+    return target, due
+
+
+def _explain(s: Session, who: dict, t: Task, late: dict | None, action: str | None, follow_up):
+    """Records the reasons an update needs (a missed follow-up target, a missed deadline) or refuses the update."""
+    target, due = _missed(s, t)
+    if not (target or due):
+        return
+    if not late or not late.get("reason"):
+        if target and due:
+            raise TaskError(f"Takip tarihi ({_txt(t.follow_up)}) ve termin ({_txt(t.plan_end)}) geçti: önce nedenini "
+                            f"girin")
+        if target:
+            raise TaskError(f"Takip tarihi ({_txt(t.follow_up)}) geçti: önce nedenini girin")
+        raise TaskError(f"Termin ({_txt(t.plan_end)}) geçti: önce nedenini girin")
+    if target:
+        add_delay(s, who, t.id, late["reason"], late.get("note", ""), stage="TARGET")
+    if due:
+        if not action or len(_text(action, 200)) < 3 or not follow_up:
+            raise TaskError("Termin geçti: gecikmeyi gidermek için sıradaki adımı ve takip tarihini de girin")
+        add_delay(s, who, t.id, late["reason"], late.get("note", ""), action=action, follow_up=follow_up)
 
 
 def set_progress(s: Session, who: dict, task_id: int, progress: int, note: str = "", next_action: str | None = None,
-                 follow_up: date | None | str = "", version: int | None = None):
-    """The 'update' event: progress, a note, and (optionally) the next action and its follow-up date."""
+                 follow_up: date | None | str = "", version: int | None = None, late: dict | None = None):
+    """The 'update' event: progress, a note, and (optionally) the next action and its follow-up date. A missed
+    follow-up target or deadline needs its reason first (late = {reason, note}); a late start too."""
     u = actor(s, who)
     t = _get(s, u, task_id, version)
     if not does(u, t):
@@ -756,8 +806,9 @@ def set_progress(s: Session, who: dict, task_id: int, progress: int, note: str =
     progress = int(progress)
     if not 0 <= progress <= 100:
         raise TaskError("İlerleme yüzdesi 0 ile 100 arasında olmalı")
+    _explain(s, who, t, late, next_action, follow_up if follow_up != "" else t.follow_up)
     if t.status == PLANNED and progress > 0:
-        start_task(s, who, task_id)
+        start_task(s, who, task_id, late=late)
     if progress != t.progress:
         _log_change(s, t, u, "progress", f"%{t.progress}", f"%{progress}")
         t.progress = progress
@@ -779,7 +830,7 @@ def _set_follow_up(s: Session, t: Task, u: User, next_action: str | None, follow
 
 
 def update_follow_up(s: Session, who: dict, task_id: int, next_action: str, follow_up: date | None, note: str = "",
-                     version: int | None = None):
+                     version: int | None = None, late: dict | None = None):
     u = actor(s, who)
     t = _get(s, u, task_id, version)
     if not does(u, t):
@@ -788,6 +839,7 @@ def update_follow_up(s: Session, who: dict, task_id: int, next_action: str, foll
         raise TaskError("Bu durumdaki işin takibi güncellenemez")
     if follow_up and follow_up < today():
         raise TaskError("Takip tarihi geçmiş bir gün olamaz")
+    _explain(s, who, t, late, next_action, follow_up)
     _set_follow_up(s, t, u, next_action, follow_up)
     if note.strip():
         add_comment(s, who, task_id, note)
@@ -819,7 +871,8 @@ def complete_task(s: Session, who: dict, task_id: int, on: date | None = None, n
                                                                         TaskFile.removed.is_(False))):
         raise TaskError("Bu işin kapanışı için kanıt gerekli: önce fotoğraf veya belge ekleyin")
     first = t.first_due or t.plan_end
-    if first and end > first and not s.scalar(select(TaskDelay.id).where(TaskDelay.task_id == t.id)):
+    if first and end > first and not s.scalar(select(TaskDelay.id).where(TaskDelay.task_id == t.id,
+                                                                         TaskDelay.stage.in_(DEADLINE_STAGES))):
         if not delay:
             raise TaskError(f"İş ilk terminden ({_txt(first)}) sonra bitiyor: gecikme nedenini girin")
         add_delay(s, who, task_id, closing=True, **delay)
@@ -1064,12 +1117,16 @@ def resume_task(s: Session, who: dict, task_id: int, note: str, version: int | N
 def add_delay(s: Session, who: dict, task_id: int, reason: str, note: str, action: str = "",
               follow_up: date | None = None, source_kind: str = "", source: str = "", impact: str = "",
               action_owner_id: int | None = None, revised_due: date | None = None, closing: bool = False,
-              version: int | None = None) -> int:
+              version: int | None = None, stage: str = "DUE") -> int:
     """A delay record (the standard's §7): reason code, explanation, source, impact, action, who acts, follow-up and
     optionally a revised deadline — applied at once by a manager, asked for (request) by the person doing it. A new
     record resolves the previous one (a new period; nothing is deleted). `closing`: given while completing a late
-    task (no action / follow-up needed then)."""
+    task (no action / follow-up needed then). `stage`: what was missed (DELAY_STAGES); a late start or a missed
+    follow-up target needs only the reason and its explanation."""
     u = actor(s, who)
+    stage = "FINISH" if closing else stage
+    if stage not in DELAY_STAGES:
+        raise TaskError("Geçersiz gecikme türü")
     t = _get(s, u, task_id, version)
     if not does(u, t):
         raise TaskError("Gecikme kaydını yalnız işin sorumlusu girer")
@@ -1083,22 +1140,25 @@ def add_delay(s: Session, who: dict, task_id: int, reason: str, note: str, actio
     if source_kind not in ("", *SOURCE_KINDS):
         raise TaskError("Geçersiz gecikme kaynağı")
     action = _text(action, 200)
-    if not closing:
+    if stage == "DUE":
         if len(action) < 3:
             raise TaskError("Gecikmeyi gidermek için yapılacak aksiyonu yazın")
         if follow_up is None:
             raise TaskError("Takip tarihini girin")
         if follow_up < today():
             raise TaskError("Takip tarihi geçmiş bir gün olamaz")
-    _resolve_delays(s, t)
+    if stage in DEADLINE_STAGES:
+        _resolve_delays(s, t)                          # a new period of the deadline's delay
+    missed = {"START": t.plan_start, "TARGET": t.follow_up}.get(stage, t.plan_end)
     x = TaskDelay(task_id=t.id, username=u.username, reason=reason, note=note[:TEXT_MAX], source_kind=source_kind,
-                  source=_text(source, 120), impact=_text(impact, 200), action=action,
+                  source=_text(source, 120), impact=_text(impact, 200), action=action, stage=stage,
                   action_owner_id=_check_user(s, action_owner_id, "Aksiyon sorumlusu") or t.owner_id,
-                  revised_due=revised_due, follow_up=follow_up, due_at_record=t.plan_end)
+                  revised_due=revised_due, follow_up=follow_up, due_at_record=missed,
+                  resolved_at=datetime.now() if stage in ("START", "TARGET") else None)
     s.add(x)
     s.flush()
-    _log_change(s, t, u, "delay", "", f"{reason} {DELAY_REASONS[reason]}")
-    if not closing:
+    _log_change(s, t, u, "delay", "", f"{DELAY_STAGES[stage]} · {reason} {DELAY_REASONS[reason]}")
+    if stage == "DUE":
         _set_follow_up(s, t, u, action, follow_up)
     _seen(s, u.id, t.id, "NO_REASON")
     if revised_due and revised_due != t.plan_end:

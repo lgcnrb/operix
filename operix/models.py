@@ -116,6 +116,9 @@ class TaskDelay(Base):
     ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     username: Mapped[str] = mapped_column(String(40), default="")
     reason: Mapped[str] = mapped_column(String(4))                    # G01…G16
+    # what was missed: START (began after the planned start), TARGET (the follow-up date / next step), DUE (the
+    # deadline passed while open), FINISH (finished after the first deadline)
+    stage: Mapped[str] = mapped_column(String(8), default="DUE")
     note: Mapped[str] = mapped_column(Text, default="")
     source_kind: Mapped[str] = mapped_column(String(8), default="")   # IN (inside the team) | OUT (supplier, other unit…)
     source: Mapped[str] = mapped_column(String(120), default="")      # which unit / supplier

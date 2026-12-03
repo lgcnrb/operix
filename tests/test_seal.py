@@ -20,7 +20,7 @@ def _db(tmp_path, n=3):
         for i in range(n):
             tid = tasks.create_task(s, me, title=f"Deneme işi {i}", owner_id=u.id,
                                     plan_start=date.today() - timedelta(days=3), plan_end=date.today())
-            tasks.start_task(s, me, tid)
+            tasks.start_task(s, me, tid, date.today() - timedelta(days=3))
             tasks.add_comment(s, me, tid, "ilerliyor")
         tasks.complete_task(s, me, tid, result="Yapıldı, kontrol edildi")
     return e, path
