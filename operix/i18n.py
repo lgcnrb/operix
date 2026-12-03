@@ -139,6 +139,9 @@ def _en_part(s: str) -> str:
     return "".join(x if i % 2 else _en_part(x) for i, x in enumerate(parts))
 
 
+_COUNT = re.compile(r"^(.*\S) \((\d[\d.,]*)\)$", re.S)
+
+
 def _tr(s: str, depth: int = 0, cells: bool = False) -> str:
     if not s or (LANG == "tr" and not getattr(_FORCE, "on", False)) or depth > 6:
         return s
@@ -168,6 +171,12 @@ def _tr(s: str, depth: int = 0, cells: bool = False) -> str:
         m = _UNIT.match(core)
         if m and m.group(2) in UNIT_WORDS and m.group(2) in _EXACT and (cells or m.group(3) is None):
             hit = m.group(1) + _EXACT[m.group(2)] + (m.group(3) or "")
+    if hit is None:                                         # "Açılan (24)", "Notlar (3)" → the words + the count
+        m = _COUNT.match(core)
+        if m:
+            head = _tr(m.group(1), depth + 1, cells)
+            if head != m.group(1):
+                hit = f"{head} ({m.group(2)})"
     if hit is None and len(core) > 2 and core[0] == "(" and core[-1] == ")":
         inner = _tr(core[1:-1], depth + 1, cells)
         if inner != core[1:-1]:

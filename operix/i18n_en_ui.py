@@ -249,7 +249,6 @@ Yalnız Windows'ta: diğer sistemlerde /ca sayfasındaki adımları izleyin || W
 Sertifika bu bilgisayara eklendi — tarayıcıyı kapatıp yeniden açın || Certificate added to this computer — close and reopen the browser
 Sertifika eklenmedi (onay verilmedi ya da Windows izin vermedi) || Certificate not added (not confirmed, or Windows did not allow it)
 {} dk hareketsizlik: oturum kendiliğinden kapandı || {} min idle: session closed automatically
-{} gün || {} days
 firma adı: {} || company name: {}
 oturum zaman aşımı: {} dk || session timeout: {} min
 yedek kopyası klasörü: {} || backup copy folder: {}
@@ -261,7 +260,6 @@ açıldı || started
 durduruldu || stopped
 yeniden başlatıldı || restarted
 Filtre || Filter
-Pasif || Inactive
 {n} gün gecikti || {n} days overdue
 {n} gün kaldı || {n} days left
 her {} gün || every {} days
@@ -269,9 +267,6 @@ her {} gün || every {} days
 bugün || today
 “{}” için sonuç yok — Stok kodu, üretici kodu veya ad deneyin || No results for “{}” — try a stock code, maker code or name
 tamam || OK
-Stok kodu || Stock code
-Kullanım || Usage
-Stok || Stock
 {} ay || {} months
 Fotoğraflar || Photos
 Tutar || Amount
@@ -285,7 +280,6 @@ Grup || Group
 Grup {} || Group {}
 aktif || active
 Listeye ekle || Add to list
-Uyarı || Warning
 Onayla || Approve
 Lisans ve sözleşmeler || Licence and agreements
 Kurulumda gösterilen metinler || The texts shown during setup
@@ -295,7 +289,6 @@ Metin bulunamadı. Uygulamayı yeniden kurun. || The text was not found. Reinsta
 Hatalı || With errors
 Sorun || Problem
 Aktar || Import
-Uygulama || Application
 İstatistik dönemi || Statistics period
 Sistem istatistikleri || System statistics
 API trafiği, yanıt süreleri ve bekleyen depo işleri || API traffic, response times and pending warehouse tasks
@@ -340,7 +333,6 @@ Benzer kayıt var: {}. Aynı şeyse onu seçin. || A similar record exists: {}. 
 Hazır seçenekler değiştirilemez || Built-in choices cannot be changed
 Birleştirilecek başka ad seçin || Choose another name to merge
 Liste değiştirdi || Changed a list
-Değer || Value
 Açık tema || Light theme
 Koyu tema || Dark theme
 Diğer || Other
@@ -647,9 +639,7 @@ Firma adı kaydedildi || Company name saved
 Veri klasörü: || Data folder:
 dosya || files
 Excel || Excel
-Genel || General
 Silme || Deleting
-Ne işe yarar || What it is for
 Yardım || Help
 Kullanım kılavuzunu aç || Open the user guide
 Hat || Line
@@ -1194,7 +1184,6 @@ Geciken ({}) || Overdue ({})
 Yaklaşan ({}) || Due soon ({})
 Onay bekleyen ({}) || Waiting for approval ({})
 Bana atanan || Assigned to me
-Yaklaşan || Due soon
 Onay bekleyen || Waiting for approval
 tema|Açık || Light
 Herkese kendi iş bildirimlerini de gönder || Also send everyone their own task notifications
@@ -2066,4 +2055,56 @@ Plan başlangıcı geçti: ilerleme girince iş başlar, geç başlamanın neden
 kayıtlı || recorded
 Nedenin açıklamasını yazın || Write what happened
 Önceki iş uzadı, ertesi gün başlanabildi || The previous job ran long, work could start the next day
+Sorumlu || Owner
+Personel || Staff
+Notlar || Notes
+Devam ediyor || In progress
+Devam eden || Ongoing
+Takvim || Calendar
+Birimler || Units
+Geciken || Overdue
+Gecikti || Overdue
+Biten || Finished
+Makine || Machine
+Bana atananlar || Assigned to me
+Bilinmeyen liste || Unknown list
+Bilinmeyen rapor || Unknown report
+Birim raporu || Unit report
+Personel raporu || Staff report
+Boyut || Size
+Destek veren || Supporter
+Destek vermeniz istendi || You were asked to support
+Dosya || File
+Dosyalar || Files
+Dosya eklendi || File attached
+Dosya eklendi: {} || File attached: {}
+Dosya yok. || No files.
+Ekleyen || Added by
+Eksiksizlik || Completeness
+Eski || Old
+Filtreleri temizle || Clear filters
+Gecikme || Delay
+Gecikme: {} || Delay: {}
+Geri || Back
+Gizle || Hide
+HATA || ERROR
+Kaydeden || Saved by
+Kopya: {} || Copy: {}
+Ne gerekiyor || What is needed
+Not eklendi || Note added
+Onay bekleyen: {} || Waiting for approval: {}
+Onay: {} || Approval: {}
+Onaylayan || Approved by
+Ortalama sapma || Average variance
+Toplam gecikme || Total delay
+Tamamlanma || Completion
+Plan: {} || Plan: {}
+Raporu {} olarak kaydet || Save the report as {}
+Tabloyu kopyala ({}) || Copy table ({})
+Tekrar dene || Try again
+Veri kalitesi: {} || Data quality: {}
+Takip tarihi ({}) || Follow-up date ({})
+Termin ({}) || Deadline ({})
+yok || none
+Ay || Month
 """

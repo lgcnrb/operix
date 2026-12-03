@@ -21,6 +21,13 @@ Newest first. "Schema N" means the database is upgraded to version N automatical
   time), missing planned ends get an editable suggestion, "Completed" rows without an end date come in as In
   progress, repeated rows are skipped, and importing the same file again creates no duplicates. An empty template
   with drop-down lists can be downloaded.
+- **Richer sample data** (`run.py --demo`): six invented units with their managers and staff and about 90 tasks over
+  the last twelve weeks and the next two — every state, late starts and finishes with their reasons, missed targets,
+  overdue tasks with and without a reason, holds, a suspension, a returned and a reopened task, temporary solutions,
+  proposals, requests of every kind, support staff, risks across the matrix with actions and decisions, and linked
+  tasks for the critical path. Everything is written through the services, so the history and the seals are real.
+- **English UI:** the remaining Turkish words (dashboard tiles, calendar, units, workload legend, "Opened (24)" style
+  counts) are translated; the translation check now also finds Turkish words written without Turkish letters.
 - **Every slip has its reason** (schema 7): a task started after its planned start asks for the reason when it is
   started; a task whose follow-up date or deadline passed asks for it at the next update (a passed deadline also
   for the next step and the follow-up date); finishing after the first deadline still needs a deadline reason — a late
@@ -95,7 +102,7 @@ Newest first. "Schema N" means the database is upgraded to version N automatical
     to do them; this week's deadlines; my tasks by state; plan / closing approvals and requests for managers.
 - **Words for a maintenance team:** departments are called units (Birim) on screen, the department manager role
   is the unit manager, and the place list is called lines / areas (Hat / bölge). Only the wording changed; the data
-  stays as it was. The sample data is a maintenance team with four invented units.
+  stays as it was. The sample data is a maintenance team with six invented units.
 - **Lines / areas of a unit** (schema 3): a unit / line can be linked to the departments that work in it (one or
   several; none = shared by all). Departments page: the selected department's units, add / new / remove. The task
   form and the Excel import offer a department only its own and the shared units; a unit a department manager adds

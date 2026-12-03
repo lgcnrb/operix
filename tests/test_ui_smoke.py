@@ -283,7 +283,7 @@ def test_calendar_reports_departments_and_lists(tmp_path, monkeypatch):
         assert path.exists()
         w.go("departments")
         dep = w.pages["departments"]
-        assert dep.table.rowCount() == 4
+        assert dep.table.rowCount() == 6
         w.go("picklists")
         pl = w.pages["picklists"]
         assert pl.table.rowCount() >= 10

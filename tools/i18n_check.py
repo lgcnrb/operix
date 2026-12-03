@@ -16,6 +16,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 TR = re.compile(r"[çğıöşüÇĞİÖŞÜ]")
+# words that read the same in English (a visible source text without Turkish letters is otherwise checked too:
+# "Takvim", "Notlar" have no Turkish letter but are Turkish)
+SAME = {"Plan", "Normal", "Risk", "OPERIX", "Excel", "PDF", "CSV", "Python", "Desktop", "Office", "Root", "Notice",
+        "Enter", "Esc", "Web", "E-posta", "SMTP", "HTTPS", "IP", "PIN", "OK", "Windows", "Logo", "Admin",
+        "Port", "openpyxl", "qrcode", "none"}
+
+
+def source_texts() -> set[str]:
+    """The string constants of the screens and the services: what a user can see without Turkish letters."""
+    import ast
+    out = set()
+    files = list((ROOT / "operix" / "ui").rglob("*.py")) + list((ROOT / "operix" / "services").glob("*.py"))
+    for f in files:
+        for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            if isinstance(n, ast.Constant) and isinstance(n.value, str):
+                s = n.value.strip()
+                if s and not TR.search(s) and re.search(r"[a-z]", s) and re.fullmatch(r"[A-Za-z][\w /().,:'-]*", s):
+                    out.add(s)
+    return out - SAME
 
 
 def main():
@@ -55,9 +74,14 @@ def main():
         data.update(d.name for d in s.scalars(select(Department)))
         tid = s.scalar(select(Task.id).where(Task.status == "WAITING_APPROVAL"))
     left: dict[str, str] = {}
+    SOURCE = source_texts()
 
     def is_data(txt: str) -> bool:
-        return any(d and d in txt for d in data if TR.search(d))
+        if any(d and d in txt for d in data if TR.search(d)):
+            return True
+        # "who · date · reason cut short": every part with Turkish letters is (the start of) a data text
+        parts = [p.strip().rstrip("…").strip() for p in txt.split(" · ")]
+        return len(parts) > 1 and all(not TR.search(p) or any(d.startswith(p) for d in data) for p in parts)
 
     def scan(root, where):
         texts = []
@@ -82,7 +106,9 @@ def main():
             for line in plain.split("\n"):
                 line = line.strip()
                 # contains Turkish letters, or is in the dictionary but not translated (e.g. "Tema", "Marka")
-                if line and (TR.search(line) or i18n.t(line) != line) and not is_data(line):
+                plain_tr = line in SOURCE and i18n.t(line) == line          # "Takvim": no Turkish letter
+                if line and (TR.search(line) or plain_tr or i18n.t(line) != line) and not is_data(line) \
+                        and line not in data:
                     left.setdefault(line, where)
 
     w = MainWindow(Context(eng, user), app)

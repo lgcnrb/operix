@@ -474,7 +474,7 @@ def test_demo_data_is_consistent(engine):
     from operix.services import demo
     with session_scope(engine) as s:
         res = demo.seed_demo(s)
-    assert res["tasks"] >= 20 and res["departments"] == 4
+    assert res["tasks"] >= 60 and res["departments"] == 6
     with session_scope(engine) as s:
         assert tasks.integrity(s) == []
         admin = auth.user_dict(s.scalar(select(auth.User).where(auth.User.username == "admin")))
