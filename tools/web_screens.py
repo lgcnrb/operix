@@ -139,6 +139,7 @@ def main() -> int:
     ap.add_argument("--desktop", action="store_true", help="desktop size only")
     ap.add_argument("--wait", type=float, default=2.5, help="seconds to let a page load")
     ap.add_argument("--full", action="store_true", help="the whole page, not only the visible screen")
+    ap.add_argument("--lang", choices=["tr", "en"], default="tr", help="the UI language (the web follows the app's)")
     a = ap.parse_args()
     src = Path(a.db) if a.db else None
     if src is not None and not src.is_file():
@@ -153,6 +154,8 @@ def main() -> int:
     from operix.models import User
     from operix.services import auth, demo, web_pages
     from operix.web.server import COOKIE, WebServer
+    from operix import i18n
+    i18n.install(a.lang)
 
     if src is not None:
         with sqlite3.connect(src) as s_src, sqlite3.connect(home / "t.db") as s_dst:
