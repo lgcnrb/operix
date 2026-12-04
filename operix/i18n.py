@@ -359,7 +359,7 @@ def install(lang: str | None = None):
         hdr._i18n = True
         setattr(W.QTableWidget, name, hdr)
     orig_tree = W.QTreeWidget.setHeaderLabels
-    setattr(W.QTreeWidget, "setHeaderLabels", lambda self, labels, _o=orig_tree: _o(self, [t(x) for x in labels]))
+    W.QTreeWidget.setHeaderLabels = lambda self, labels, _o=orig_tree: _o(self, [t(x) for x in labels])
     W.QComboBox.addItem = _combo_add(W.QComboBox.addItem)
     for name in ("information", "warning", "critical", "question", "about"):
         _wrap(W.QMessageBox, name, idx=(1, 2), static=True)

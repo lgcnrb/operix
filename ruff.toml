@@ -1,0 +1,17 @@
+# Ruff: only rules that catch real mistakes (tests/test_code_quality.py runs it). Style rules stay off on purpose:
+# the code keeps its own layout (120 columns, Turkish texts wrapped over lines).
+line-length = 120
+target-version = "py311"
+
+[lint]
+select = [
+    "E9",    # syntax errors
+    "F",     # pyflakes: undefined names, unused imports / variables
+    "B",     # bugbear: likely bugs (mutable defaults, loop variables in closures, ...)
+    "ISC",   # implicit string concatenation: a forgotten comma joins two list items
+    "PLE",   # pylint errors
+]
+ignore = [
+    "B905",  # zip(strict=): the paired lists always have the same length (report heads / cells, seal fields / values)
+    "B008",  # function calls in defaults: used on purpose for immutable values
+]

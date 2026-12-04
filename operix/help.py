@@ -11,146 +11,146 @@ from .config import APP_NAME, VERSION
 from .i18n import t as tr
 
 INTRO = [
-    ("Programın amacı", "İşletmedeki tüm işlerin, görevlerin ve projelerin tek bir yerden planlanması, sorumlusuna "
-     "atanması, zamanında bitirilmesi ve yönetim tarafından anlık izlenmesi. Hiçbir iş unutulmaz, geciken iş "
-     "kendiliğinden görünür."),
-    ("Temel akış", "1) Yönetici işi açar: tanım, birim, sorumlu, öncelik, termin; kapanışın onayına gelip "
-     "gelmeyeceğini seçer. Personel kendi işini önerebilir; planı yöneticinin onayına gider. 2) Sorumlu işi başlatır, "
-     "'Güncelle' ile ilerlemesini, sıradaki adımı ve takip tarihini girer; ilerleyemiyorsa 'Beklet' der. 3) Bitirince "
-     "gerçek bitiş tarihi ve yapılan işle 'Tamamlandı' der. 4) Birim yöneticisi onaylar ya da nedenini yazarak geri "
-     "gönderir. 5) Onaylanan iş raporlara ve arşive geçer."),
-    ("Termin ve gecikme", "İlk termin iş atanınca sabitlenir, değişmez; güncel termin yalnız nedeni yazılarak "
-     "değiştirilir (personel talep eder, yönetici karar verir). Termini geçen iş kendiliğinden 'Gecikti' olur; "
-     "nedeni, kaynağı, aksiyonu ve takip tarihi 'Gecikme bildir' ile kaydedilir. İlk terminden sonra biten işte "
-     "gecikme nedeni zorunludur. Bütün süreler iş günüyle sayılır (Ayarlar → İş kuralları)."),
-    ("Hiçbir şey silinmez", "İş silinmez, gerekirse nedeni yazılarak iptal edilir. Her değişiklik kim, ne zaman, "
-     "neyi neden neye çevirdi bilgisiyle işin geçmişine yazılır; geçmiş değiştirilemez ve mühürlüdür."),
+    ("Programın amacı", ("İşletmedeki tüm işlerin, görevlerin ve projelerin tek bir yerden planlanması, sorumlusuna "
+      "atanması, zamanında bitirilmesi ve yönetim tarafından anlık izlenmesi. Hiçbir iş unutulmaz, geciken iş "
+      "kendiliğinden görünür.")),
+    ("Temel akış", ("1) Yönetici işi açar: tanım, birim, sorumlu, öncelik, termin; kapanışın onayına gelip "
+      "gelmeyeceğini seçer. Personel kendi işini önerebilir; planı yöneticinin onayına gider. 2) Sorumlu işi başlatır, "
+      "'Güncelle' ile ilerlemesini, sıradaki adımı ve takip tarihini girer; ilerleyemiyorsa 'Beklet' der. 3) Bitirince "
+      "gerçek bitiş tarihi ve yapılan işle 'Tamamlandı' der. 4) Birim yöneticisi onaylar ya da nedenini yazarak geri "
+      "gönderir. 5) Onaylanan iş raporlara ve arşive geçer.")),
+    ("Termin ve gecikme", ("İlk termin iş atanınca sabitlenir, değişmez; güncel termin yalnız nedeni yazılarak "
+      "değiştirilir (personel talep eder, yönetici karar verir). Termini geçen iş kendiliğinden 'Gecikti' olur; "
+      "nedeni, kaynağı, aksiyonu ve takip tarihi 'Gecikme bildir' ile kaydedilir. İlk terminden sonra biten işte "
+      "gecikme nedeni zorunludur. Bütün süreler iş günüyle sayılır (Ayarlar → İş kuralları).")),
+    ("Hiçbir şey silinmez", ("İş silinmez, gerekirse nedeni yazılarak iptal edilir. Her değişiklik kim, ne zaman, "
+      "neyi neden neye çevirdi bilgisiyle işin geçmişine yazılır; geçmiş değiştirilemez ve mühürlüdür.")),
 ]
 
 HELP: dict[str, tuple[str, list[tuple[str, str]]]] = {
     "HomePage": ("Panelim", [
-        ("Yapmanız gerekenler", "En üstteki liste sizi bekleyenleri önce yapılacak sırayla, her biri için ne "
-         "yapacağınızı tek cümleyle gösterir: gecikme nedeni, takip tarihi, onaylar, talepler, aksiyonlar; sistem "
-         "yöneticisine kurulum eksikleri (birim yöneticisi, tatiller, yedek, e-posta). Satıra tıklayınca ilgili sayfa "
-         "açılır. Liste boşsa sizi bekleyen bir şey yoktur."),
-        ("Size özel", "Program bu sayfayla açılır ve yalnız sizi ilgilendirenleri gösterir: açık, tamamlanan, geciken, "
-         "bugün biten, bekleyen ve yeni işleriniz; önce yapılacaklar sırasıyla işleriniz (gecikme nedeni eksik, takibi "
-         "gelen, geciken, bugün biten, yeni); bu haftaki yoğunluğunuz ve okunmamış bildirimleriniz."),
-        ("Yeni iş geldiğinde", "Yönetici size iş açtığı anda iş 'Yeni' işaretiyle burada ve bildirimlerde görünür, "
-         "ekranın köşesinde bir kart da çıkar. İşi açtığınızda ya da üzerinde işlem yaptığınızda okundu sayılır."),
-        ("Yöneticiler için", "'Kararımı bekleyenler' plan onayı, kapanış onayı ve talepleri; 'Atadığım işler' "
-         "başkasına verdiğiniz açık işleri ve kişinin işi görüp görmediğini gösterir. Kendine ait işi olmayan "
-         "yöneticide kişisel kartlar ve grafikler gösterilmez, kararlar öne çıkar."),
-        ("Web'de Windows bildirimi", "Tarayıcıda 'Masaüstü bildirimlerini aç' derseniz, sekme arka plandayken de yeni "
-         "işler Windows bildirimi olarak gelir."),
+        ("Yapmanız gerekenler", ("En üstteki liste sizi bekleyenleri önce yapılacak sırayla, her biri için ne "
+          "yapacağınızı tek cümleyle gösterir: gecikme nedeni, takip tarihi, onaylar, talepler, aksiyonlar; sistem "
+          "yöneticisine kurulum eksikleri (birim yöneticisi, tatiller, yedek, e-posta). Satıra tıklayınca ilgili sayfa "
+          "açılır. Liste boşsa sizi bekleyen bir şey yoktur.")),
+        ("Size özel", ("Program bu sayfayla açılır ve yalnız sizi ilgilendirenleri gösterir: açık, tamamlanan, geciken, "
+          "bugün biten, bekleyen ve yeni işleriniz; önce yapılacaklar sırasıyla işleriniz (gecikme nedeni eksik, takibi "
+          "gelen, geciken, bugün biten, yeni); bu haftaki yoğunluğunuz ve okunmamış bildirimleriniz.")),
+        ("Yeni iş geldiğinde", ("Yönetici size iş açtığı anda iş 'Yeni' işaretiyle burada ve bildirimlerde görünür, "
+          "ekranın köşesinde bir kart da çıkar. İşi açtığınızda ya da üzerinde işlem yaptığınızda okundu sayılır.")),
+        ("Yöneticiler için", ("'Kararımı bekleyenler' plan onayı, kapanış onayı ve talepleri; 'Atadığım işler' "
+          "başkasına verdiğiniz açık işleri ve kişinin işi görüp görmediğini gösterir. Kendine ait işi olmayan "
+          "yöneticide kişisel kartlar ve grafikler gösterilmez, kararlar öne çıkar.")),
+        ("Web'de Windows bildirimi", ("Tarayıcıda 'Masaüstü bildirimlerini aç' derseniz, sekme arka plandayken de yeni "
+          "işler Windows bildirimi olarak gelir.")),
     ]),
     "DashboardPage": ("Yönetim paneli", [
-        ("Süzgeçler", "Dönem (bu hafta, bu ay, son 3 ay…), sorumlu, makine ve kategori seçin; bütün kartlar ve "
-         "grafikler buna göre hesaplanır."),
-        ("Kartlar", "Açık işler, tamamlanan, geciken, yaklaşan terminler, karar bekleyenler ve gecikme nedeni eksik "
-         "işler; altında önceki dönemle farkı. Karta tıklayınca o işlerin listesi açılır."),
-        ("Grafikler", "Haftalık faaliyet (açılan, biten, hafta sonunda açık iş), personel / birim / hat / makineye göre "
-         "iş yükü, açık yüksek ve kritik işlerin zaman çizelgesi, dönem performansı ve veri kalitesi."),
-        ("Oranlar", "Tamamlanma oranı tamamlanan ÷ (tamamlanan + açık) işlerdir; iptal ayrı. İlk termin başarısı biten "
-         "işlerin yüzde kaçının İLK terminde ya da önce bittiğidir: termin revizyonu bu oranı iyileştirmez. Hiç iş "
-         "yoksa '—' görünür."),
+        ("Süzgeçler", ("Dönem (bu hafta, bu ay, son 3 ay…), sorumlu, makine ve kategori seçin; bütün kartlar ve "
+          "grafikler buna göre hesaplanır.")),
+        ("Kartlar", ("Açık işler, tamamlanan, geciken, yaklaşan terminler, karar bekleyenler ve gecikme nedeni eksik "
+          "işler; altında önceki dönemle farkı. Karta tıklayınca o işlerin listesi açılır.")),
+        ("Grafikler", ("Haftalık faaliyet (açılan, biten, hafta sonunda açık iş), personel / birim / hat / makineye göre "
+          "iş yükü, açık yüksek ve kritik işlerin zaman çizelgesi, dönem performansı ve veri kalitesi.")),
+        ("Oranlar", ("Tamamlanma oranı tamamlanan ÷ (tamamlanan + açık) işlerdir; iptal ayrı. İlk termin başarısı biten "
+          "işlerin yüzde kaçının İLK terminde ya da önce bittiğidir: termin revizyonu bu oranı iyileştirmez. Hiç iş "
+          "yoksa '—' görünür.")),
     ]),
     "TasksPage": ("İşler", [
-        ("Görünümler", "Üstteki sekmeler: Açık, Bana atanan, Geciken, Yaklaşan, Beklemede, Onay bekleyen (kapanış ve "
-         "plan onayı), Tamamlanan, İptal, Tümü. Birim, hat, sorumlu, öncelik ve kategori ile daraltabilir, arama "
-         "kutusuna iş no, makine veya kelime yazabilirsiniz."),
-        ("Yeni iş", "Yönetici: 'Yeni iş' — tanım, birim, sorumlu, öncelik (düşük / normal / yüksek / kritik), hat, "
-         "makine, kategori, plan başlangıcı ve termin; 'Tamamlanınca onayıma gelsin' kutusuyla kapanış onayını seçer. "
-         "İş hemen planlanır, sorumluya bildirim gider. Personel: 'İş öner' — plan ve kapanış birim yöneticisinin "
-         "onayına gider."),
-        ("İşi kim yürütür", "İşi yalnız sorumlusu başlatır, günceller, bekletir, gecikme bildirir, talep açar ve "
-         "tamamlar. Yönetici planlar, atar, askıya alır, karar verir, onaylar, geri gönderir, iptal eder ve yeniden "
-         "açar."),
-        ("İş kartı", "Satıra çift tıklayın: ilk ve güncel termin, süreler (iş günü), sıradaki adım, gecikme kayıtları, "
-         "bekleme dönemleri, talepler, notlar, dosyalar ve değişiklik geçmişi. Yalnız yapabileceğiniz işlemlerin "
-         "düğmeleri görünür: Planı onayla, Başlat, Güncelle, Beklet, Devam ettir, Gecikme bildir, Talep, Tamamlandı, "
-         "Onayla, Geri gönder, Askıya al, İptal, Yeniden aç."),
-        ("Aynı anda düzenleme", "Siz kartı açtıktan sonra başka biri işi değiştirdiyse kaydınız reddedilir ve kart en "
-         "son hâliyle yenilenir; kimsenin değişikliği sessizce kaybolmaz."),
+        ("Görünümler", ("Üstteki sekmeler: Açık, Bana atanan, Geciken, Yaklaşan, Beklemede, Onay bekleyen (kapanış ve "
+          "plan onayı), Tamamlanan, İptal, Tümü. Birim, hat, sorumlu, öncelik ve kategori ile daraltabilir, arama "
+          "kutusuna iş no, makine veya kelime yazabilirsiniz.")),
+        ("Yeni iş", ("Yönetici: 'Yeni iş' — tanım, birim, sorumlu, öncelik (düşük / normal / yüksek / kritik), hat, "
+          "makine, kategori, plan başlangıcı ve termin; 'Tamamlanınca onayıma gelsin' kutusuyla kapanış onayını seçer. "
+          "İş hemen planlanır, sorumluya bildirim gider. Personel: 'İş öner' — plan ve kapanış birim yöneticisinin "
+          "onayına gider.")),
+        ("İşi kim yürütür", ("İşi yalnız sorumlusu başlatır, günceller, bekletir, gecikme bildirir, talep açar ve "
+          "tamamlar. Yönetici planlar, atar, askıya alır, karar verir, onaylar, geri gönderir, iptal eder ve yeniden "
+          "açar.")),
+        ("İş kartı", ("Satıra çift tıklayın: ilk ve güncel termin, süreler (iş günü), sıradaki adım, gecikme kayıtları, "
+          "bekleme dönemleri, talepler, notlar, dosyalar ve değişiklik geçmişi. Yalnız yapabileceğiniz işlemlerin "
+          "düğmeleri görünür: Planı onayla, Başlat, Güncelle, Beklet, Devam ettir, Gecikme bildir, Talep, Tamamlandı, "
+          "Onayla, Geri gönder, Askıya al, İptal, Yeniden aç.")),
+        ("Aynı anda düzenleme", ("Siz kartı açtıktan sonra başka biri işi değiştirdiyse kaydınız reddedilir ve kart en "
+          "son hâliyle yenilenir; kimsenin değişikliği sessizce kaybolmaz.")),
         ("Excel", "Görünen liste, özet sayfasıyla birlikte Excel'e aktarılır."),
-        ("Excel'den aktar", "Mevcut iş planı Excel'ini seçin: her satırın ne olacağı önceden gösterilir, siz 'Aktar' "
-         "diyene kadar hiçbir şey kaydedilmez. Sorumlu kodlarını kullanıcılara eşleyin, plan bitişi eksik satırlara "
-         "tarih verin. Aynı dosya yeniden aktarılırsa iş çoğalmaz."),
-        ("Hat / bölge", "Birimin içindeki hat, bölge veya ekipman alanı. Listeden seçilir; işler ve raporlar buna göre "
-         "süzülür ve gruplanır."),
+        ("Excel'den aktar", ("Mevcut iş planı Excel'ini seçin: her satırın ne olacağı önceden gösterilir, siz 'Aktar' "
+          "diyene kadar hiçbir şey kaydedilmez. Sorumlu kodlarını kullanıcılara eşleyin, plan bitişi eksik satırlara "
+          "tarih verin. Aynı dosya yeniden aktarılırsa iş çoğalmaz.")),
+        ("Hat / bölge", ("Birimin içindeki hat, bölge veya ekipman alanı. Listeden seçilir; işler ve raporlar buna göre "
+          "süzülür ve gruplanır.")),
     ]),
     "CalendarPage": ("Takvim", [
-        ("Zaman çizelgesi", "Her iş bir satır: açık renkli çubuk planlanan, koyu çubuk gerçekleşen süredir. Termin "
-         "revize edildiyse gri çizgi ilk termini gösterir. Kırmızı kesikli çizgi gecikmeyi, dikey çizgi bugünü "
-         "gösterir."),
-        ("Aralık", "Haftalık, aylık veya üç aylık görünüm; oklarla ileri geri gidin, 'Bugün' ile dönün. Birim ve "
-         "sorumlu seçerek daraltın."),
+        ("Zaman çizelgesi", ("Her iş bir satır: açık renkli çubuk planlanan, koyu çubuk gerçekleşen süredir. Termin "
+          "revize edildiyse gri çizgi ilk termini gösterir. Kırmızı kesikli çizgi gecikmeyi, dikey çizgi bugünü "
+          "gösterir.")),
+        ("Aralık", ("Haftalık, aylık veya üç aylık görünüm; oklarla ileri geri gidin, 'Bugün' ile dönün. Birim ve "
+          "sorumlu seçerek daraltın.")),
         ("İşi açmak", "Çubuğa veya iş adına çift tıklayınca iş kartı açılır."),
     ]),
     "RisksPage": ("Risk ve aksiyon", [
-        ("Riskler", "Henüz gerçekleşmemiş olası olaylar. Olasılık ve etki seçilir; seviye nitel matristen gelir "
-         "(Düşük, Orta, Yüksek, Kritik — puan değildir). Matristeki hücreye tıklayınca liste süzülür. Kritik riskte "
-         "yöneticiye hemen bildirim gider; kritik güvenlik riskinde İSG prosedürü beklenmeden uygulanır."),
-        ("Aksiyonlar", "Düzeltici / önleyici aksiyon: kim, neyi, ne zamana kadar yapacak. Sorumlusu 'Yapıldı' der, "
-         "işin yöneticisi doğrular. Termini geçen aksiyon için sorumluya bildirim gider."),
+        ("Riskler", ("Henüz gerçekleşmemiş olası olaylar. Olasılık ve etki seçilir; seviye nitel matristen gelir "
+          "(Düşük, Orta, Yüksek, Kritik — puan değildir). Matristeki hücreye tıklayınca liste süzülür. Kritik riskte "
+          "yöneticiye hemen bildirim gider; kritik güvenlik riskinde İSG prosedürü beklenmeden uygulanır.")),
+        ("Aksiyonlar", ("Düzeltici / önleyici aksiyon: kim, neyi, ne zamana kadar yapacak. Sorumlusu 'Yapıldı' der, "
+          "işin yöneticisi doğrular. Termini geçen aksiyon için sorumluya bildirim gider.")),
         ("Kararlar", "İşin ilerlemesi için beklenen yönetim kararları; yönetici kararı kaydedene kadar açık kalır."),
-        ("Erken uyarılar", "Plan başlangıcı geçen, termini yaklaşıp açık aksiyonu olan, takibi geçen, iki kez revize "
-         "edilen, ön koşulu bitmeyen işler ve bir kişide yığılan terminler. Sinyaldir, kesin gecikme tahmini değildir."),
-        ("Kritik yol", "İş kartından eklenen bağımlılıklarla (ön koşul) bağlı açık işler, iş günüyle: bolluğu 0 olan "
-         "işler kritik yoldadır; eksi bolluk termine plana göre yetişilemeyeceğini gösterir. Döngü oluşturan bağımlılık "
-         "eklenmez, tarihler kendiliğinden değişmez."),
+        ("Erken uyarılar", ("Plan başlangıcı geçen, termini yaklaşıp açık aksiyonu olan, takibi geçen, iki kez revize "
+          "edilen, ön koşulu bitmeyen işler ve bir kişide yığılan terminler. Sinyaldir, kesin gecikme tahmini değildir.")),
+        ("Kritik yol", ("İş kartından eklenen bağımlılıklarla (ön koşul) bağlı açık işler, iş günüyle: bolluğu 0 olan "
+          "işler kritik yoldadır; eksi bolluk termine plana göre yetişilemeyeceğini gösterir. Döngü oluşturan bağımlılık "
+          "eklenmez, tarihler kendiliğinden değişmez.")),
     ]),
     "ReportsPage": ("Raporlar", [
-        ("Birim ve personel", "Her birim / kişi için toplam, tamamlanan, açık (başlanmamış, devam eden, bekleyen, "
-         "geciken), yüksek / kritik açık iş; tamamlanma ve ilk termin başarısı, ortalama verilen termin ve "
-         "sonuçlandırma süresi (iş günü). İş sayısı performans puanı değildir."),
-        ("Plan ve gerçek", "Biten her işin planlanan süresi, gerçekleşen süresi ve aradaki fark (sapma) ayrı ayrı, iş "
-         "günüyle hesaplanır."),
-        ("Gecikmeler ve nedenleri", "Gecikmeler raporu termini geçen ve ilk terminden sonra biten işleri, ilk ve "
-         "güncel aşımı, neden, kaynak, aksiyon ve takip tarihiyle gösterir; nedeni girilmemiş gecikme kırmızıdır. "
-         "Gecikme nedenleri raporu nedenleri en çok görülenden başlayarak sıralar (Pareto)."),
-        ("Akış ve kapanış", "Akış ve darboğaz: hafta sonlarındaki durum dağılımı ve her aşamadaki bekleme süreleri. "
-         "Kapanış kalitesi: yeniden açılan işler, kalıcı / geçici çözüm, onay süresi, son 4 haftanın iş birikimi."),
+        ("Birim ve personel", ("Her birim / kişi için toplam, tamamlanan, açık (başlanmamış, devam eden, bekleyen, "
+          "geciken), yüksek / kritik açık iş; tamamlanma ve ilk termin başarısı, ortalama verilen termin ve "
+          "sonuçlandırma süresi (iş günü). İş sayısı performans puanı değildir.")),
+        ("Plan ve gerçek", ("Biten her işin planlanan süresi, gerçekleşen süresi ve aradaki fark (sapma) ayrı ayrı, iş "
+          "günüyle hesaplanır.")),
+        ("Gecikmeler ve nedenleri", ("Gecikmeler raporu termini geçen ve ilk terminden sonra biten işleri, ilk ve "
+          "güncel aşımı, neden, kaynak, aksiyon ve takip tarihiyle gösterir; nedeni girilmemiş gecikme kırmızıdır. "
+          "Gecikme nedenleri raporu nedenleri en çok görülenden başlayarak sıralar (Pareto).")),
+        ("Akış ve kapanış", ("Akış ve darboğaz: hafta sonlarındaki durum dağılımı ve her aşamadaki bekleme süreleri. "
+          "Kapanış kalitesi: yeniden açılan işler, kalıcı / geçici çözüm, onay süresi, son 4 haftanın iş birikimi.")),
         ("Veri kalitesi", "Düzeltilmesi gereken kayıtlar ve ne yapılacağı; eksiksizlik ve geçerlilik oranları ayrı."),
         ("Excel", "Rapor tabloları ekrandakiyle aynı hesaplamayla Excel'e aktarılır."),
     ]),
     "AuditLogPage": ("Denetim kaydı", [
-        ("Ne görürüm", "Giriş / çıkış, kullanıcı ve yetki değişiklikleri, birim ve liste değişiklikleri, ayarlar. "
-         "İşlerdeki değişiklikler her işin kendi geçmişindedir."),
+        ("Ne görürüm", ("Giriş / çıkış, kullanıcı ve yetki değişiklikleri, birim ve liste değişiklikleri, ayarlar. "
+          "İşlerdeki değişiklikler her işin kendi geçmişindedir.")),
         ("Değiştirilemez", "Kayıtlar silinemez ve değiştirilemez; mühür ile korunur."),
     ]),
     "DepartmentsPage": ("Birimler", [
-        ("Birim", "İşlerin bağlı olduğu birim. Her birimin bir yöneticisi olabilir: o birimde iş açar, "
-         "atar ve tamamlanan işleri onaylar."),
-        ("Hatlar / bölgeler", "Birimi seçin; sağda hatları / bölgeleri görünür (örn. Hat 1, Pres hattı). Listeden "
-         "seçip Ekle deyin ya da + ile yenisini açın. İş formunda yalnız o birimin hatları ve ortak olanlar çıkar. "
-         "Bir hat birden çok birimde olabilir; hiçbir birime bağlı olmayan hat ortaktır."),
-        ("Kullanımdan kaldırma", "İşi olan birim silinmez; açık işleri başka birime aktarıldıktan sonra "
-         "kullanımdan kaldırılır, geçmişi korunur."),
+        ("Birim", ("İşlerin bağlı olduğu birim. Her birimin bir yöneticisi olabilir: o birimde iş açar, "
+          "atar ve tamamlanan işleri onaylar.")),
+        ("Hatlar / bölgeler", ("Birimi seçin; sağda hatları / bölgeleri görünür (örn. Hat 1, Pres hattı). Listeden "
+          "seçip Ekle deyin ya da + ile yenisini açın. İş formunda yalnız o birimin hatları ve ortak olanlar çıkar. "
+          "Bir hat birden çok birimde olabilir; hiçbir birime bağlı olmayan hat ortaktır.")),
+        ("Kullanımdan kaldırma", ("İşi olan birim silinmez; açık işleri başka birime aktarıldıktan sonra "
+          "kullanımdan kaldırılır, geçmişi korunur.")),
     ]),
     "PickListsPage": ("Listeler", [
-        ("Neden liste", "İş kategorileri ve hatlar / bölgeler elle yazılmaz, listeden seçilir. Böylece 'Bakım / bakim "
-         "/ BAKIM' raporda üç ayrı grup olmaz."),
-        ("Hatlar / bölgeler", "Hat ve bölge adlarını tek tip yazın (örn. Hat 2 · Pres); iş formunda ve "
-         "Excel aktarımında bu liste kullanılır."),
+        ("Neden liste", ("İş kategorileri ve hatlar / bölgeler elle yazılmaz, listeden seçilir. Böylece 'Bakım / bakim "
+          "/ BAKIM' raporda üç ayrı grup olmaz.")),
+        ("Hatlar / bölgeler", ("Hat ve bölge adlarını tek tip yazın (örn. Hat 2 · Pres); iş formunda ve "
+          "Excel aktarımında bu liste kullanılır.")),
         ("Benzer adlar", "Aynı şeyin farklı yazılışları birleştirilir; o kategoriyi kullanan işler tek yazılışa geçer."),
     ]),
     "UsersPage": ("Kullanıcılar", [
-        ("Roller", "Sistem yöneticisi her şeyi yapar. Birim yöneticisi iş açar, atar ve onaylar; bütün işleri, "
-         "Yönetim panelini, raporları ve denetim kaydını görür. Personel yalnız kendine atanan işleri görür ve günceller."),
-        ("Birim ve e-posta", "Kullanıcının birimi hangi işleri göreceğini belirler; e-posta adresine iş "
-         "bildirimleri gider."),
+        ("Roller", ("Sistem yöneticisi her şeyi yapar. Birim yöneticisi iş açar, atar ve onaylar; bütün işleri, "
+          "Yönetim panelini, raporları ve denetim kaydını görür. Personel yalnız kendine atanan işleri görür ve günceller.")),
+        ("Birim ve e-posta", ("Kullanıcının birimi hangi işleri göreceğini belirler; e-posta adresine iş "
+          "bildirimleri gider.")),
         ("Silme", "İş kayıtlarında geçen kullanıcı silinmez, pasife alınır."),
     ]),
     "SettingsPage": ("Ayarlar", [
-        ("Bölümler", "Görünüm ve dil, iş kuralları (çalışma günleri, tatiller, yaklaşan iş ve gecikme uyarıları), "
-         "yedekleme ve geri "
-         "yükleme, e-posta bildirimleri, arka planda çalışma, web sunucusu, destek."),
+        ("Bölümler", ("Görünüm ve dil, iş kuralları (çalışma günleri, tatiller, yaklaşan iş ve gecikme uyarıları), "
+          "yedekleme ve geri "
+          "yükleme, e-posta bildirimleri, arka planda çalışma, web sunucusu, destek.")),
     ]),
     "WebAdminPage": ("Web sunucusu", [
         ("Ne işe yarar", "Telefondan ve başka bilgisayarlardan tarayıcıyla bağlanmak için. Aynı veriler, aynı kurallar."),
-        ("Erişim", "Yalnız 'web erişimi' verilen kullanıcılar girebilir. Açık oturumlar ve erişim kaydı burada "
-         "görünür."),
+        ("Erişim", ("Yalnız 'web erişimi' verilen kullanıcılar girebilir. Açık oturumlar ve erişim kaydı burada "
+          "görünür.")),
     ]),
 }
 
@@ -235,24 +235,24 @@ GLOSSARY = [
     ("Güncel termin", "Nedeni yazılarak değiştirilmiş termin. Gecikme buna göre de gösterilir."),
     ("Takip tarihi", "Sıradaki adımın hedef tarihi; işin ara hedefidir. Geçerse nedeni sorulur."),
     ("İş günü", "Bütün süreler ve gecikmeler çalışma günüyle sayılır (Ayarlar → İş kuralları); aynı gün 0'dır."),
-    ("Beklemede / Askıda", "Beklemede: işi yapan engel bildirdi. Askıda: yönetici durdurdu. İkisinde de ilk termin "
-                           "değişmez."),
+    ("Beklemede / Askıda", ("Beklemede: işi yapan engel bildirdi. Askıda: yönetici durdurdu. İkisinde de ilk termin "
+                            "değişmez.")),
     ("Destek personeli", "İşe yardım eden kişi: işi görür, not ve dosya ekler; iş sorumlusunda kalır."),
     ("Kalıcı / geçici çözüm", "Kapanışta seçilir; geçici çözümle kapanan işler kapanış kalitesi raporunda görünür."),
-    ("Mühür", "Geçmiş, notlar ve denetim kaydı değiştirilemez; değiştirilmeye çalışılırsa bütünlük kontrolü bunu "
-              "gösterir."),
+    ("Mühür", ("Geçmiş, notlar ve denetim kaydı değiştirilemez; değiştirilmeye çalışılırsa bütünlük kontrolü bunu "
+               "gösterir.")),
 ]
 FAQ = [
-    ("İşi yanlışlıkla tamamlandı yaptım.", "Onay bekliyorsa yöneticinize geri göndermesini, onaylandıysa yeniden "
-                                           "açmasını söyleyin; ikisi de geçmişe nedeniyle yazılır."),
-    ("Termin yetişmeyecek, ne yapayım?", "İşte 'Talep' → Termin değişikliği açın, yeni tarihi ve nedenini yazın; "
-                                         "yöneticiniz karar verir. İlk termin değişmez."),
-    ("Neden bir işi silemiyorum?", "İşler silinmez ki geçmiş kaybolmasın. Gereksiz işi yöneticiniz nedeniyle iptal "
-                                   "eder."),
-    ("Telefondan girebilir miyim?", "Evet: web adresini tarayıcıda açın. Sistem yöneticisi web erişiminizi açmış "
-                                    "olmalıdır."),
-    ("Bildirim gelmiyor.", "Panelim'deki bildirimler her zaman gelir. E-posta için adresiniz kayıtlı ve e-posta "
-                           "ayarlanmış olmalı; web'de 'Masaüstü bildirimlerini aç' deyin."),
+    ("İşi yanlışlıkla tamamlandı yaptım.", ("Onay bekliyorsa yöneticinize geri göndermesini, onaylandıysa yeniden "
+                                            "açmasını söyleyin; ikisi de geçmişe nedeniyle yazılır.")),
+    ("Termin yetişmeyecek, ne yapayım?", ("İşte 'Talep' → Termin değişikliği açın, yeni tarihi ve nedenini yazın; "
+                                          "yöneticiniz karar verir. İlk termin değişmez.")),
+    ("Neden bir işi silemiyorum?", ("İşler silinmez ki geçmiş kaybolmasın. Gereksiz işi yöneticiniz nedeniyle iptal "
+                                    "eder.")),
+    ("Telefondan girebilir miyim?", ("Evet: web adresini tarayıcıda açın. Sistem yöneticisi web erişiminizi açmış "
+                                     "olmalıdır.")),
+    ("Bildirim gelmiyor.", ("Panelim'deki bildirimler her zaman gelir. E-posta için adresiniz kayıtlı ve e-posta "
+                            "ayarlanmış olmalı; web'de 'Masaüstü bildirimlerini aç' deyin.")),
 ]
 
 _CSS = """

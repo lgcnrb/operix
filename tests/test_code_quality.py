@@ -63,6 +63,17 @@ def test_lint_is_clean():
                          capture_output=True, text=True, timeout=300)
     assert out.returncode == 0 and out.stdout.strip() == "", (out.stdout + out.stderr)[-3000:]
 
+
+def test_ruff_is_clean():
+    """Ruff with the rules of ruff.toml (likely bugs, a forgotten comma between two texts…), when it is installed."""
+    import importlib.util
+    if not importlib.util.find_spec("ruff"):
+        pytest.skip("ruff not installed (pip install -r requirements-dev.txt)")
+    out = subprocess.run([sys.executable, "-m", "ruff", "check", "--no-cache", "--output-format", "concise", "."],
+                         cwd=ROOT, capture_output=True, text=True, timeout=300)
+    assert out.returncode == 0, (out.stdout + out.stderr)[-3000:]
+
+
 def test_every_program_file_carries_the_copyright_notice():
     """The copyright / licence notice heads every source file of the program."""
     files = [p for p in PKG.rglob("*.py") if "__pycache__" not in p.parts]

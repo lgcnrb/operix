@@ -559,7 +559,7 @@ class TrendChart(_Chart):
             p.setPen(qcolor(c["faint"]))
             p.drawText(QRectF(self._x(i, r) - 24, r.bottom() + 6, 48, 16), Qt.AlignmentFlag.AlignCenter, self.labels[i].strftime("%d.%m"))
         # series
-        for name, vals, color in self.series:
+        for _name, vals, color in self.series:
             pts = [QPointF(self._x(i, r), r.bottom() - r.height() * v / top) for i, v in enumerate(vals)]
             path = QPainterPath(pts[0])
             for a, b in zip(pts, pts[1:]):
@@ -593,7 +593,7 @@ class TrendChart(_Chart):
             p.setPen(QPen(qcolor(c["border2"]), 1, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(hx, r.top()), QPointF(hx, r.bottom()))
             lines = [self.labels[i].strftime("%d.%m.%Y")] + [f"{nm}: {vs[i]:g}" for nm, vs, _ in self.series]
-            for nm, vs, color in self.series:
+            for _nm, vs, color in self.series:
                 p.setBrush(qcolor(c["surface"]))
                 p.setPen(QPen(qcolor(color), 2.2))
                 p.drawEllipse(QPointF(hx, r.bottom() - r.height() * vs[i] / top), 4.5, 4.5)
@@ -637,7 +637,7 @@ class DonutChart(_Chart):
         size = min(self.height() - 8, self.width() * 0.46)
         ring = QRectF(6 + 11, (self.height() - size) / 2 + 11, size - 22, size - 22)
         start = 90 * 16
-        for i, (nm, v) in enumerate(self.items):
+        for i, (_nm, v) in enumerate(self.items):
             span = -int(v / total * 360 * 16 * self.progress)
             p.setPen(QPen(qcolor(cols[i % len(cols)]), 22, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap))
             p.drawArc(ring, start, span + (24 if len(self.items) > 1 else 0))

@@ -3,3 +3,4 @@
 -r requirements.txt
 pytest>=8.0            # tests: python -m pytest -q
 pyflakes>=3.0         # lint (tests/test_code_quality.py)
+ruff>=0.17            # likely bugs, rules in ruff.toml (tests/test_code_quality.py)

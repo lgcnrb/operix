@@ -388,7 +388,7 @@ def _risks_and_links(s: Session, me: dict, manager: dict, ids: dict, today: date
     risks.link(s, admin, ids["Paketleme makinesi HMI ekran değişimi"], ids["Hat 3 acil stop devresi kontrolü"], "SS")
     risks.link(s, admin, ids["Hat 3 bakım platformu imalatı"], ids["Hat 3 acil stop devresi kontrolü"])
     # notes on a few tasks, as people write them
-    for title, who, text in (
+    for title, _who, text in (
             ("Kompresör K-2 yağ ve filtre değişimi", None, "Filtreler geldi, yarın sabah duruşta değiştirilecek."),
             ("Enerji izleme sistemi kurulumu", None, "Ölçüm noktalarının yarısı bağlandı; veri akışı test edildi."),
             ("Hat 3 bakım platformu imalatı", None, "Profil kesimleri bitti, kaynak işlemine geçildi."),

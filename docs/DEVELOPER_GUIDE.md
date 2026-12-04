@@ -9,7 +9,7 @@ How the app is coded and how to extend it. The layers and rules are summarised i
 | Language | Python 3.11–3.13 |
 | UI | PyQt6 desktop + a built-in web UI (plain JS, no framework, no build step) |
 | Database | SQLite + SQLAlchemy 2 (`~/.operix/operix.db`; a network folder works with the rollback journal) |
-| Tests | pytest, offscreen Qt; GitHub Actions on every push |
+| Tests | pytest, offscreen Qt; pyflakes + ruff (`ruff.toml`: likely bugs only) inside the tests; GitHub Actions on every push |
 
 ## Folder map
 

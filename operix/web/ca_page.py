@@ -19,8 +19,8 @@ STEPS = [
         "Chrome'u kapatıp adresi yeniden açın."]),
     ("Windows", "/ca.crt", "Sertifikayı indir", [
         "Sunucunun çalıştığı bilgisayarda: Web sunucusu sayfasında Bu bilgisayara güven düğmesi yeterli.",
-        "Başka bir bilgisayarda: dosyayı açın → Sertifikayı yükle → Geçerli kullanıcı → Tüm sertifikaları aşağıdaki "
-        "depolamada sakla → Güvenilen Kök Sertifika Yetkilileri.",
+        ("Başka bir bilgisayarda: dosyayı açın → Sertifikayı yükle → Geçerli kullanıcı → Tüm sertifikaları aşağıdaki "
+         "depolamada sakla → Güvenilen Kök Sertifika Yetkilileri."),
         "Tarayıcıyı kapatıp adresi yeniden açın."]),
     ("Mac", "/ca.crt", "Sertifikayı indir", [
         "Dosyayı açın: Anahtar Zinciri Erişimi açılır, sertifika Giriş anahtar zincirine eklenir.",

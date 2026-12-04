@@ -464,14 +464,14 @@ class SettingsPage(Page):
                                  wrap=True))
         lay.addWidget(sup)
         tips = Card("Sık karşılaşılanlar")
-        for q, a in (("Bir iş geciktiği hâlde listede görünmüyor", "Gecikme plan bitiş tarihinden hesaplanır; işin "
-                                                                   "plan bitiş tarihini ve durumunu kontrol edin."),
-                     ("Yanlış işlem girdim", "İş silinmez. Yanlış kapatılan iş 'Yeniden aç' ile, yanlış açılan iş "
-                                            "nedeni yazılarak 'İptal et' ile düzeltilir; geçmişte ikisi de görünür."),
-                     ("Bildirim e-postası gelmiyor", "Ayarlar → Bildirim ve arka plan: e-posta etkin mi, 'herkese kendi "
-                                                    "bildirimleri' işaretli mi, kullanıcının e-posta adresi girili mi?"),
-                     ("Uygulama açılmıyor", "OPERIX.exe --selftest ile kurulumu doğrulayın; error.log ve "
-                                           "logs/operix.log dosyalarını destek paketiyle gönderin.")):
+        for q, a in (("Bir iş geciktiği hâlde listede görünmüyor", ("Gecikme plan bitiş tarihinden hesaplanır; işin "
+                                                                    "plan bitiş tarihini ve durumunu kontrol edin.")),
+                     ("Yanlış işlem girdim", ("İş silinmez. Yanlış kapatılan iş 'Yeniden aç' ile, yanlış açılan iş "
+                                             "nedeni yazılarak 'İptal et' ile düzeltilir; geçmişte ikisi de görünür.")),
+                     ("Bildirim e-postası gelmiyor", ("Ayarlar → Bildirim ve arka plan: e-posta etkin mi, 'herkese kendi "
+                                                     "bildirimleri' işaretli mi, kullanıcının e-posta adresi girili mi?")),
+                     ("Uygulama açılmıyor", ("OPERIX.exe --selftest ile kurulumu doğrulayın; error.log ve "
+                                            "logs/operix.log dosyalarını destek paketiyle gönderin."))):
             tips.body.addWidget(label(f"<b>{q}</b><br><span style='color:{T.c['muted']}'>{a}</span>", wrap=True))
         lay.addWidget(tips)
 

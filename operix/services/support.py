@@ -53,8 +53,8 @@ def system_info(engine) -> list[tuple[str, str]]:
         with session_scope(engine) as s:
             cnt = lambda m: s.scalar(select(func.count()).select_from(m))
             last = s.scalar(select(func.max(TaskLog.ts)))
-            rows += [("Kayıtlar", f"{cnt(Task)} iş · {cnt(TaskLog)} geçmiş kaydı · {cnt(TaskFile)} dosya · "
-                                  f"{cnt(Department)} birim · {cnt(User)} kullanıcı · {cnt(Notification)} bildirim"),
+            rows += [("Kayıtlar", (f"{cnt(Task)} iş · {cnt(TaskLog)} geçmiş kaydı · {cnt(TaskFile)} dosya · "
+                                   f"{cnt(Department)} birim · {cnt(User)} kullanıcı · {cnt(Notification)} bildirim")),
                      ("Son değişiklik", last.strftime("%d.%m.%Y %H:%M") if last else "—")]
     except Exception as e:                                # create the pack even if information cannot be gathered
         rows.append(("Veritabanı okuma", f"HATA: {e}"))

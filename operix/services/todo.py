@@ -29,8 +29,8 @@ TODO_TEXT = {
     "new": ("Yeni atanan iş", "Size verilen işi açıp inceleyin; açtığınızda yöneticiniz gördüğünüzü bilir."),
     "actions": ("Size atanan aksiyon", "Aksiyonu yapıp 'Yapıldı' deyin (Risk ve aksiyon sayfası)."),
     "plan": ("Plan onayı bekleyen öneri", "Personelin önerdiği işi inceleyip planını onaylayın ya da reddedin."),
-    "closing": ("Kapanış onayı bekleyen iş", "Tamamlanan işi kontrol edip onaylayın ya da nedenini yazarak geri "
-                                             "gönderin."),
+    "closing": ("Kapanış onayı bekleyen iş", ("Tamamlanan işi kontrol edip onaylayın ya da nedenini yazarak geri "
+                                              "gönderin.")),
     "requests": ("Karar bekleyen talep", "Termin, devir, destek, parça… taleplerine onay ya da ret verin."),
     "team_reason": ("Ekipte nedeni eksik gecikme", "Termini geçmiş ve nedeni girilmemiş işleri sorumlusundan isteyin."),
     "owner": ("Sorumlusu olmayan iş", "Açık işlere sorumlu atayın; sorumlusuz iş takip edilemez."),
@@ -39,12 +39,12 @@ TODO_TEXT = {
     "units": ("Birim tanımlı değil", "Önce birimleri açın (Mekanik, Elektrik…); işler birimlere bağlanır."),
     "unit_manager": ("Yöneticisi olmayan birim", "Her birime bir birim yöneticisi seçin: iş açar, atar ve onaylar."),
     "users": ("Kullanıcı yok", "Birim yöneticilerini ve personeli ekleyin; her kullanıcıya birimini seçin."),
-    "no_unit": ("Birimi seçilmemiş kullanıcı", "Personel ve birim yöneticilerine birimini seçin; görecekleri işler "
-                                               "buna göre belirlenir."),
+    "no_unit": ("Birimi seçilmemiş kullanıcı", ("Personel ve birim yöneticilerine birimini seçin; görecekleri işler "
+                                                "buna göre belirlenir.")),
     "holidays": ("Tatiller girilmemiş", "Bu yılın resmî tatillerini girin; gecikme ve süreler iş günüyle sayılır."),
     "backup": ("Yedek eski", "Veritabanının yedeğini alın ve yedeğin başka bir diske de kopyalandığını kontrol edin."),
-    "mail": ("E-posta ayarlanmamış", "İsterseniz e-posta sunucusunu girin: atama, gecikme ve onay bildirimleri "
-                                     "e-postayla da gider."),
+    "mail": ("E-posta ayarlanmamış", ("İsterseniz e-posta sunucusunu girin: atama, gecikme ve onay bildirimleri "
+                                      "e-postayla da gider.")),
 }
 # key → tone, desktop page, page parameters, web address
 TODO_GO = {

@@ -58,7 +58,7 @@ class StackedBars(_Chart):
                        fm.elidedText(name, Qt.TextElideMode.ElideRight, lw - 10))
             full = self.width() - lw - 44
             left = float(lw)
-            for (label, col), v in zip(self.parts, vals):
+            for (_label, col), v in zip(self.parts, vals):
                 if v <= 0:
                     continue
                 w = full * v / mx * self.progress

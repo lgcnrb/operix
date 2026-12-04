@@ -28,7 +28,7 @@ def test_page_help_is_themed_and_every_page_has_real_content(monkeypatch):
     from operix.ui import base
     from operix.ui.theme import T, apply_theme
     app = QApplication.instance() or QApplication([])
-    for name, (title, items) in hp.HELP.items():
+    for name, (_title, items) in hp.HELP.items():
         assert items and all(t.strip() and x.strip() for t, x in items), name
     assert len(hp.HELP["TasksPage"][1]) >= 4 and "CalendarPage" in hp.HELP and "DepartmentsPage" in hp.HELP
     i18n.install("en")

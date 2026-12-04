@@ -223,8 +223,8 @@ def read(s: Session, who: dict, path: str | Path, name: str | None = None) -> Pr
             r.notes_out.insert(0, ("skip", "Bu satır daha önce aktarıldı"))
         elif k in seen:
             r.include = False
-            r.notes_out.insert(0, ("skip", f"Aynı tanım {seen[k]}. satırda da var — tekrar sayıldı, atlandı "
-                                           "(farklı bir işse işaretleyin)"))
+            r.notes_out.insert(0, ("skip", (f"Aynı tanım {seen[k]}. satırda da var — tekrar sayıldı, atlandı "
+                                            "(farklı bir işse işaretleyin)")))
         elif k in existing:
             r.include = False
             r.notes_out.insert(0, ("skip", f"Aynı adla bir iş zaten var (#{existing[k]}) — atlandı"))
@@ -237,8 +237,8 @@ def _decide(r: Row, today: date | None = None):
     today = today or tasks.today()
     st = key(r.status_text)
     if r.plan_start and r.plan_end and r.plan_end < r.plan_start:
-        r.notes_out.append(("warn", f"Başlangıç ({r.plan_start:%d.%m.%Y}) plan bitişinden ({r.plan_end:%d.%m.%Y}) "
-                                    "sonra; başlangıç boş bırakıldı"))
+        r.notes_out.append(("warn", (f"Başlangıç ({r.plan_start:%d.%m.%Y}) plan bitişinden ({r.plan_end:%d.%m.%Y}) "
+                                     "sonra; başlangıç boş bırakıldı")))
         r.plan_start = None
     if "iptal" in st:
         r.target = tasks.CANCELLED
@@ -252,8 +252,8 @@ def _decide(r: Row, today: date | None = None):
     elif "tamam" in st:
         r.target = tasks.IN_PROGRESS
         r.quality = "Excel'de 'Tamamlandı' ama bitiş tarihi yok"
-        r.notes_out.append(("warn", "'Tamamlandı' ama bitiş tarihi yok → Devam ediyor; veri kalitesi listesinde "
-                                    "görünür, sorumlusu gerçek tarihle kapatır"))
+        r.notes_out.append(("warn", ("'Tamamlandı' ama bitiş tarihi yok → Devam ediyor; veri kalitesi listesinde "
+                                     "görünür, sorumlusu gerçek tarihle kapatır")))
     elif "devam" in st or "gecik" in st:
         r.target = tasks.IN_PROGRESS
     else:
