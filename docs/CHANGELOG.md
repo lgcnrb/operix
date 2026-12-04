@@ -3,6 +3,11 @@
 Newest first. "Schema N" means the database is upgraded to version N automatically on the first start, after a backup.
 
 ## 0.1.0 (not released yet)
+- **Sample data: a solar cell factory's maintenance.** Seven process units (WET, DIFFUSION, POLY, ALD, PECVD,
+  SCREEN, AGV), each with a team leader (unit manager) and technicians, and a maintenance manager who follows every
+  unit; lines A / B shared by the units plus each unit's own areas; the units' equipment (texturing baths, diffusion
+  furnaces, LPCVD, ALD reactors, PECVD, printers, sintering and test equipment, AGVs) and about 100 tasks with the
+  same variety of stories. All invented.
 - **Sample data (`--demo`), richer and believable:** every event is written on the day it happened, so the
   history, holds, requests, decisions and approvals carry real-looking dates and the flow report shows real waits;
   finished holds and suspensions, an approved deadline revision, more notes between owners and managers, attached

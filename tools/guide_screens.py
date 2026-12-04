@@ -99,13 +99,13 @@ def shoot(lang: str) -> int:
     from operix.ui.login import LoginDialog
     dialog("01_login", lambda: LoginDialog(eng))
     page("02_home_staff", "ali.k", "home")
-    page("03_home_manager", "bakim.mudur", "home")
+    page("03_home_manager", "wet.lider", "home")
     page("04_home_admin", "admin", "home")
-    page("05_tasks", "bakim.mudur", "tasks", {"view": "open"})
-    mgr, ali = window("bakim.mudur"), window("ali.k")
+    page("05_tasks", "wet.lider", "tasks", {"view": "open"})
+    mgr, ali = window("wet.lider"), window("ali.k")
     dialog("06_task_form", lambda: td.TaskFormDialog(mgr.ctx, parent=mgr))
-    hose = task("Pres 2 hidrolik hortum değişimi", "ali.k")                          # Ali's planned task
-    comp = task("Kompresör K-2 yağ ve filtre değişimi", "ali.k")                     # Ali's task in progress
+    hose = task("TX-2 banyo pompası salmastra değişimi", "ali.k")                          # Ali's planned task
+    comp = task("DI su ünitesi filtre değişimi", "ali.k")                     # Ali's task in progress
     dialog("07_task_card", lambda: td.TaskDialog(ali.ctx, comp["id"], ali))
     dialog("08_start", lambda: td.StartDialog(ali, hose))
     dialog("09_update", lambda: td.UpdateDialog(ali, comp))
@@ -116,22 +116,22 @@ def shoot(lang: str) -> int:
     dialog("11_delay", lambda: td.DelayDialog(ali, ali.ctx, comp, users))
     dialog("12_request", lambda: td.RequestDialog(ali, comp, users))
     dialog("13_complete", lambda: td.CompleteDialog(ali, comp, False))
-    late = task("Hat 1 ana pano kompanzasyon arızası")                      # overdue, reason missing
+    late = task("Fosfor difüzyon fırını PD-2 ısıtıcı bölge arızası")                      # overdue, reason missing
     owner = next(u for u in ("emre.s", "selin.c") if user(u)["id"] == late["owner_id"])
-    late = task("Hat 1 ana pano kompanzasyon arızası", owner)
+    late = task("Fosfor difüzyon fırını PD-2 ısıtıcı bölge arızası", owner)
     lw = window(owner)
     dialog("14_update_late", lambda: td.UpdateDialog(lw, late))
     dialog("15_task_card_history", lambda: td.TaskDialog(lw.ctx, late["id"], lw), tab=2)
-    waiting = task("Kompresör K-1 emniyet ventili testi")                   # waits for the manager
+    waiting = task("Kimyasal besleme odası acil duş ve göz yıkama testi")                   # waits for the manager
     dialog("16_task_card_approve", lambda: td.TaskDialog(mgr.ctx, waiting["id"], mgr))
-    page("17_dashboard", "yonetim", "dashboard")
+    page("17_dashboard", "bakim.mudur", "dashboard")
     page("18_calendar", "bakim.mudur", "calendar")
     page("19_risks", "bakim.mudur", "risks")
-    page("20_reports", "yonetim", "reports", {"report": "pareto"})
-    page("21_reports_delays", "yonetim", "reports", {"report": "delays"})
-    page("21_reports_flow", "yonetim", "reports", {"report": "flow"})            # the preview below shows it
+    page("20_reports", "bakim.mudur", "reports", {"report": "pareto"})
+    page("21_reports_delays", "bakim.mudur", "reports", {"report": "delays"})
+    page("21_reports_flow", "bakim.mudur", "reports", {"report": "flow"})            # the preview below shows it
     from operix.ui.pages.reports import PreviewDialog
-    top = window("yonetim")
+    top = window("bakim.mudur")
     dialog("21_reports_preview", lambda: PreviewDialog(top.ctx, top.pages["reports"].rep, top))
     page("22_departments", "admin", "departments")
     page("23_users", "admin", "users")

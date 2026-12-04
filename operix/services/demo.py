@@ -1,9 +1,10 @@
 # Copyright (c) 2026 Selim Birincioğlu. MIT License.
 # OPERIX — Digital Operations Management Platform. See LICENSE.
 # SPDX-License-Identifier: MIT
-"""Invented sample data (`run.py --demo` into an EMPTY database): a maintenance department with six units, its
-managers and staff, and about 90 tasks over the last twelve weeks and the next two — every state and every event of the
-work (late starts and finishes with their reasons, missed targets, holds, a suspension, returns, a reopening,
+"""Invented sample data (`run.py --demo` into an EMPTY database): the maintenance of a made-up solar cell factory —
+seven process units (WET, DIFFUSION, POLY, ALD, PECVD, SCREEN, AGV), each with its team leader and technicians, and
+a maintenance manager who follows every unit — and about 100 tasks over the last twelve weeks and the next two:
+every state and every event of the work (late starts and finishes with their reasons, missed targets, holds, a suspension, returns, a reopening,
 proposals, requests of every kind, support staff, risks, actions, decisions, dependencies, notes, attached files,
 saved report versions and the year's fixed public holidays). Everything is written through the real services, so the
 history, the seals, the rules and the notifications are what real use would produce — and every event is written on
@@ -19,37 +20,44 @@ from ..models import Task
 from . import auth, departments, picklists, tasks
 
 PASSWORD = "Demo1234"
+# The maintenance of a (made-up) solar cell factory: seven process units, each with its team leader (unit manager)
+# and technicians; the maintenance manager follows every unit.
 USERS = [  # username, name, role, unit
     ("admin", "Sistem Yöneticisi", "ADMIN", None),
-    ("yonetim", "Deniz Aksoy", "DEPT_MANAGER", None),
-    ("bakim.mudur", "Ayşe Yılmaz", "DEPT_MANAGER", "Mekanik"),
-    ("uretim.mudur", "Murat Demir", "DEPT_MANAGER", "Elektrik"),
-    ("idari.mudur", "Elif Kaya", "DEPT_MANAGER", "Otomasyon"),
-    ("isg.uzman", "Can Öztürk", "DEPT_MANAGER", "Yardımcı tesisler"),
-    ("kalibrasyon.lider", "Okan Polat", "DEPT_MANAGER", "Kalibrasyon ve ölçüm"),
-    ("atolye.lider", "Gizem Şen", "DEPT_MANAGER", "Atölye ve imalat"),
-    ("ali.k", "Ali Koç", "STAFF", "Mekanik"),
-    ("zeynep.a", "Zeynep Arslan", "STAFF", "Mekanik"),
-    ("hakan.d", "Hakan Doğan", "STAFF", "Mekanik"),
-    ("emre.s", "Emre Şahin", "STAFF", "Elektrik"),
-    ("selin.c", "Selin Çelik", "STAFF", "Elektrik"),
-    ("burak.y", "Burak Yıldız", "STAFF", "Otomasyon"),
-    ("ece.k", "Ece Kara", "STAFF", "Otomasyon"),
-    ("merve.t", "Merve Tekin", "STAFF", "Yardımcı tesisler"),
-    ("kerem.a", "Kerem Aydın", "STAFF", "Yardımcı tesisler"),
-    ("duygu.o", "Duygu Özkan", "STAFF", "Kalibrasyon ve ölçüm"),
-    ("serkan.b", "Serkan Bulut", "STAFF", "Kalibrasyon ve ölçüm"),
-    ("oguz.e", "Oğuz Erdem", "STAFF", "Atölye ve imalat"),
-    ("nazli.g", "Nazlı Güneş", "STAFF", "Atölye ve imalat"),
+    ("bakim.mudur", "Deniz Aksoy", "DEPT_MANAGER", None),                 # maintenance manager: every unit
+    ("wet.lider", "Ayşe Yılmaz", "DEPT_MANAGER", "WET"),
+    ("dif.lider", "Murat Demir", "DEPT_MANAGER", "DIFFUSION"),
+    ("poly.lider", "Elif Kaya", "DEPT_MANAGER", "POLY"),
+    ("ald.lider", "Can Öztürk", "DEPT_MANAGER", "ALD"),
+    ("pecvd.lider", "Okan Polat", "DEPT_MANAGER", "PECVD"),
+    ("screen.lider", "Gizem Şen", "DEPT_MANAGER", "SCREEN"),
+    ("agv.lider", "Tolga Uçar", "DEPT_MANAGER", "AGV"),
+    ("ali.k", "Ali Koç", "STAFF", "WET"),
+    ("zeynep.a", "Zeynep Arslan", "STAFF", "WET"),
+    ("hakan.d", "Hakan Doğan", "STAFF", "WET"),
+    ("emre.s", "Emre Şahin", "STAFF", "DIFFUSION"),
+    ("selin.c", "Selin Çelik", "STAFF", "DIFFUSION"),
+    ("burak.y", "Burak Yıldız", "STAFF", "POLY"),
+    ("ece.k", "Ece Kara", "STAFF", "POLY"),
+    ("merve.t", "Merve Tekin", "STAFF", "ALD"),
+    ("kerem.a", "Kerem Aydın", "STAFF", "ALD"),
+    ("duygu.o", "Duygu Özkan", "STAFF", "PECVD"),
+    ("serkan.b", "Serkan Bulut", "STAFF", "PECVD"),
+    ("oguz.e", "Oğuz Erdem", "STAFF", "SCREEN"),
+    ("nazli.g", "Nazlı Güneş", "STAFF", "SCREEN"),
+    ("baris.k", "Barış Kurt", "STAFF", "SCREEN"),
+    ("yusuf.a", "Yusuf Aksu", "STAFF", "AGV"),
+    ("derya.t", "Derya Tunç", "STAFF", "AGV"),
 ]
 UNITS = [u for u in dict.fromkeys(d for *_x, d in USERS if d)]
-# unit → its lines / areas (invented); a line in two units is shared by them
-PLACES = {"Mekanik": ["Pres hattı", "Hat 1", "Hat 2", "Kompresör odası", "Mekanik atölye"],
-          "Elektrik": ["Trafo merkezi", "Hat 1", "Hat 2", "Hat 3", "Depo"],
-          "Otomasyon": ["Hat 1", "Hat 2", "Paketleme"],
-          "Yardımcı tesisler": ["Kazan dairesi", "Pompa istasyonu", "Kompresör odası"],
-          "Kalibrasyon ve ölçüm": ["Kalibrasyon laboratuvarı", "Hat 1", "Pres hattı"],
-          "Atölye ve imalat": ["Mekanik atölye", "Hat 3"]}
+# unit → its lines / areas (invented); Hat A / Hat B run through every process unit and are shared by them
+PLACES = {"WET": ["Hat A", "Hat B", "Islak kimya alanı", "Kimyasal besleme odası"],
+          "DIFFUSION": ["Hat A", "Hat B", "Difüzyon fırın alanı", "Lazer alanı"],
+          "POLY": ["Hat A", "Hat B", "LPCVD alanı"],
+          "ALD": ["Hat A", "Hat B", "ALD alanı"],
+          "PECVD": ["Hat A", "Hat B", "PECVD alanı"],
+          "SCREEN": ["Hat A", "Hat B", "Baskı alanı", "Test ve sınıflandırma", "Paketleme"],
+          "AGV": ["AGV koridoru", "Şarj istasyonu", "Kaset tamponu"]}
 
 # What happens to a task (its story):
 #   done / early / late:Gxx / temp / reopen — closed (on time, early, late with the reason, temporary solution,
@@ -59,104 +67,115 @@ PLACES = {"Mekanik": ["Pres hattı", "Hat 1", "Hat 2", "Kompresör odası", "Mek
 #   "+slow" = started after its planned start (with the reason).
 # unit, title, category, machine, place, plan start (days from today), length (days), priority, story
 TASKS = [
-    ("Mekanik", "Pres 2 hidrolik ünite periyodik bakımı", "Periyodik bakım", "Pres 2", "Pres hattı", -62, 4, "NORMAL", "done"),
-    ("Mekanik", "Konveyör 3 rulman değişimi", "Arıza / onarım", "Konveyör 3", "Hat 1", -49, 2, "HIGH", "late:G01"),
-    ("Mekanik", "Kompresör K-1 hava kaçağı kontrolü", "Denetim / kontrol", "Kompresör K-1", "Kompresör odası", -41, 3, "NORMAL", "done"),
-    ("Mekanik", "Fan motoru kaplin değişimi", "Arıza / onarım", "Konveyör 3", "Hat 2", -31, 3, "HIGH", "temp"),
-    ("Mekanik", "Kaynak robotu R-2 tork ayarı", "Periyodik bakım", "Kaynak robotu R-2", "Hat 1", -22, 5, "NORMAL", "late:G03+slow"),
-    ("Mekanik", "Pres 1 kalıp bağlama civatalarının yenilenmesi", "Arıza / onarım", "Pres 1", "Pres hattı", -12, 6, "CRITICAL", "due"),
-    ("Mekanik", "Kompresör K-2 yağ ve filtre değişimi", "Periyodik bakım", "Kompresör K-2", "Kompresör odası", -6, 9, "NORMAL", "support"),
-    ("Mekanik", "Hat 2 konveyör bant gerginlik ayarı", "İyileştirme", "Konveyör 3", "Hat 2", -4, 7, "NORMAL", "hold"),
-    ("Mekanik", "Pres hattı yağlama planının güncellenmesi", "Proje", "Pres 2", "Pres hattı", -10, 16, "NORMAL", "going"),
-    ("Mekanik", "Pres 2 hidrolik hortum değişimi", "Arıza / onarım", "Pres 2", "Pres hattı", 5, 3, "HIGH", "planned"),
-    ("Mekanik", "Kompresör K-1 emniyet ventili testi", "İş güvenliği", "Kompresör K-1", "Kompresör odası", -9, 8, "HIGH", "waiting"),
-    ("Elektrik", "Pano P-4 termal kamera ölçümü", "Denetim / kontrol", "Pano P-4", "Hat 1", -70, 2, "NORMAL", "done"),
-    ("Elektrik", "Trafo T-1 yağ analizi ve bakım kontrolü", "Periyodik bakım", "Trafo T-1", "Trafo merkezi", -56, 5, "HIGH", "late:G04"),
-    ("Elektrik", "Hat 2 aydınlatma armatürlerinin LED'e dönüşümü", "İyileştirme", "Aydınlatma hattı", "Hat 2", -36, 10, "NORMAL", "reopen"),
-    ("Elektrik", "Motor koruma rölelerinin testi", "Denetim / kontrol", "Pano P-4", "Hat 3", -26, 5, "NORMAL", "early"),
-    ("Elektrik", "Kablo kanalı düzenleme — Hat 3", "Temizlik / düzen", "", "Hat 3", -14, 5, "LOW", "cancel"),
-    ("Elektrik", "Hat 1 ana pano kompanzasyon arızası", "Arıza / onarım", "Pano P-4", "Hat 1", -9, 3, "CRITICAL", "due_open"),
-    ("Elektrik", "Motor M-7 sargı izolasyon ölçümü", "Denetim / kontrol", "Motor M-7", "Hat 2", -6, 9, "NORMAL", "target"),
-    ("Elektrik", "Elektrikçi çapraz eğitim planı", "Eğitim", "", "Trafo merkezi", -18, 24, "LOW", "going"),
-    ("Elektrik", "Trafo merkezi topraklama ölçümü", "İş güvenliği", "Trafo T-1", "Trafo merkezi", -8, 8, "HIGH", "waiting"),
-    ("Elektrik", "Hat 3 acil stop devresi kontrolü", "İş güvenliği", "Pano P-4", "Hat 3", 3, 2, "CRITICAL", "planned"),
-    ("Elektrik", "Yedek motor stok sayımı", "Denetim / kontrol", "Motor M-7", "Depo", -3, 5, "NORMAL", "not_started"),
-    ("Otomasyon", "PLC-3 program yedeklerinin alınması", "Periyodik bakım", "PLC-3", "Hat 1", -66, 2, "NORMAL", "done"),
-    ("Otomasyon", "Sensör değişimi — Hat 1 giriş", "Arıza / onarım", "Sensör grubu S-1", "Hat 1", -46, 2, "HIGH", "late:G12"),
-    ("Otomasyon", "Operatör paneli OP-1 yazılım güncellemesi", "İyileştirme", "Operatör paneli OP-1", "Hat 2", -29, 6, "NORMAL", "done+slow"),
-    ("Otomasyon", "Kamera montajı — Hat 2 çıkış", "Kurulum / montaj", "Kamera K-2", "Hat 2", -23, 8, "NORMAL", "late:G09"),
-    ("Otomasyon", "Enerji izleme sistemi kurulumu", "Proje", "PLC-3", "Hat 1", -16, 26, "HIGH", "going"),
-    ("Otomasyon", "Paketleme hattı sensör kalibrasyonu", "Periyodik bakım", "Sensör grubu S-1", "Paketleme", -9, 5, "NORMAL", "due"),
-    ("Otomasyon", "Hat 2 robot hücresi güvenlik kapısı arızası", "Arıza / onarım", "Sensör grubu S-1", "Hat 2", -4, 6, "CRITICAL", "support+slow"),
-    ("Otomasyon", "Kamera K-2 görüntü işleme parametre ayarı", "İyileştirme", "Kamera K-2", "Hat 2", -3, 10, "NORMAL", "suspend"),
-    ("Otomasyon", "PLC-3 haberleşme kartı değişimi", "Arıza / onarım", "PLC-3", "Hat 1", -5, 8, "HIGH", "returned"),
-    ("Otomasyon", "Paketleme makinesi HMI ekran değişimi", "Kurulum / montaj", "Operatör paneli OP-1", "Paketleme", 6, 4, "NORMAL", "planned"),
-    ("Yardımcı tesisler", "Soğutma kulesi temizliği", "Temizlik / düzen", "Soğutma kulesi", "Pompa istasyonu", -68, 3, "NORMAL", "done"),
-    ("Yardımcı tesisler", "Yangın pompası aylık testi", "İş güvenliği", "Yangın pompası", "Pompa istasyonu", -51, 1, "HIGH", "done"),
-    ("Yardımcı tesisler", "Kazan dairesi periyodik kontrolü", "Periyodik bakım", "Kazan KZ-1", "Kazan dairesi", -39, 3, "HIGH", "late:G01"),
-    ("Yardımcı tesisler", "Basınçlı hava hattı kaçak taraması", "Denetim / kontrol", "Hava hattı", "Kompresör odası", -27, 5, "NORMAL", "temp"),
-    ("Yardımcı tesisler", "Jeneratör G-1 yük testi", "Denetim / kontrol", "Jeneratör G-1", "Kazan dairesi", -19, 2, "HIGH", "done"),
-    ("Yardımcı tesisler", "Su yumuşatma ünitesi reçine değişimi", "Periyodik bakım", "Su yumuşatma ünitesi", "Kazan dairesi", -7, 9, "NORMAL", "hold"),
-    ("Yardımcı tesisler", "Kazan KZ-1 brülör ayarı", "Arıza / onarım", "Kazan KZ-1", "Kazan dairesi", -11, 4, "HIGH", "due"),
-    ("Yardımcı tesisler", "Pompa istasyonu vana revizyonu", "Arıza / onarım", "Yangın pompası", "Pompa istasyonu", -4, 8, "NORMAL", "going"),
-    ("Yardımcı tesisler", "Yangın dolabı ve hortum kontrolü", "İş güvenliği", "Yangın pompası", "Pompa istasyonu", -6, 6, "NORMAL", "waiting"),
-    ("Yardımcı tesisler", "Jeneratör yakıt tankı temizliği", "Temizlik / düzen", "Jeneratör G-1", "Kazan dairesi", 8, 3, "LOW", "planned"),
-    ("Yardımcı tesisler", "Soğutma kulesi fan redüktör kontrolü", "Periyodik bakım", "Soğutma kulesi", "Pompa istasyonu", -2, 4, "NORMAL", "not_started"),
-    ("Kalibrasyon ve ölçüm", "Tork anahtarı setinin kalibrasyonu", "Periyodik bakım", "Tork anahtarı seti", "Kalibrasyon laboratuvarı", -58, 3, "NORMAL", "done"),
-    ("Kalibrasyon ve ölçüm", "CMM ölçüm cihazı yıllık kalibrasyonu", "Periyodik bakım", "CMM ölçüm cihazı", "Kalibrasyon laboratuvarı", -43, 5, "HIGH", "late:G04"),
-    ("Kalibrasyon ve ölçüm", "Basınç transmitterlerinin doğrulaması", "Denetim / kontrol", "Basınç transmitteri seti", "Hat 1", -30, 5, "NORMAL", "early"),
-    ("Kalibrasyon ve ölçüm", "Kalibrasyon etiketlerinin yenilenmesi", "İdari iş", "", "Kalibrasyon laboratuvarı", -21, 3, "LOW", "done+slow"),
-    ("Kalibrasyon ve ölçüm", "Termometre setinin karşılaştırmalı ölçümü", "Denetim / kontrol", "Termometre seti", "Kalibrasyon laboratuvarı", -8, 7, "NORMAL", "waiting"),
-    ("Kalibrasyon ve ölçüm", "Pres hattı basınç göstergelerinin kalibrasyonu", "Periyodik bakım", "Basınç transmitteri seti", "Pres hattı", -6, 8, "HIGH", "target_open"),
-    ("Kalibrasyon ve ölçüm", "Kalibrasyon planının yıllık güncellenmesi", "Proje", "", "Kalibrasyon laboratuvarı", -12, 20, "NORMAL", "going"),
-    ("Kalibrasyon ve ölçüm", "Ölçüm cihazı envanter sayımı", "Denetim / kontrol", "", "Kalibrasyon laboratuvarı", -26, 4, "LOW", "cancel"),
-    ("Kalibrasyon ve ölçüm", "CMM prob değişimi", "Arıza / onarım", "CMM ölçüm cihazı", "Kalibrasyon laboratuvarı", 4, 2, "HIGH", "planned"),
-    ("Kalibrasyon ve ölçüm", "Tork anahtarı kullanım eğitimi", "Eğitim", "Tork anahtarı seti", "Hat 1", 10, 2, "LOW", "planned"),
-    ("Atölye ve imalat", "Torna T-2 ayna rulmanı değişimi", "Arıza / onarım", "Torna T-2", "Mekanik atölye", -63, 3, "HIGH", "done"),
-    ("Atölye ve imalat", "Freze F-1 periyodik yağlama", "Periyodik bakım", "Freze F-1", "Mekanik atölye", -48, 2, "NORMAL", "done"),
-    ("Atölye ve imalat", "Konveyör koruma sacı imalatı", "Kurulum / montaj", "", "Hat 3", -34, 6, "NORMAL", "late:G06"),
-    ("Atölye ve imalat", "Pres 2 için yedek pim imalatı", "Arıza / onarım", "Torna T-2", "Mekanik atölye", -24, 4, "HIGH", "done"),
-    ("Atölye ve imalat", "Kaynak makinesi KM-3 kablo yenileme", "Arıza / onarım", "Kaynak makinesi KM-3", "Mekanik atölye", -17, 3, "NORMAL", "early"),
-    ("Atölye ve imalat", "Atölye havalandırma fanı montajı", "Kurulum / montaj", "", "Mekanik atölye", -12, 7, "NORMAL", "due"),
-    ("Atölye ve imalat", "Hat 3 bakım platformu imalatı", "Proje", "Kaynak makinesi KM-3", "Hat 3", -9, 15, "NORMAL", "going"),
-    ("Atölye ve imalat", "Şerit testere bıçak değişimi", "Arıza / onarım", "Şerit testere", "Mekanik atölye", -1, 3, "NORMAL", "going"),
-    ("Atölye ve imalat", "Freze F-1 eksen boşluğu ölçümü", "Denetim / kontrol", "Freze F-1", "Mekanik atölye", -20, 3, "NORMAL", "cancel"),
-    ("Atölye ve imalat", "Atölye yangın söndürücü kontrolü", "İş güvenliği", "", "Mekanik atölye", 2, 1, "NORMAL", "planned"),
+    ("WET", "Texturing banyosu TX-1 periyodik bakımı", "Periyodik bakım", "Texturing banyosu TX-1", "Islak kimya alanı", -62, 4, "NORMAL", "done"),
+    ("WET", "RCA hattı sirkülasyon pompası değişimi", "Arıza / onarım", "RCA temizleme hattı RC-1", "Hat A", -49, 2, "HIGH", "late:G01"),
+    ("WET", "Kimyasal dozaj ünitesi KD-1 kalibrasyonu", "Denetim / kontrol", "Kimyasal dozaj ünitesi KD-1", "Kimyasal besleme odası", -41, 3, "NORMAL", "done"),
+    ("WET", "BSG giderme hattı ısıtıcı değişimi", "Arıza / onarım", "BSG/PSG giderme hattı EG-1", "Hat B", -31, 3, "HIGH", "temp"),
+    ("WET", "Polishing ünitesi PL-1 rulo değişimi", "Periyodik bakım", "Polishing ünitesi PL-1", "Hat A", -22, 5, "NORMAL", "late:G03+slow"),
+    ("WET", "Texturing banyosu TX-2 sıcaklık kontrol arızası", "Arıza / onarım", "Texturing banyosu TX-2", "Hat B", -12, 6, "CRITICAL", "due"),
+    ("WET", "DI su ünitesi filtre değişimi", "Periyodik bakım", "DI su ünitesi", "Kimyasal besleme odası", -6, 9, "NORMAL", "support"),
+    ("WET", "RC-1 kaset taşıyıcı ayarı", "İyileştirme", "RCA temizleme hattı RC-1", "Hat A", -4, 7, "NORMAL", "hold"),
+    ("WET", "Islak kimya banyo değişim planının güncellenmesi", "Proje", "Texturing banyosu TX-1", "Islak kimya alanı", -10, 16, "NORMAL", "going"),
+    ("WET", "TX-2 banyo pompası salmastra değişimi", "Arıza / onarım", "Texturing banyosu TX-2", "Hat B", 5, 3, "HIGH", "planned"),
+    ("WET", "Kimyasal besleme odası acil duş ve göz yıkama testi", "İş güvenliği", "", "Kimyasal besleme odası", -9, 8, "HIGH", "waiting"),
+    ("DIFFUSION", "Bor difüzyon fırını BD-1 kuvars tüp değişimi", "Periyodik bakım", "Bor difüzyon fırını BD-1", "Difüzyon fırın alanı", -70, 2, "NORMAL", "done"),
+    ("DIFFUSION", "Fosfor difüzyon fırını PD-2 termokupl kalibrasyonu", "Denetim / kontrol", "Fosfor difüzyon fırını PD-2", "Difüzyon fırın alanı", -56, 5, "HIGH", "late:G04"),
+    ("DIFFUSION", "SE lazer LS-1 optik temizliği ve güç ölçümü", "Periyodik bakım", "SE lazer LS-1", "Lazer alanı", -36, 10, "NORMAL", "reopen"),
+    ("DIFFUSION", "Drive-in fırını DI-1 sıcaklık profili kontrolü", "Denetim / kontrol", "Drive-in fırını DI-1", "Hat A", -26, 5, "NORMAL", "early"),
+    ("DIFFUSION", "Difüzyon alanı kablo kanalı düzenleme", "Temizlik / düzen", "", "Difüzyon fırın alanı", -14, 5, "LOW", "cancel"),
+    ("DIFFUSION", "Fosfor difüzyon fırını PD-2 ısıtıcı bölge arızası", "Arıza / onarım", "Fosfor difüzyon fırını PD-2", "Hat B", -9, 3, "CRITICAL", "due_open"),
+    ("DIFFUSION", "SE lazer LS-1 hizalama ölçümü", "Denetim / kontrol", "SE lazer LS-1", "Lazer alanı", -6, 9, "NORMAL", "target"),
+    ("DIFFUSION", "Difüzyon ekibi çapraz eğitim planı", "Eğitim", "", "Difüzyon fırın alanı", -18, 24, "LOW", "going"),
+    ("DIFFUSION", "Difüzyon gaz kabini sızdırmazlık testi", "İş güvenliği", "Gaz kabini GC-1", "Difüzyon fırın alanı", -8, 8, "HIGH", "waiting"),
+    ("DIFFUSION", "POCl3 besleme hattı acil kapama valfi testi", "İş güvenliği", "Fosfor difüzyon fırını PD-2", "Hat B", 3, 2, "CRITICAL", "planned"),
+    ("DIFFUSION", "Yedek kuvars tüp stok sayımı", "Denetim / kontrol", "Fırın kuvars tüpü seti", "Difüzyon fırın alanı", -3, 5, "NORMAL", "not_started"),
+    ("POLY", "LPCVD fırını LP-1 kuvars bot temizliği", "Periyodik bakım", "LPCVD fırını LP-1", "LPCVD alanı", -66, 2, "NORMAL", "done"),
+    ("POLY", "Tünel oksit fırını TO-1 kütle akış ölçer değişimi", "Arıza / onarım", "Tünel oksit fırını TO-1", "Hat A", -46, 2, "HIGH", "late:G12"),
+    ("POLY", "PE-Poly sistemi PP-1 yazılım güncellemesi", "İyileştirme", "PE-Poly sistemi PP-1", "Hat B", -29, 6, "NORMAL", "done+slow"),
+    ("POLY", "Tavlama fırını AN-1 kapı contası değişimi", "Kurulum / montaj", "Tavlama fırını AN-1", "LPCVD alanı", -23, 8, "NORMAL", "late:G09"),
+    ("POLY", "Poly alanı proses izleme sistemi kurulumu", "Proje", "LPCVD fırını LP-1", "Hat A", -16, 26, "HIGH", "going"),
+    ("POLY", "LPCVD LP-1 basınç sensörü kalibrasyonu", "Periyodik bakım", "LPCVD fırını LP-1", "LPCVD alanı", -9, 5, "NORMAL", "due"),
+    ("POLY", "PE-Poly PP-1 wafer taşıyıcı sıkışma arızası", "Arıza / onarım", "PE-Poly sistemi PP-1", "Hat B", -4, 6, "CRITICAL", "support+slow"),
+    ("POLY", "Tavlama fırını AN-1 sıcaklık reçetesi ayarı", "İyileştirme", "Tavlama fırını AN-1", "Hat A", -3, 10, "NORMAL", "suspend"),
+    ("POLY", "Tünel oksit fırını TO-1 kontrol kartı değişimi", "Arıza / onarım", "Tünel oksit fırını TO-1", "Hat A", -5, 8, "HIGH", "returned"),
+    ("POLY", "LPCVD LP-1 vakum hattı bağlantı değişimi", "Kurulum / montaj", "LPCVD fırını LP-1", "LPCVD alanı", 6, 4, "NORMAL", "planned"),
+    ("ALD", "ALD reaktörü AL-1 kamara temizliği", "Temizlik / düzen", "ALD reaktörü AL-1", "ALD alanı", -68, 3, "NORMAL", "done"),
+    ("ALD", "TMA besleme kabini kaçak testi", "İş güvenliği", "TMA besleme kabini", "ALD alanı", -51, 1, "HIGH", "done"),
+    ("ALD", "Vakum pompası VP-3 periyodik bakımı", "Periyodik bakım", "Vakum pompası VP-3", "ALD alanı", -39, 3, "HIGH", "late:G01"),
+    ("ALD", "ALD reaktörü AL-2 sızdırmazlık taraması", "Denetim / kontrol", "ALD reaktörü AL-2", "Hat B", -27, 5, "NORMAL", "temp"),
+    ("ALD", "ALD reaktörü AL-1 kaplama kalınlığı doğrulaması", "Denetim / kontrol", "ALD reaktörü AL-1", "Hat A", -19, 2, "HIGH", "done"),
+    ("ALD", "Vakum pompası VP-3 yağ ve filtre değişimi", "Periyodik bakım", "Vakum pompası VP-3", "ALD alanı", -7, 9, "NORMAL", "hold"),
+    ("ALD", "ALD reaktörü AL-2 ısıtıcı arızası", "Arıza / onarım", "ALD reaktörü AL-2", "Hat B", -11, 4, "HIGH", "due"),
+    ("ALD", "TMA hattı vana revizyonu", "Arıza / onarım", "TMA besleme kabini", "ALD alanı", -4, 8, "NORMAL", "going"),
+    ("ALD", "ALD alanı gaz dedektörü kontrolü", "İş güvenliği", "", "ALD alanı", -6, 6, "NORMAL", "waiting"),
+    ("ALD", "AL-1 ön hazne pompası değişimi", "Periyodik bakım", "ALD reaktörü AL-1", "ALD alanı", 8, 3, "LOW", "planned"),
+    ("ALD", "AL-2 basınç sensörü kontrolü", "Periyodik bakım", "ALD reaktörü AL-2", "Hat B", -2, 4, "NORMAL", "not_started"),
+    ("PECVD", "RF jeneratörü RF-2 güç kalibrasyonu", "Periyodik bakım", "RF jeneratörü RF-2", "PECVD alanı", -58, 3, "NORMAL", "done"),
+    ("PECVD", "PECVD ön yüz PF-1 elektrot temizliği", "Periyodik bakım", "PECVD ön yüz PF-1", "Hat A", -43, 5, "HIGH", "late:G04"),
+    ("PECVD", "PECVD arka yüz PB-1 film kalınlığı doğrulaması", "Denetim / kontrol", "PECVD arka yüz PB-1", "Hat B", -30, 5, "NORMAL", "early"),
+    ("PECVD", "Gaz kabini GC-2 etiketlerinin yenilenmesi", "İdari iş", "Gaz kabini GC-2", "PECVD alanı", -21, 3, "LOW", "done+slow"),
+    ("PECVD", "PECVD PB-1 kırılma indisi karşılaştırmalı ölçümü", "Denetim / kontrol", "PECVD arka yüz PB-1", "PECVD alanı", -8, 7, "NORMAL", "waiting"),
+    ("PECVD", "PECVD PF-1 basınç göstergelerinin kalibrasyonu", "Periyodik bakım", "PECVD ön yüz PF-1", "Hat A", -6, 8, "HIGH", "target_open"),
+    ("PECVD", "PECVD bakım planının yıllık güncellenmesi", "Proje", "", "PECVD alanı", -12, 20, "NORMAL", "going"),
+    ("PECVD", "Yedek RF parçaları envanter sayımı", "Denetim / kontrol", "", "PECVD alanı", -26, 4, "LOW", "cancel"),
+    ("PECVD", "Vakum pompası VP-5 rulman değişimi", "Arıza / onarım", "Vakum pompası VP-5", "PECVD alanı", 4, 2, "HIGH", "planned"),
+    ("PECVD", "Silan gaz güvenliği eğitimi", "Eğitim", "Gaz kabini GC-2", "Hat A", 10, 2, "LOW", "planned"),
+    ("SCREEN", "Baskı makinesi SP-1 rakle ve elek değişimi", "Arıza / onarım", "Baskı makinesi SP-1", "Baskı alanı", -63, 3, "HIGH", "done"),
+    ("SCREEN", "Sinter fırını SF-1 bant temizliği", "Periyodik bakım", "Sinter fırını SF-1", "Hat A", -48, 2, "NORMAL", "done"),
+    ("SCREEN", "AOI kamera AO-1 aydınlatma modülü değişimi", "Kurulum / montaj", "AOI kamera AO-1", "Test ve sınıflandırma", -34, 6, "NORMAL", "late:G06"),
+    ("SCREEN", "IV test cihazı IV-1 referans hücre kalibrasyonu", "Denetim / kontrol", "IV test cihazı IV-1", "Test ve sınıflandırma", -24, 4, "HIGH", "done"),
+    ("SCREEN", "EL test ünitesi EL-1 kamera odağı ayarı", "Arıza / onarım", "EL test ünitesi EL-1", "Test ve sınıflandırma", -17, 3, "NORMAL", "early"),
+    ("SCREEN", "Baskı alanı egzoz fanı montajı", "Kurulum / montaj", "", "Baskı alanı", -12, 7, "NORMAL", "due"),
+    ("SCREEN", "Hat B sınıflandırıcı SR-1 platform imalatı", "Proje", "Sınıflandırıcı SR-1", "Hat B", -9, 15, "NORMAL", "going"),
+    ("SCREEN", "LECO ünitesi LC-1 lazer modülü değişimi", "Arıza / onarım", "LECO ünitesi LC-1", "Hat A", -1, 3, "NORMAL", "going"),
+    ("SCREEN", "Paketleme ünitesi PK-1 etiket yazıcısı kontrolü", "Denetim / kontrol", "Paketleme ünitesi PK-1", "Paketleme", -20, 3, "NORMAL", "cancel"),
+    ("SCREEN", "Baskı alanı yangın söndürücü kontrolü", "İş güvenliği", "", "Baskı alanı", 2, 1, "NORMAL", "planned"),
+    ("AGV", "AGV-03 batarya kapasite testi", "Periyodik bakım", "AGV-03", "Şarj istasyonu", -60, 2, "NORMAL", "done"),
+    ("AGV", "AGV-07 navigasyon lazeri değişimi", "Arıza / onarım", "AGV-07", "AGV koridoru", -44, 3, "HIGH", "late:G03"),
+    ("AGV", "Kaset transfer robotu KT-1 tutucu ayarı", "Periyodik bakım", "Kaset transfer robotu KT-1", "Kaset tamponu", -33, 4, "NORMAL", "done"),
+    ("AGV", "AGV koridoru zemin işaretlerinin yenilenmesi", "Temizlik / düzen", "", "AGV koridoru", -25, 5, "LOW", "done"),
+    ("AGV", "AGV-11 tekerlek ve süspansiyon kontrolü", "Denetim / kontrol", "AGV-11", "AGV koridoru", -14, 3, "NORMAL", "waiting"),
+    ("AGV", "Filo yönetim sunucusu yazılım güncellemesi", "İyileştirme", "Filo yönetim sunucusu", "Kaset tamponu", -7, 8, "HIGH", "going"),
+    ("AGV", "AGV-07 acil durdurma ve tampon sensörü testi", "İş güvenliği", "AGV-07", "AGV koridoru", -5, 4, "CRITICAL", "due"),
+    ("AGV", "AGV şarj istasyonu kontaktör değişimi", "Arıza / onarım", "AGV şarj istasyonu", "Şarj istasyonu", 3, 2, "HIGH", "planned"),
+    ("AGV", "Kaset tamponu kapasite artırımı", "Proje", "Kaset transfer robotu KT-1", "Kaset tamponu", -11, 18, "NORMAL", "going"),
 ]
 # routine work of earlier weeks, closed (keeps the weekly flow steady): unit, title, category, machine, place,
 # plan start, length, priority, story
 ROUTINE = [
-    ("Mekanik", "Pres 1 hidrolik yağ seviyesi kontrolü", "Periyodik bakım", "Pres 1", "Pres hattı", -82, 1, "NORMAL", "done"),
-    ("Mekanik", "Konveyör 3 zincir yağlama", "Periyodik bakım", "Konveyör 3", "Hat 1", -75, 1, "LOW", "done"),
-    ("Mekanik", "Kompresör K-2 kayış değişimi", "Arıza / onarım", "Kompresör K-2", "Kompresör odası", -54, 2, "HIGH", "early"),
-    ("Mekanik", "Kaynak robotu R-2 tel sürücü temizliği", "Periyodik bakım", "Kaynak robotu R-2", "Hat 1", -17, 2, "NORMAL", "done"),
-    ("Elektrik", "Hat 3 pano fan filtrelerinin değişimi", "Periyodik bakım", "Pano P-4", "Hat 3", -80, 1, "LOW", "done"),
-    ("Elektrik", "Motor M-7 rulman sesi kontrolü", "Arıza / onarım", "Motor M-7", "Hat 2", -61, 2, "HIGH", "late:G02"),
-    ("Elektrik", "Trafo merkezi koruyucu ekipman kontrolü", "İş güvenliği", "Trafo T-1", "Trafo merkezi", -44, 1, "NORMAL", "done"),
-    ("Elektrik", "Depo aydınlatma arızası", "Arıza / onarım", "Aydınlatma hattı", "Depo", -11, 2, "NORMAL", "done"),
-    ("Otomasyon", "Hat 1 sensör bağlantılarının kontrolü", "Denetim / kontrol", "Sensör grubu S-1", "Hat 1", -77, 2, "NORMAL", "done"),
-    ("Otomasyon", "Operatör paneli OP-1 dokunmatik kalibrasyonu", "Arıza / onarım", "Operatör paneli OP-1", "Hat 2", -57, 1, "NORMAL", "early"),
-    ("Otomasyon", "PLC-3 batarya değişimi", "Periyodik bakım", "PLC-3", "Hat 1", -38, 1, "HIGH", "done"),
-    ("Otomasyon", "Paketleme hattı fotosel değişimi", "Arıza / onarım", "Sensör grubu S-1", "Paketleme", -13, 1, "HIGH", "done"),
-    ("Yardımcı tesisler", "Kazan KZ-1 su analizi", "Denetim / kontrol", "Kazan KZ-1", "Kazan dairesi", -84, 1, "NORMAL", "done"),
-    ("Yardımcı tesisler", "Yangın pompası aylık testi (önceki ay)", "İş güvenliği", "Yangın pompası", "Pompa istasyonu", -79, 1, "HIGH", "done"),
-    ("Yardımcı tesisler", "Hava hattı kondens tahliyelerinin kontrolü", "Periyodik bakım", "Hava hattı", "Kompresör odası", -59, 2, "NORMAL", "late:G06"),
-    ("Yardımcı tesisler", "Yangın pompası aylık testi (bu ay)", "İş güvenliği", "Yangın pompası", "Pompa istasyonu", -16, 1, "HIGH", "done"),
-    ("Kalibrasyon ve ölçüm", "Kumpas ve mikrometre setinin kontrolü", "Periyodik bakım", "Tork anahtarı seti", "Kalibrasyon laboratuvarı", -76, 2, "NORMAL", "done"),
-    ("Kalibrasyon ve ölçüm", "Hat 1 basınç transmitteri değişimi", "Arıza / onarım", "Basınç transmitteri seti", "Hat 1", -64, 2, "HIGH", "late:G03"),
-    ("Kalibrasyon ve ölçüm", "Laboratuvar sıcaklık kaydının incelenmesi", "Denetim / kontrol", "Termometre seti", "Kalibrasyon laboratuvarı", -35, 1, "LOW", "done"),
-    ("Kalibrasyon ve ölçüm", "Tork anahtarı onarımı", "Arıza / onarım", "Tork anahtarı seti", "Kalibrasyon laboratuvarı", -10, 2, "NORMAL", "early"),
-    ("Atölye ve imalat", "Torna T-2 soğutma sıvısı değişimi", "Periyodik bakım", "Torna T-2", "Mekanik atölye", -81, 1, "LOW", "done"),
-    ("Atölye ve imalat", "Şerit testere hız ayarı", "Arıza / onarım", "Şerit testere", "Mekanik atölye", -69, 1, "NORMAL", "done"),
-    ("Atölye ve imalat", "Kaynak makinesi KM-3 torç değişimi", "Arıza / onarım", "Kaynak makinesi KM-3", "Mekanik atölye", -41, 1, "HIGH", "late:G01"),
-    ("Atölye ve imalat", "Hat 3 koruma kapağı onarımı", "Arıza / onarım", "", "Hat 3", -8, 2, "NORMAL", "done"),
+    ("WET", "Texturing banyosu TX-1 seviye sensörü temizliği", "Periyodik bakım", "Texturing banyosu TX-1", "Islak kimya alanı", -82, 1, "NORMAL", "done"),
+    ("WET", "RCA hattı nozul temizliği", "Periyodik bakım", "RCA temizleme hattı RC-1", "Hat A", -75, 1, "LOW", "done"),
+    ("WET", "KD-1 dozaj pompası membran değişimi", "Arıza / onarım", "Kimyasal dozaj ünitesi KD-1", "Kimyasal besleme odası", -54, 2, "HIGH", "early"),
+    ("WET", "Polishing ünitesi PL-1 kurutucu fan temizliği", "Periyodik bakım", "Polishing ünitesi PL-1", "Hat A", -17, 2, "NORMAL", "done"),
+    ("DIFFUSION", "Bor difüzyon fırını BD-1 egzoz hattı kontrolü", "Periyodik bakım", "Bor difüzyon fırını BD-1", "Difüzyon fırın alanı", -80, 1, "LOW", "done"),
+    ("DIFFUSION", "Drive-in fırını DI-1 yükleme robotu arızası", "Arıza / onarım", "Drive-in fırını DI-1", "Hat A", -61, 2, "HIGH", "late:G02"),
+    ("DIFFUSION", "Lazer alanı koruyucu ekipman kontrolü", "İş güvenliği", "SE lazer LS-1", "Lazer alanı", -44, 1, "NORMAL", "done"),
+    ("DIFFUSION", "PD-2 kapı contası değişimi", "Arıza / onarım", "Fosfor difüzyon fırını PD-2", "Hat B", -11, 2, "NORMAL", "done"),
+    ("POLY", "LPCVD LP-1 sızıntı testi", "Denetim / kontrol", "LPCVD fırını LP-1", "LPCVD alanı", -77, 2, "NORMAL", "done"),
+    ("POLY", "PE-Poly PP-1 dokunmatik panel kalibrasyonu", "Arıza / onarım", "PE-Poly sistemi PP-1", "Hat B", -57, 1, "NORMAL", "early"),
+    ("POLY", "Tavlama fırını AN-1 termokupl değişimi", "Periyodik bakım", "Tavlama fırını AN-1", "Hat A", -38, 1, "HIGH", "done"),
+    ("POLY", "TO-1 gaz hattı filtre değişimi", "Arıza / onarım", "Tünel oksit fırını TO-1", "Hat A", -13, 1, "HIGH", "done"),
+    ("ALD", "AL-1 kütle akış ölçer kontrolü", "Denetim / kontrol", "ALD reaktörü AL-1", "ALD alanı", -84, 1, "NORMAL", "done"),
+    ("ALD", "TMA kabini aylık kaçak testi (önceki ay)", "İş güvenliği", "TMA besleme kabini", "ALD alanı", -79, 1, "HIGH", "done"),
+    ("ALD", "VP-3 egzoz filtresi değişimi", "Periyodik bakım", "Vakum pompası VP-3", "ALD alanı", -59, 2, "NORMAL", "late:G06"),
+    ("ALD", "TMA kabini aylık kaçak testi (bu ay)", "İş güvenliği", "TMA besleme kabini", "ALD alanı", -16, 1, "HIGH", "done"),
+    ("PECVD", "PF-1 ısıtıcı plaka kontrolü", "Periyodik bakım", "PECVD ön yüz PF-1", "Hat A", -76, 2, "NORMAL", "done"),
+    ("PECVD", "PB-1 basınç transmitteri değişimi", "Arıza / onarım", "PECVD arka yüz PB-1", "Hat B", -64, 2, "HIGH", "late:G03"),
+    ("PECVD", "Gaz kabini GC-2 kayıtlarının incelenmesi", "Denetim / kontrol", "Gaz kabini GC-2", "PECVD alanı", -35, 1, "LOW", "done"),
+    ("PECVD", "RF-2 eşleştirme ünitesi onarımı", "Arıza / onarım", "RF jeneratörü RF-2", "PECVD alanı", -10, 2, "NORMAL", "early"),
+    ("SCREEN", "Baskı makinesi SP-2 kamera hizalaması", "Periyodik bakım", "Baskı makinesi SP-2", "Baskı alanı", -81, 1, "LOW", "done"),
+    ("SCREEN", "Sınıflandırıcı SR-1 hız ayarı", "Arıza / onarım", "Sınıflandırıcı SR-1", "Test ve sınıflandırma", -69, 1, "NORMAL", "done"),
+    ("SCREEN", "Sinter fırını SF-1 lamba değişimi", "Arıza / onarım", "Sinter fırını SF-1", "Hat A", -41, 1, "HIGH", "late:G01"),
+    ("SCREEN", "Paketleme ünitesi PK-1 koruma kapağı onarımı", "Arıza / onarım", "Paketleme ünitesi PK-1", "Paketleme", -8, 2, "NORMAL", "done"),
+    ("AGV", "AGV-11 batarya bağlantı kontrolü", "Periyodik bakım", "AGV-11", "Şarj istasyonu", -78, 1, "NORMAL", "done"),
+    ("AGV", "AGV-03 tampon sensörü değişimi", "Arıza / onarım", "AGV-03", "AGV koridoru", -50, 1, "HIGH", "done"),
+    ("AGV", "KT-1 kavrama sensörü onarımı", "Arıza / onarım", "Kaset transfer robotu KT-1", "Kaset tamponu", -20, 2, "NORMAL", "early"),
 ]
 # the staff's own proposals: unit, username, title, category, place, plan start, length, approved by the manager
-PROPOSALS = [("Mekanik", "ali.k", "Mekanik atölye takım dolabının düzenlenmesi", "Temizlik / düzen", "Mekanik atölye",
-              2, 4, False),
-             ("Otomasyon", "burak.y", "SCADA alarm listesinin sadeleştirilmesi", "İyileştirme", "Hat 1", 1, 8, False),
-             ("Kalibrasyon ve ölçüm", "duygu.o", "Laboratuvar nem ölçerinin değişimi", "Satın alma",
-              "Kalibrasyon laboratuvarı", 3, 5, True)]
+PROPOSALS = [("WET", "ali.k", "Kimyasal besleme odası raf düzeninin yenilenmesi", "Temizlik / düzen",
+              "Kimyasal besleme odası", 2, 4, False),
+             ("POLY", "burak.y", "Proses alarm listesinin sadeleştirilmesi", "İyileştirme", "Hat A", 1, 8, False),
+             ("PECVD", "duygu.o", "Elipsometre yedek lambası alımı", "Satın alma", "PECVD alanı", 3, 5, True)]
 REASONS = {"G01": "Yedek parça stokta yoktu, sipariş verildi.", "G02": "Satın alma onayı uzun sürdü.",
            "G03": "Tedarikçi teslimatı bir hafta kaydı.", "G04": "Servis firması randevuyu öteledi.",
            "G06": "Ekipten iki kişi izinliydi, iş tek kişiyle yürüdü.", "G07": "Arıza işleri öne alındı, bu iş bekledi.",
@@ -165,7 +184,7 @@ REASONS = {"G01": "Yedek parça stokta yoktu, sipariş verildi.", "G02": "Satın
 SLOW = [("G07", "Önceki arıza işi uzadı, ertesi gün başlanabildi."),
         ("G11", "Üretim hattı izin vermedi, bir gün sonra başlandı."),
         ("G06", "Ekipte izin vardı, iş bir gün kaydı.")]
-STEPS = {"Periyodik bakım": ("Filtre ve yağ değişimi, ardından deneme çalıştırması", "Bakım formu dolduruldu, sarf malzemesi hazır."),
+STEPS = {"Periyodik bakım": ("Sarf parça değişimi ve test wafer çalıştırması", "Bakım formu dolduruldu, sarf malzemesi hazır."),
          "Arıza / onarım": ("Parça montajı ve fonksiyon testi", "Arıza kaynağı bulundu, parça sökümü tamam."),
          "Denetim / kontrol": ("Ölçüm sonuçlarının rapora işlenmesi", "Ölçümlerin yarısı alındı, değerler sınırlar içinde."),
          "İyileştirme": ("Yeni ayarların üretimle birlikte denenmesi", "İlk deneme yapıldı, operatör görüşü alındı."),
@@ -177,8 +196,9 @@ STEPS = {"Periyodik bakım": ("Filtre ve yağ değişimi, ardından deneme çal�
          "İdari iş": ("Kayıtların sisteme işlenmesi", "Listeler hazırlandı.")}
 # what the task is about, per category ({m}: machine, {p}: line / area)
 DESCRIPTIONS = {
-    "Periyodik bakım": "{m} için bakım planındaki periyodik bakım: yağ ve filtrelerin değişimi, bağlantı ve "
-                       "sızdırmazlık kontrolü, ardından deneme çalıştırması. Bakım formu doldurulup işe eklenecek.",
+    "Periyodik bakım": "{m} için bakım planındaki periyodik bakım: sarf parçaların değişimi, bağlantı ve "
+                       "sızdırmazlık kontrolü, ardından test wafer ile çalıştırma. Bakım formu doldurulup işe "
+                       "eklenecek.",
     "Arıza / onarım": "{p} bölgesinde {m} arızası: arızanın kaynağı bulunacak, gereken parça değiştirilecek ve "
                       "fonksiyon testi yapılacak. Üretimle duruş saati önceden konuşulmalı.",
     "Denetim / kontrol": "{m} için yıllık kontrol: ölçümler alınıp sınır değerlerle karşılaştırılacak, sapma varsa "
@@ -261,8 +281,8 @@ def seed_demo(s: Session, seed: int = 7) -> dict:
     _risks_and_links(s, me, manager, ids, today)
     _notes_and_files(s, me, manager, ids, today)
     from . import report_files                      # two saved versions: what a manager keeps for a meeting
-    report_files.save_version(s, me["yonetim"], "department", "quarter")
-    report_files.save_version(s, me["yonetim"], "delays", "month")
+    report_files.save_version(s, me["bakim.mudur"], "department", "quarter")
+    report_files.save_version(s, me["bakim.mudur"], "delays", "month")
     auth.audit(s, "sistem", "DEMO_SEED", f"{len(users)} kullanıcı · {len(depts)} birim · {len(ids)} iş")
     return {"users": len(users), "departments": len(depts), "tasks": len(ids)}
 
@@ -276,8 +296,8 @@ def _holidays(s: Session, today: date):
     set_setting(s, "holidays", ",".join(d.isoformat() for d in days))
 
 
-SUSPENDED_ONCE = {"Operatör paneli OP-1 yazılım güncellemesi": "Yazılım sürümü üretici onayı bekliyor.",
-                  "Basınç transmitterlerinin doğrulaması": "Referans cihaz başka bir ölçümde kullanılıyor."}
+SUSPENDED_ONCE = {"PE-Poly sistemi PP-1 yazılım güncellemesi": "Yazılım sürümü üretici onayı bekliyor.",
+                  "PECVD arka yüz PB-1 film kalınlığı doğrulaması": "Referans ölçüm cihazı başka bir ölçümde kullanılıyor."}
 
 
 def _story(s, me, n, mgr, owner, team, dept_id, today, title, cat, machine, place, start, length, prio, story) -> int:
@@ -331,7 +351,7 @@ def _story(s, me, n, mgr, owner, team, dept_id, today, title, cat, machine, plac
                                      solution="TEMPORARY" if kind == "temp" else "PERMANENT", delay=delay)
         if kind == "returned":
             with _at(day(finish + timedelta(days=1)), 10, n):
-                tasks.return_task(s, mgr, tid, "Test kaydı eksik; haberleşme testinin sonucunu ekleyip tekrar "
+                tasks.return_task(s, mgr, tid, "Test kaydı eksik; fonksiyon testinin sonucunu ekleyip tekrar "
                                                "gönderin.")
                 tasks.add_comment(s, owner, tid, "Test tekrarlanacak, sonuç fotoğrafla eklenecek.")
         elif kind != "waiting" and st == tasks.WAITING:
@@ -339,13 +359,12 @@ def _story(s, me, n, mgr, owner, team, dept_id, today, title, cat, machine, plac
                 tasks.approve_task(s, mgr, tid, "Kontrol edildi, uygun.")
         if kind == "reopen":
             with _at(day(finish + timedelta(days=3)), 9, n):
-                tasks.reopen_task(s, mgr, tid, "İki armatür tekrar arızalandı; sürücü kartları kontrol edilecek.",
+                tasks.reopen_task(s, mgr, tid, "Lazer gücü yeniden düştü; optik yol tekrar kontrol edilecek.",
                                   plan_end=today + timedelta(days=2))
             with _at(today, 15, n):
                 st = tasks.complete_task(s, owner, tid, today, solution="PERMANENT",
-                                         result="Arızalı sürücü kartları değiştirildi, test edildi.",
-                                         delay={"reason": "G09", "note": "İlk onarım kalıcı olmadı, sürücü kartı "
-                                                                         "değişti."})
+                                         result="Odak lensi değiştirildi, güç ölçümü sınırlar içinde.",
+                                         delay={"reason": "G09", "note": "İlk temizlik yetmedi, lens değişti."})
                 if st == tasks.WAITING:
                     tasks.approve_task(s, mgr, tid, "Bu sefer kalıcı.")
         return tid
@@ -394,157 +413,162 @@ def _risks_and_links(s: Session, me: dict, manager: dict, ids: dict, today: date
     owner_of = lambda title: me[next(u for u, x in me.items() if x["id"] == s.get(Task, ids[title]).owner_id)]
     m = manager
     # requests: decided and open
-    T = "Pres 1 kalıp bağlama civatalarının yenilenmesi"
+    T = "Texturing banyosu TX-2 sıcaklık kontrol arızası"
     with ago(9):
-        r = tasks.request_change(s, owner_of(T), ids[T], "PART", "M16 civata, 24 adet",
-                                 "Stoktaki civatalar standart dışı; acil sipariş gerekli.")
+        r = tasks.request_change(s, owner_of(T), ids[T], "PART", "PT100 sensör ve kontrol kartı, 2 adet",
+                                 "Stoktaki sensörler farklı tip; acil sipariş gerekli.")
     with ago(8, 14):
-        tasks.decide_request(s, m["Mekanik"], r, True, "Satın almaya iletildi.")
-    T = "Paketleme hattı sensör kalibrasyonu"
+        tasks.decide_request(s, m["WET"], r, True, "Satın almaya iletildi.")
+    T = "LPCVD LP-1 basınç sensörü kalibrasyonu"
     with ago(1, 15):
         tasks.request_change(s, owner_of(T), ids[T], "DUE", fu(5).isoformat(),
-                             "Referans sensör kalibrasyondan dönmedi; dönünce iki günde biter.")
-    T = "Kazan KZ-1 brülör ayarı"
+                             "Referans manometre kalibrasyondan dönmedi; dönünce iki günde biter.")
+    T = "ALD reaktörü AL-2 ısıtıcı arızası"
     with ago(3, 11):
-        tasks.request_change(s, owner_of(T), ids[T], "SERVICE", "Brülör yetkili servisi",
-                             "Yanma analizi için yetkili servis cihazı gerekiyor.")
-    T = "Atölye havalandırma fanı montajı"
+        tasks.request_change(s, owner_of(T), ids[T], "SERVICE", "Reaktör üreticisinin yetkili servisi",
+                             "Isıtıcı modülünün değişimi için üretici servisi gerekiyor.")
+    T = "Baskı alanı egzoz fanı montajı"
     with ago(7):
-        r = tasks.request_change(s, owner_of(T), ids[T], "PRIORITY", "HIGH", "Yaz gelmeden bitmeli, atölye çok "
-                                                                            "ısınıyor.")
+        r = tasks.request_change(s, owner_of(T), ids[T], "PRIORITY", "HIGH", "Sinter dumanı baskı alanına "
+                                                                            "yayılıyor; öncelik artmalı.")
     with ago(5, 16):
-        tasks.decide_request(s, m["Atölye ve imalat"], r, False, "Şu an kritik işler öncelikli; mevcut öncelik "
-                                                                 "kalsın.")
-    T = "Pompa istasyonu vana revizyonu"
-    helper = next(x for x in me.values() if x["username"] == "kerem.a")
-    if helper["id"] != owner_of(T)["id"]:
-        with ago(2, 9):
-            tasks.request_change(s, owner_of(T), ids[T], "SUPPORT", str(helper["id"]),
-                                 "Vana sökümü için ikinci kişi gerekli.")
-    T = "Elektrikçi çapraz eğitim planı"
+        tasks.decide_request(s, m["SCREEN"], r, False, "Şu an kritik işler öncelikli; mevcut öncelik kalsın.")
+    T = "TMA hattı vana revizyonu"
+    owner = owner_of(T)
+    helper = next(x for x in me.values() if x["department_id"] == owner["department_id"]
+                  and x["role"] == "STAFF" and x["id"] != owner["id"])
+    with ago(2, 9):
+        tasks.request_change(s, owner, ids[T], "SUPPORT", str(helper["id"]), "Vana sökümü için ikinci kişi "
+                                                                             "gerekli.")
+    T = "Difüzyon ekibi çapraz eğitim planı"
     owner = owner_of(T)
     other = next(x for x in me.values() if x["username"] in ("emre.s", "selin.c") and x["id"] != owner["id"])
     with ago(12):
         r = tasks.request_change(s, owner, ids[T], "TRANSFER", str(other["id"]), "Bu ay saha işlerim yoğun; eğitimi "
                                                                                   "o yürütsün.")
     with ago(11, 9):
-        tasks.decide_request(s, m["Elektrik"], r, True, "Uygun.")
-    T = "Hat 2 robot hücresi güvenlik kapısı arızası"              # a deadline revision: first and current differ
+        tasks.decide_request(s, m["DIFFUSION"], r, True, "Uygun.")
+    T = "PE-Poly PP-1 wafer taşıyıcı sıkışma arızası"                  # a deadline revision: first and current differ
     with ago(2, 16):
         r = tasks.request_change(s, owner_of(T), ids[T], "DUE", fu(5).isoformat(),
-                                 "Kapı sensörü üreticiden geliyor; montaj ve güvenlik testi üç gün sürer.")
+                                 "Taşıyıcı rulman seti üreticiden geliyor; montaj ve test üç gün sürer.")
     with ago(1, 9):
-        tasks.decide_request(s, m["Otomasyon"], r, True, "Uygun; geçici çözüm olarak hücre kilitli kalsın.")
+        tasks.decide_request(s, m["POLY"], r, True, "Uygun; geçici çözüm olarak manuel yükleme devam etsin.")
     # risks, actions, decisions
-    T = "Pres 1 kalıp bağlama civatalarının yenilenmesi"
+    T = "Texturing banyosu TX-2 sıcaklık kontrol arızası"
     t = ids[T]
     with ago(10):
-        k = risks.add_risk(s, m["Mekanik"], t, "Pres hattı duruşunun uzaması", "PRODUCTION", 4, 5,
-                           "Civatalar gelmezse pres tek kalıpla çalışır, kapasite yarıya iner.",
+        k = risks.add_risk(s, m["WET"], t, "Texturing kapasitesinin yarıya inmesi", "PRODUCTION", 4, 5,
+                           "TX-2 çalışmazsa texturing tek banyoyla yürür, hat hızı düşer.",
                            prevention="Acil sipariş ve ikinci tedarikçi",
-                           fallback="Eski civatalarla sınırlı tonajda çalışma", follow_up=fu(2))
-        risks.add_action(s, m["Mekanik"], t, "İkinci tedarikçiden fiyat ve termin al", owner_of(T)["id"], fu(1),
+                           fallback="TX-1 ile uzatılmış banyo süresiyle çalışma", follow_up=fu(2))
+        risks.add_action(s, m["WET"], t, "İkinci tedarikçiden fiyat ve termin al", owner_of(T)["id"], fu(1),
                          risk_id=k)
     with ago(4, 15):
-        risks.ask_decision(s, m["Mekanik"], t, "Hat duruşu hafta sonuna mı alınsın?", "Bakım müdürü", fu(2))
-    T = "Pres hattı yağlama planının güncellenmesi"
+        risks.ask_decision(s, m["WET"], t, "TX-2 duruşu hafta sonuna mı alınsın?", "Bakım müdürü", fu(2))
+    T = "Islak kimya banyo değişim planının güncellenmesi"
     t = ids[T]
     with ago(9):
-        k = risks.add_risk(s, m["Mekanik"], t, "Yağ tedarikinde gecikme", "SUPPLY", 3, 3,
-                           "Yeni yağ tipi tek tedarikçide.", prevention="Üç aylık stok", follow_up=fu(5))
-        a = risks.add_action(s, m["Mekanik"], t, "Üç aylık yağ stoku için sipariş aç", owner_of(T)["id"], fu(-3),
+        k = risks.add_risk(s, m["WET"], t, "Texturing katkı maddesinin tedarikinde gecikme", "SUPPLY", 3, 3,
+                           "Yeni katkı maddesi tek tedarikçide.", prevention="Üç aylık stok", follow_up=fu(5))
+        a = risks.add_action(s, m["WET"], t, "Üç aylık kimyasal stoku için sipariş aç", owner_of(T)["id"], fu(-3),
                              risk_id=k)
     with ago(5, 16):
         risks.set_action(s, owner_of(T), a, "DONE", "Sipariş açıldı.")
     with ago(4, 9):
-        risks.set_action(s, m["Mekanik"], a, "VERIFIED")
-    T = "Hat 1 ana pano kompanzasyon arızası"
+        risks.set_action(s, m["WET"], a, "VERIFIED")
+    T = "Fosfor difüzyon fırını PD-2 ısıtıcı bölge arızası"
     t = ids[T]
     with ago(8, 11):
-        k = risks.add_risk(s, m["Elektrik"], t, "Kondansatör grubunda aşırı ısınma", "ISG", 3, 5,
-                           "Termal ölçümde iki kondansatör sınırın üstünde.",
-                           prevention="Grup devre dışı, alan kapatıldı",
-                           fallback="Kompanzasyon olmadan çalışma (ceza bedeli)", follow_up=fu(1))
-        risks.add_action(s, m["Elektrik"], t, "Kondansatör grubunu enerjisiz bırak ve etiketle", owner_of(T)["id"],
+        k = risks.add_risk(s, m["DIFFUSION"], t, "POCl3 besleme hattında sızıntı", "ISG", 3, 5,
+                           "Isıtıcı bölge değişiminde besleme hattına yakın çalışılacak.",
+                           prevention="Besleme kapatıldı, alan kordon altında",
+                           fallback="Fosfor difüzyonu tek fırınla planlanır", follow_up=fu(1))
+        risks.add_action(s, m["DIFFUSION"], t, "POCl3 besleme hattını kapat, kilitle ve etiketle", owner_of(T)["id"],
                          fu(-1), risk_id=k)
-    t = ids["Enerji izleme sistemi kurulumu"]
+    t = ids["Poly alanı proses izleme sistemi kurulumu"]
     with ago(14):
-        risks.add_risk(s, m["Otomasyon"], t, "Elektrik panolarındaki işe bağımlılık", "DEPENDENCY", 3, 3,
-                       "Ölçüm noktaları için pano kesintisi gerekiyor.", prevention="Kesintiler hafta sonuna planlandı")
-        d = risks.ask_decision(s, m["Otomasyon"], t, "Yazılım lisansı yıllık mı, kalıcı mı alınsın?", "Üst yönetim",
+        risks.add_risk(s, m["POLY"], t, "Fırın kontrol sistemlerine bağımlılık", "DEPENDENCY", 3, 3,
+                       "Veri toplama için fırın kontrol panellerine erişim gerekiyor.",
+                       prevention="Bağlantılar planlı duruşlarda yapılacak")
+        d = risks.ask_decision(s, m["POLY"], t, "Yazılım lisansı yıllık mı, kalıcı mı alınsın?", "Üst yönetim",
                                fu(-1))
     with ago(6, 15):
-        risks.decide(s, m["Otomasyon"], d, "Üst yönetim kalıcı lisansı onayladı; bütçe ayrıldı.")
+        risks.decide(s, m["POLY"], d, "Üst yönetim kalıcı lisansı onayladı; bütçe ayrıldı.")
     with ago(3, 10):
-        risks.ask_decision(s, m["Otomasyon"], t, "İkinci faz (Hat 3) bu yıl mı yapılsın?", "Üst yönetim", fu(6))
-    t = ids["Su yumuşatma ünitesi reçine değişimi"]
+        risks.ask_decision(s, m["POLY"], t, "İkinci faz (ALD ve PECVD) bu yıl mı yapılsın?", "Üst yönetim", fu(6))
+    t = ids["Vakum pompası VP-3 yağ ve filtre değişimi"]
     with ago(6):
-        k = risks.add_risk(s, m["Yardımcı tesisler"], t, "Reçinenin geç gelmesi", "SUPPLY", 4, 3,
+        k = risks.add_risk(s, m["ALD"], t, "Pompa yağının geç gelmesi", "SUPPLY", 4, 3,
                            "Tedarikçi stokta yok dedi.", prevention="Alternatif tedarikçi araştırması",
                            follow_up=fu(2))
     with ago(2, 14):
-        risks.update_risk(s, m["Yardımcı tesisler"], k, status="OCCURRED",
-                          note="Teslim bir hafta kaydı; kazan suyu geçici kimyasalla şartlandırılıyor.")
-    T = "Kazan KZ-1 brülör ayarı"
+        risks.update_risk(s, m["ALD"], k, status="OCCURRED",
+                          note="Teslim bir hafta kaydı; pompa sınırlı devirde çalıştırılıyor.")
+    T = "ALD reaktörü AL-2 ısıtıcı arızası"
     t = ids[T]
     with ago(9, 11):
-        k = risks.add_risk(s, m["Yardımcı tesisler"], t, "Brülör ayarı sırasında alev sönmesi", "ISG", 2, 5,
-                           "Ayar sırasında kazan devrede kalacak.", prevention="Yetkili servis ve iş izni")
-        a = risks.add_action(s, m["Yardımcı tesisler"], t, "Sıcak çalışma izni ve gözcü ataması", owner_of(T)["id"],
-                             fu(0), risk_id=k)
+        k = risks.add_risk(s, m["ALD"], t, "Isıtıcı değişiminde TMA hattının açık kalması", "ISG", 2, 5,
+                           "Reaktör TMA hattına bağlı; söküm sırasında hat açık kalırsa tehlikeli.",
+                           prevention="TMA hattı kilitleme ve iş izni")
+        a = risks.add_action(s, m["ALD"], t, "Kimyasal hat iş izni ve gözcü ataması", owner_of(T)["id"], fu(0),
+                             risk_id=k)
     with ago(1, 16):
         risks.set_action(s, owner_of(T), a, "DONE", "İzin alındı, gözcü belli.")
-    t = ids["Pres hattı basınç göstergelerinin kalibrasyonu"]
+    t = ids["PECVD PF-1 basınç göstergelerinin kalibrasyonu"]
     with ago(5):
-        k = risks.add_risk(s, m["Kalibrasyon ve ölçüm"], t, "Hatalı basınç okumasıyla ürün kalitesinin bozulması",
-                           "QUALITY", 3, 4, "İki gösterge son kalibrasyonda sınırdaydı.",
+        k = risks.add_risk(s, m["PECVD"], t, "Hatalı basınç okumasıyla film kalitesinin bozulması", "QUALITY", 3, 4,
+                           "İki gösterge son kalibrasyonda sınırdaydı.",
                            prevention="Kritik göstergeler önce kalibre edilecek", follow_up=fu(3))
     with ago(2, 15):
-        risks.update_risk(s, m["Kalibrasyon ve ölçüm"], k, status="CONTROLLED", residual_probability=2,
-                          residual_impact=3, note="Kritik iki gösterge kalibre edildi.")
-    t = ids["Atölye havalandırma fanı montajı"]
+        risks.update_risk(s, m["PECVD"], k, status="CONTROLLED", residual_probability=2, residual_impact=3,
+                          note="Kritik iki gösterge kalibre edildi.")
+    t = ids["Baskı alanı egzoz fanı montajı"]
     with ago(11):
-        k = risks.add_risk(s, m["Atölye ve imalat"], t, "Fan fiyatının bütçeyi aşması", "COST", 2, 2,
-                           "Teklifler bütçeye yakın.")
+        k = risks.add_risk(s, m["SCREEN"], t, "Fan fiyatının bütçeyi aşması", "COST", 2, 2, "Teklifler bütçeye yakın.")
     with ago(8, 14):
-        risks.update_risk(s, m["Atölye ve imalat"], k, status="CLOSED", note="Teklif bütçe içinde onaylandı.")
-    # dependencies: a planned chain and a link between units
+        risks.update_risk(s, m["SCREEN"], k, status="CLOSED", note="Teklif bütçe içinde onaylandı.")
+    # dependencies: chains inside a unit and a link between units
     admin = me["admin"]
     with ago(6, 17):
-        risks.link(s, admin, ids["Pres hattı yağlama planının güncellenmesi"], ids["Pres 2 hidrolik hortum değişimi"])
-        risks.link(s, admin, ids["Enerji izleme sistemi kurulumu"], ids["Paketleme makinesi HMI ekran değişimi"],
-                   "FS", 1)
-        risks.link(s, admin, ids["Paketleme makinesi HMI ekran değişimi"], ids["Hat 3 acil stop devresi kontrolü"],
+        risks.link(s, admin, ids["Islak kimya banyo değişim planının güncellenmesi"],
+                   ids["TX-2 banyo pompası salmastra değişimi"])
+        risks.link(s, admin, ids["Poly alanı proses izleme sistemi kurulumu"],
+                   ids["LPCVD LP-1 vakum hattı bağlantı değişimi"], "FS", 1)
+        risks.link(s, admin, ids["Filo yönetim sunucusu yazılım güncellemesi"],
+                   ids["AGV şarj istasyonu kontaktör değişimi"], "SS")
+        risks.link(s, admin, ids["Kaset tamponu kapasite artırımı"], ids["Hat B sınıflandırıcı SR-1 platform imalatı"],
                    "SS")
-        risks.link(s, admin, ids["Hat 3 bakım platformu imalatı"], ids["Hat 3 acil stop devresi kontrolü"])
 
 
 # notes as people write them: title, days ago, hour, who ('owner' / 'manager'), text
 NOTES = [
-    ("Kompresör K-2 yağ ve filtre değişimi", 3, 10, "owner", "Filtreler geldi, yarın sabah duruşta değiştirilecek."),
-    ("Kompresör K-2 yağ ve filtre değişimi", 2, 16, "manager", "Duruş 07:00–09:00 arası, vardiya amiriyle konuşuldu."),
-    ("Enerji izleme sistemi kurulumu", 6, 11, "owner", "Ölçüm noktalarının yarısı bağlandı; veri akışı test edildi."),
-    ("Enerji izleme sistemi kurulumu", 2, 15, "manager", "Hat 1 panosu için cumartesi kesinti izni alındı."),
-    ("Hat 3 bakım platformu imalatı", 4, 14, "owner", "Profil kesimleri bitti, kaynak işlemine geçildi."),
-    ("Kalibrasyon planının yıllık güncellenmesi", 5, 9, "owner", "Cihaz listesi güncellendi, 12 yeni cihaz eklendi."),
-    ("Pres 1 kalıp bağlama civatalarının yenilenmesi", 3, 9, "owner",
-     "Tedarikçi civataları yarın sevk ediyor; gelince ilk vardiyada montaj."),
-    ("Pres 1 kalıp bağlama civatalarının yenilenmesi", 3, 11, "manager",
-     "Montajdan sonra tork değerlerini kayda geçirin, kalite de görmek istiyor."),
-    ("Hat 2 konveyör bant gerginlik ayarı", 1, 15, "owner", "Yeni bant gerdirme makarası siparişte, tahmini 3 gün."),
-    ("Kamera K-2 görüntü işleme parametre ayarı", 1, 10, "manager",
+    ("DI su ünitesi filtre değişimi", 3, 10, "owner", "Filtreler geldi, yarın sabah duruşta değiştirilecek."),
+    ("DI su ünitesi filtre değişimi", 2, 16, "manager", "Duruş 07:00–09:00 arası, vardiya amiriyle konuşuldu."),
+    ("Poly alanı proses izleme sistemi kurulumu", 6, 11, "owner", "Fırınların yarısı bağlandı; veri akışı test edildi."),
+    ("Poly alanı proses izleme sistemi kurulumu", 2, 15, "manager", "LP-1 için cumartesi bağlantı izni alındı."),
+    ("Hat B sınıflandırıcı SR-1 platform imalatı", 4, 14, "owner", "Profil kesimleri bitti, kaynak işlemine geçildi."),
+    ("PECVD bakım planının yıllık güncellenmesi", 5, 9, "owner", "Ekipman listesi güncellendi, 6 yeni ekipman eklendi."),
+    ("Texturing banyosu TX-2 sıcaklık kontrol arızası", 3, 9, "owner",
+     "Tedarikçi sensörleri yarın sevk ediyor; gelince ilk vardiyada montaj."),
+    ("Texturing banyosu TX-2 sıcaklık kontrol arızası", 3, 11, "manager",
+     "Montajdan sonra sıcaklık kayıtlarını ekleyin; proses mühendisliği de görmek istiyor."),
+    ("RC-1 kaset taşıyıcı ayarı", 1, 15, "owner", "Yeni taşıyıcı rulman seti siparişte, tahmini 3 gün."),
+    ("Tavlama fırını AN-1 sıcaklık reçetesi ayarı", 1, 10, "manager",
      "Deneme üretimi pazartesi; ayar o gün akşam vardiyasında yapılacak."),
-    ("Motor M-7 sargı izolasyon ölçümü", 2, 13, "owner", "Ölçümlerin yarısı alındı, değerler sınırlar içinde."),
+    ("SE lazer LS-1 hizalama ölçümü", 2, 13, "owner", "Ölçümlerin yarısı alındı, değerler sınırlar içinde."),
+    ("Filo yönetim sunucusu yazılım güncellemesi", 2, 11, "owner",
+     "Yeni sürüm test ortamında iki gündür sorunsuz; canlıya geçiş cumartesi."),
 ]
 # files attached while the work went on: title, file name, kind ('xlsx' measurements, 'csv' checklist, 'txt' permit)
 FILES = [
-    ("Termometre setinin karşılaştırmalı ölçümü", "karsilastirmali_olcum.xlsx", "xlsx"),
-    ("Trafo merkezi topraklama ölçümü", "topraklama_olcumleri.xlsx", "xlsx"),
-    ("Motor M-7 sargı izolasyon ölçümü", "izolasyon_olcumu_ara_sonuc.xlsx", "xlsx"),
-    ("Yangın dolabı ve hortum kontrolü", "kontrol_listesi.csv", "csv"),
-    ("Atölye yangın söndürücü kontrolü", "kontrol_listesi.csv", "csv"),
-    ("Kazan KZ-1 brülör ayarı", "sicak_calisma_izni.txt", "txt"),
-    ("Pres hattı basınç göstergelerinin kalibrasyonu", "kalibrasyon_sonuclari.xlsx", "xlsx"),
+    ("PECVD PB-1 kırılma indisi karşılaştırmalı ölçümü", "karsilastirmali_olcum.xlsx", "xlsx"),
+    ("Difüzyon gaz kabini sızdırmazlık testi", "sizdirmazlik_testi.xlsx", "xlsx"),
+    ("SE lazer LS-1 hizalama ölçümü", "hizalama_ara_sonuc.xlsx", "xlsx"),
+    ("ALD alanı gaz dedektörü kontrolü", "kontrol_listesi.csv", "csv"),
+    ("Baskı alanı yangın söndürücü kontrolü", "kontrol_listesi.csv", "csv"),
+    ("ALD reaktörü AL-2 ısıtıcı arızası", "is_izni.txt", "txt"),
+    ("PECVD PF-1 basınç göstergelerinin kalibrasyonu", "kalibrasyon_sonuclari.xlsx", "xlsx"),
 ]
 
 
@@ -564,11 +588,12 @@ def _notes_and_files(s: Session, me: dict, manager: dict, ids: dict, today: date
             data = _sheet(t.title, t.machine or t.place)
         elif kind == "csv":
             data = ("\ufeffMadde;Durum;Not\r\nErişim yolu açık;Uygun;\r\nEtiket / işaret;Uygun;\r\n"
-                    "Basınç / dolum;Uygun;Göstergeler yeşil bölgede\r\nHasar / korozyon;Eksik;Bir hortum "
+                    "Kalibrasyon / test tarihi;Uygun;Son test geçen ay\r\nHasar / korozyon;Eksik;Bir bağlantı "
                     "değişecek\r\n").encode("utf-8")
         else:
-            data = (f"SICAK ÇALIŞMA İZNİ\r\nİş: {t.title}\r\nYer: {t.place}\r\nÖnlemler: yangın söndürücü hazır, "
-                    "gözcü atandı, alan kapatıldı.\r\nGeçerlilik: tek vardiya.\r\n").encode("utf-8")
+            data = (f"KİMYASAL HAT İŞ İZNİ\r\nİş: {t.title}\r\nYer: {t.place}\r\nÖnlemler: hat kapatıldı ve "
+                    "kilitlendi, gaz ölçümü yapıldı, gözcü atandı, alan kapatıldı.\r\nGeçerlilik: tek vardiya.\r\n"
+                    ).encode("utf-8")
         with _at(today - timedelta(days=1), 13, len(name)):
             tasks.add_file(s, by_id[t.owner_id], t.id, name, data)
 

@@ -1,6 +1,6 @@
 # OPERIX — Illustrated User Guide
 <!-- subtitle: A step-by-step guide to planning the maintenance team's tasks, getting them done, knowing why they slip, and managing them -->
-<!-- note: The screenshots use invented sample data (Mekanik, Elektrik, Otomasyon, Yardımcı tesisler, Kalibrasyon ve ölçüm, Atölye ve imalat units). Your screen shows your own unit, people, line and machine names. Names and task titles are data and stay in their own language. -->
+<!-- note: The screenshots use invented sample data (the maintenance of a solar cell factory: the WET, DIFFUSION, POLY, ALD, PECVD, SCREEN and AGV units, each with its team leader, and a maintenance manager who follows every unit). Your screen shows your own unit, people, line and machine names. Names and task titles are data and stay in their own language. -->
 
 <!-- group: For everyone -->
 ## 1. Quick start
@@ -158,8 +158,9 @@ This chapter is written for newcomers. It follows one task from opening to closi
 **when**, **what to do** and **what you will see**. Go through it once from start to finish; every task works the
 same way.
 
-> **Example:** **Ayşe Yılmaz**, manager of the Mechanical unit, gives **Ali Koç** the task **Pres 2 hidrolik hortum
-> değişimi** (replacing a hydraulic hose on Press 2) on the press line. The task is High priority and takes 3 days.
+> **Example:** **Ayşe Yılmaz**, team leader (unit manager) of the WET unit, gives **Ali Koç** the task **TX-2 banyo
+> pompası salmastra değişimi** (replacing the pump seal of bath TX-2) on line B. The task is High priority and takes
+> 3 days.
 
 ### 1 · The manager opens the task
 

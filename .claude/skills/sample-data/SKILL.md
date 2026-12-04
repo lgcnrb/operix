@@ -13,6 +13,8 @@ Seed into a NEW / empty database (refused when users exist — keep it that way,
 ```bash
 /c/Users/selim/miniconda3/envs/cv/python.exe run.py --demo --db sqlite:///C:/Users/selim/.operix/demo.db
 ```
-Users (password `Demo1234`): `admin`, `yonetim` (management), `bakim.mudur` / `uretim.mudur` / `idari.mudur` /
-`isg.uzman` (department managers), `ali.k`, `zeynep.a`, `emre.s`, `selin.c`, `burak.y`, `merve.t` (staff).
+The invented organisation: the maintenance of a solar cell factory with seven process units (WET, DIFFUSION, POLY,
+ALD, PECVD, SCREEN, AGV). Users (password `Demo1234`): `admin`, `bakim.mudur` (maintenance manager, every unit),
+`wet.lider` / `dif.lider` / `poly.lider` / `ald.lider` / `pecvd.lider` / `screen.lider` / `agv.lider` (team leaders =
+unit managers), technicians `ali.k`, `zeynep.a`, `hakan.d` (WET), `emre.s`, `selin.c` (DIFFUSION) …
 All names and tasks are invented.

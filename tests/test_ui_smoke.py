@@ -103,7 +103,7 @@ def test_all_pages_open(tmp_path, theme, monkeypatch):
     ("ali.k", {"home", "tasks", "calendar"}, {"dashboard", "reports", "departments", "picklists", "users", "settings"}),
     ("bakim.mudur", {"home", "dashboard", "tasks", "calendar", "reports", "picklists", "audit_log"},
      {"departments", "users", "settings"}),
-    ("yonetim", {"home", "dashboard", "tasks", "calendar", "reports", "audit_log", "picklists"}, {"departments", "users"}),
+    ("wet.lider", {"home", "dashboard", "tasks", "calendar", "reports", "audit_log", "picklists"}, {"departments", "users"}),
     ("admin", {"departments", "users", "settings", "picklists"}, set()),
 ])
 def test_role_navigation(tmp_path, monkeypatch, username, visible, hidden):
@@ -233,7 +233,7 @@ def test_tasks_page_views_filters_and_export(tmp_path, monkeypatch):
         assert 0 < page.table.rowCount() < total and all(r["priority"] in ("HIGH", "CRITICAL")
                                                           for r in page._visible_rows())
         page.clear_filters()
-        page.search.setText("kaplin")
+        page.search.setText("salmastra")
         page._fill()
         assert page.table.rowCount() == 1
         path = tmp_path / "isler.xlsx"
@@ -315,7 +315,7 @@ def test_calendar_reports_departments_and_lists(tmp_path, monkeypatch):
         assert path.exists()
         w.go("departments")
         dep = w.pages["departments"]
-        assert dep.table.rowCount() == 6
+        assert dep.table.rowCount() == 7
         w.go("picklists")
         pl = w.pages["picklists"]
         assert pl.table.rowCount() >= 10
@@ -369,10 +369,10 @@ def test_global_search_finds_tasks_people_and_departments(tmp_path, monkeypatch)
         w = _window(eng, monkeypatch=monkeypatch)
         gs = w.search
         gs.RECENT_KEY = "test/search_recent"
-        titles = [h[0] for h in gs.search("kompresör")]
-        assert any("Kompresör" in t for t in titles)
+        titles = [h[0] for h in gs.search("texturing")]
+        assert any("Texturing" in t for t in titles)
         assert any(h[3] == "tasks" and "owner_id" in h[4] for h in gs.search("ali koç"))
-        assert any(h[3] == "tasks" and "department_id" in h[4] for h in gs.search("otomasyon"))
+        assert any(h[3] == "tasks" and "department_id" in h[4] for h in gs.search("diffusion"))
         assert any(h[0] == "Yeni iş" for h in gs.search("yeni iş"))
         gs._update("")
         assert gs.popup.isVisible()
@@ -512,7 +512,7 @@ def test_home_panel_shows_a_new_task_and_opens_it(tmp_path, monkeypatch):
     from operix.ui import task_dialogs
     eng = _demo(tmp_path)
     try:
-        mgr, ali = _user(eng, "bakim.mudur"), _user(eng, "ali.k")
+        mgr, ali = _user(eng, "wet.lider"), _user(eng, "ali.k")
         with session_scope(eng) as s:
             tid = tasks.create_task(s, mgr, title="Yeni pano kontrolü", owner_id=ali["id"],
                                     plan_end=date.today() + timedelta(days=5))
@@ -535,7 +535,7 @@ def test_home_panel_shows_a_new_task_and_opens_it(tmp_path, monkeypatch):
         assert [r["new"] for r in p["mine"] if r["id"] == tid] == [False]
         assert all(n["task_id"] != tid for n in p["notices"])
         w.close()
-        m = _window(eng, "bakim.mudur", monkeypatch)
+        m = _window(eng, "wet.lider", monkeypatch)
         hp = m.pages["home"]
         assert {r["id"]: r["seen"] for r in hp.data["assigned"]}[tid] is True
         assert hp.assigned_card is not None and hp.approve_card is not None

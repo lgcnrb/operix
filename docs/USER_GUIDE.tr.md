@@ -1,6 +1,6 @@
 # OPERIX — Resimli Kullanım Kılavuzu
 <!-- subtitle: Bakım ekibinin işlerini planlamak, yürütmek, geciktiğinde nedenini bilmek ve yönetmek için adım adım rehber -->
-<!-- note: Ekran görüntüleri uydurma örnek veriyle alınmıştır (Mekanik, Elektrik, Otomasyon, Yardımcı tesisler, Kalibrasyon ve ölçüm, Atölye ve imalat birimleri). Sizin ekranınızda kendi birim, kişi, hat ve makine adlarınız görünür. -->
+<!-- note: Ekran görüntüleri uydurma örnek veriyle alınmıştır (bir güneş hücresi fabrikasının bakımı: WET, DIFFUSION, POLY, ALD, PECVD, SCREEN ve AGV birimleri, her birinin ekip lideri ve bütün birimleri izleyen bakım müdürü). Sizin ekranınızda kendi birim, kişi, hat ve makine adlarınız görünür. -->
 
 <!-- group: Herkes için -->
 ## 1. Hızlı başlangıç
@@ -155,15 +155,15 @@ Bu bölüm yeni başlayan biri için yazıldı. Bir işi açılışından kapan�
 **ne zaman**, **ne yapacağı** ve **ekranda ne göreceği** yazıyor. Bir kez baştan sona uygulayın; bütün işler aynı
 mantıkla ilerler.
 
-> **Örnek:** Mekanik biriminin yöneticisi **Ayşe Yılmaz**, Pres hattındaki **Pres 2 hidrolik hortum değişimi**
-> işini **Ali Koç**'a veriyor. İş Yüksek öncelikli, 3 günlük.
+> **Örnek:** WET biriminin ekip lideri (birim yöneticisi) **Ayşe Yılmaz**, Hat B'deki **TX-2 banyo pompası
+> salmastra değişimi** işini **Ali Koç**'a veriyor. İş Yüksek öncelikli, 3 günlük.
 
 ### 1 · Yönetici işi açar
 
 **Kim:** birim yöneticisi. **Ne zaman:** iş belli olduğunda.
 
 1. **İşler → Yeni iş** deyin (Panelim'deki **Yeni iş** de aynısıdır).
-2. **İş tanımı**nı kısa ve açık yazın: `Pres 2 hidrolik hortum değişimi`. **Açıklama**ya kapsamı ve dikkat edilecekleri
+2. **İş tanımı**nı kısa ve açık yazın: `TX-2 banyo pompası salmastra değişimi`. **Açıklama**ya kapsamı ve dikkat edilecekleri
    yazın.
 3. **Birim**, **Sorumlu**, **Öncelik**, **Hat / bölge**, **Makine / ekipman** ve **Kategori**yi listeden seçin.
 4. **Plan başlangıcı** ve **Termin**i girin. İşin kapanışını görmek istiyorsanız **Tamamlanınca onayıma gelsin**

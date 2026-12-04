@@ -40,8 +40,8 @@ python run.py               # empty database; the administrator account is creat
 python run.py --selftest    # installation check (does not touch real data)
 ```
 
-Data folder: `%USERPROFILE%\.operix` (override with `OPERIX_HOME`). Sample accounts: `admin`, `yonetim`,
-`bakim.mudur`, `ali.k` … (see `operix/services/demo.py`).
+Data folder: `%USERPROFILE%\.operix` (override with `OPERIX_HOME`). Sample accounts: `admin`,
+`bakim.mudur` (maintenance manager), `wet.lider` … (team leaders), `ali.k` … (see `operix/services/demo.py`).
 
 ## Tests
 
