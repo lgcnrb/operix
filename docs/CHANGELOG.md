@@ -3,9 +3,19 @@
 Newest first. "Schema N" means the database is upgraded to version N automatically on the first start, after a backup.
 
 ## 0.1.0 (not released yet)
+- **Flow and bottlenecks, reworked** (desktop, web and the printed report): the stages as cards — the main line
+  (plan approval → start → closing approval) with arrows and the stops on the way (blocks, suspensions, requests,
+  management decisions) — each with the tasks waiting now, how long, and its share, the bottleneck marked; a
+  stacked cumulative flow and a weekly chart of arrived and finished tasks; figures for finished per week (against
+  arrivals), lead time (median, with the working time), the bottleneck and the work in progress; the stage table
+  in the order of the flow with the median and the 85 % limit of the finished waits. The start wait now counts
+  from the planned start (a task whose start has not come is not waiting) — formula version 1.1.
+- **Printed reports in A4 portrait** (preview, browser print, PDF file, Excel print setup): the report's name at the
+  top and *Page i / n* at the bottom of every page, scope boxes, figure cards, rows in alternating shades, headers
+  hyphenated between syllables in narrow columns, the note in a box; the web preview is shown as a sheet of paper.
 - **Reports, restructured** (desktop and web): the reports listed on the left in three sections with what each one
   answers; a **period** (this month … all time: the tasks alive in it) and a **unit** filter whose scope is written
-  in the report, its files and saved versions; **Preview** shows the printed document page by page (A4 landscape,
+  in the report, its files and saved versions; **Preview** shows the printed document page by page (A4,
   header row on every page) to print or save as PDF — on the web in a new tab printed by the browser; Excel / CSV /
   PDF under one **Export** menu. The four figures come from the report engine for every output.
 - **Panelim, tidier** (desktop and web): the to-do list in two columns on a wide screen; *Waiting for my decision*

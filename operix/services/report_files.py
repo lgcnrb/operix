@@ -14,11 +14,12 @@ import csv
 import io
 import json
 from datetime import date, datetime
+from datetime import timedelta as _td
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import authz
+from .. import authz, fmt
 from ..config import can
 from ..errors import DomainError
 from ..models import ReportSnapshot
@@ -55,10 +56,10 @@ def csv_bytes(rep: dict) -> bytes:
 
 
 # PDF without any extra package: the standard Helvetica fonts with a Turkish encoding (the base-14 fonts carry
-# Ğ ğ İ ı Ş ş; the codes 128…133 are mapped to them), A4 landscape, the header row repeated on every page.
+# Ğ ğ İ ı Ş ş; the codes 128…133 are mapped to them), A4 portrait, the header row repeated on every page.
 _TR_CODES = {"Ğ": 128, "ğ": 129, "İ": 130, "ı": 131, "Ş": 132, "ş": 133}
 _PLAIN = {"→": "->", "−": "-", "–": "-", "✓": "v", "✕": "x", "⛔": "!", "▲": "^", "▼": "v", "…": "...", "\u00a0": " "}
-_W, _H, _M = 842.0, 595.0, 30.0                         # A4 landscape, points; margin
+_W, _H, _M = 595.0, 842.0, 34.0                         # A4 portrait, points; margin
 
 
 def _pdf_text(s: str) -> bytes:
@@ -107,76 +108,199 @@ def _wrap(s: str, width: float, size: float) -> list[str]:
     return lines
 
 
+def _day(d) -> date:
+    """A week end of the flow: a date, or its ISO text in a saved version."""
+    return date.fromisoformat(d) if isinstance(d, str) else d
+
+
+def _rgb(hex_: str) -> str:
+    h = hex_.lstrip("#")
+    return " ".join(f"{int(h[i:i + 2], 16) / 255:.3f}" for i in (0, 2, 4))
+
+
 def pdf_bytes(rep: dict) -> bytes:
-    """The report as a PDF: title, its facts, the table (header on every page), 'Sayfa i / n' at the bottom."""
-    size, lead = 7.5, 9.5
-    heads = [h["t"] for h in rep["heads"]]
-    numeric = [h["n"] for h in rep["heads"]]
-    rows = [[c["t"] for c in r["cells"]] for r in rep["rows"]]
-    bold = [[bool(c.get("bold")) for c in r["cells"]] for r in rep["rows"]]
+    """The report as a PDF, A4 portrait, in the look of the printed preview: on the first page what it answers, its
+    scope and the four figures; the table with its header on every page and zebra rows (the flow report also its
+    weekly arrivals / finishes); the report's name at the top and 'Sayfa i / n' at the bottom of every page."""
+    m = rep.get("meta", {})
     avail = _W - 2 * _M
-    want = [max(_width(h, size) + 8, min(220.0, max([_width(r[k], size) + 8 for r in rows] or [30.0])))
-            for k, h in enumerate(heads)]
-    scale = min(1.0, avail / sum(want)) if want else 1.0
-    cols = [w * scale for w in want]
-    if sum(cols) < avail and cols:                         # spread the free room
-        extra = (avail - sum(cols)) / len(cols)
-        cols = [c + extra for c in cols]
+    top_y, foot_y = _H - _M, _M                            # the text runs between the running header and the footer
     pages: list[list[bytes]] = []
     ops: list[bytes] = []
+    ink, muted, accent = "#1A1A1A", "#5F6B7A", "#005FB8"
 
-    def text(x, y, s, font="F1", fs=size, gray=0.0):
-        ops.append(f"{gray:.2f} g BT /{font} {fs} Tf {x:.1f} {y:.1f} Td (".encode() + _pdf_text(s) + b") Tj ET")
+    def text(x, y, s, font="F1", fs=8.0, color=ink):
+        ops.append(f"{_rgb(color)} rg BT /{font} {fs} Tf {x:.1f} {y:.1f} Td (".encode() + _pdf_text(s) + b") Tj ET")
 
-    def table_head(y):
-        hl = [_wrap(h, c - 6, size) for h, c in zip(heads, cols)]
-        hh = max(len(x) for x in hl) * lead + 6
-        ops.append(f"0.90 0.93 0.96 rg {_M:.1f} {y - hh:.1f} {avail:.1f} {hh:.1f} re f".encode())
-        x = _M
-        for lines, c in zip(hl, cols):
-            for n, line in enumerate(lines):
-                text(x + 3, y - 3 - (n + 1) * lead + 2, line, "F2")
-            x += c
-        return y - hh
+    def rect(x, y, w, h, color):
+        ops.append(f"{_rgb(color)} rg {x:.1f} {y:.1f} {w:.1f} {h:.1f} re f".encode())
 
-    def new_page(first: bool):
+    def hline(y, color="#DDE3EA", wd=0.5):
+        ops.append(f"{_rgb(color)} RG {wd} w {_M:.1f} {y:.1f} m {_M + avail:.1f} {y:.1f} l S".encode())
+
+    def new_page() -> float:
         nonlocal ops
         ops = []
         pages.append(ops)
-        y = _H - _M
-        if first:
-            text(_M, y - 14, f"OPERIX · {rep.get('title', '')}", "F2", 14)
-            y -= 24
-            text(_M, y - 9, " · ".join(_meta_lines(rep)), "F1", 8, 0.35)
-            y -= 18
-        return table_head(y)
+        text(_M, top_y - 9, "OPERIX", "F2", 7.5, accent)
+        text(_M + _width("OPERIX  ", 7.5), top_y - 9, rep.get("title", ""), "F1", 7.5, muted)
+        sc = reports.scope(rep)
+        if sc:
+            text(_M + avail - _width(sc, 7.5), top_y - 9, sc, "F1", 7.5, muted)
+        hline(top_y - 14)
+        return top_y - 26
 
-    y = new_page(True)
-    for r, b in zip(rows, bold):
-        cells = [_wrap(v, c - 6, size) for v, c in zip(r, cols)]
-        hgt = max(len(x) for x in cells) * lead + 4
-        if y - hgt < _M + 20:
-            y = new_page(False)
-        x = _M
-        for k, (lines, c) in enumerate(zip(cells, cols)):
-            for n, line in enumerate(lines):
-                tx = x + c - 3 - _width(line, size) if numeric[k] else x + 3
-                text(tx, y - (n + 1) * lead, line, "F2" if b[k] else "F1")
-            x += c
-        ops.append(f"0.85 G 0.4 w {_M:.1f} {y - hgt:.1f} m {_M + avail:.1f} {y - hgt:.1f} l S".encode())
-        y -= hgt
+    def room(y, need) -> float:
+        return new_page() if y - need < foot_y + 22 else y
+
+    def table(y, heads, numeric, rows, bold, tones) -> float:
+        size = 6.5 if len(heads) > 9 else 7.5
+        lead = size + 2.2
+        want = [max(max(_width(w, size) for w in h.split() or [""]) + 8,          # the header's longest word
+                    min(200.0, max([_width(r[k], size) + 8 for r in rows] or [30.0]))) for k, h in enumerate(heads)]
+        scale = min(1.0, avail / sum(want)) if want else 1.0
+        cols = [w * scale for w in want]
+        if sum(cols) < avail and cols:
+            extra = (avail - sum(cols)) / len(cols)
+            cols = [c + extra for c in cols]
+
+        def head(y):
+            hl = [_wrap(h, c - 6, size) for h, c in zip(heads, cols)]
+            hh = max(len(x) for x in hl) * lead + 6
+            rect(_M, y - hh, avail, hh, "#E9F0F9")
+            x = _M
+            for k, (lines, c) in enumerate(zip(hl, cols)):
+                for n, line in enumerate(lines):
+                    tx = x + c - 3 - _width(line, size) if numeric[k] else x + 3
+                    text(tx, y - 3 - (n + 1) * lead + 2, line, "F2", size, "#12355B")
+                x += c
+            return y - hh
+        y = head(room(y, 40))
+        for i, (r, b, tn) in enumerate(zip(rows, bold, tones)):
+            cells = [_wrap(v, c - 6, size) for v, c in zip(r, cols)]
+            hgt = max(len(x) for x in cells) * lead + 5
+            if y - hgt < foot_y + 22:
+                y = head(new_page())
+            if i % 2:
+                rect(_M, y - hgt, avail, hgt, "#F8FAFC")
+            x = _M
+            for k, (lines, c) in enumerate(zip(cells, cols)):
+                for n, line in enumerate(lines):
+                    tx = x + c - 3 - _width(line, size) if numeric[k] else x + 3
+                    text(tx, y - 1 - (n + 1) * lead, line, "F2" if b[k] else "F1", size, _INK.get(tn[k], ink))
+                x += c
+            hline(y - hgt)
+            y -= hgt
+        if not rows:
+            text(_M + 3, y - 12, "Kayıt yok", "F1", size, muted)
+            y -= 18
+        return y
+
+    def section(y, title, sub="") -> float:
+        y = room(y, 60)
+        text(_M, y - 16, title, "F2", 11)
+        if sub:
+            text(_M, y - 27, sub, "F1", 7.5, muted)
+        return y - (32 if sub else 22)
+
+    # ---- the first page: what, scope, figures
+    y = new_page()
+    text(_M, y - 8, "OPERIX · RAPOR", "F2", 7, accent)
+    text(_M, y - 28, rep.get("title", ""), "F2", 18)
+    y -= 34
+    if rep.get("about"):
+        text(_M, y - 10, rep["about"], "F1", 9, muted)
+        y -= 16
+    rect(_M, y - 4, avail, 1.6, accent)
+    y -= 8
+    for line in _wrap(" · ".join(_meta_lines(rep)), avail, 7.5):
+        text(_M, y - 10, line, "F1", 7.5, muted)
+        y -= 10
+    y -= 6
+    if rep.get("kpis"):
+        tiles = reports.kpi_tiles(rep)
+        gap = 6.0
+        bw = (avail - gap * (len(tiles) - 1)) / len(tiles)
+        for i, x in enumerate(tiles):
+            bx = _M + i * (bw + gap)
+            rect(bx, y - 52, bw, 52, "#F3F6FA")
+            rect(bx, y - 2, bw, 2, _INK.get(x["tone"], accent))
+            text(bx + 8, y - 13, x["label"], "F2", 6.5, muted)
+            val = x["value"]
+            fs = 14.0 if _width(val, 14) < bw - 16 else max(8.0, 14 * (bw - 16) / _width(val, 14))
+            text(bx + 8, y - 31, val, "F2", fs, _INK.get(x["tone"], ink))
+            sub = _wrap(x["sub"], bw - 16, 6.5)[:2]
+            for n, line in enumerate(sub):
+                text(bx + 8, y - 41 - n * 7.5, line, "F1", 6.5,
+                     _INK[x["sub_tone"]] if x["sub_tone"] in ("danger", "success") else muted)
+        y -= 62
+    # ---- the flow's answer and stages, the table, the flow's weeks, the note
+    f = rep.get("flow")
+    if f and f.get("verdict"):
+        bad = bool(f.get("bottleneck"))
+        rect(_M, y - 20, avail, 20, "#FDECEA" if bad else "#E8F4E8")
+        text(_M + 8, y - 13, f["verdict"], "F2", 8, "#8E1F14" if bad else "#0B5A0B")
+        y -= 26
+    if f:
+        y = section(y, "Aşamalar", "Şu an bekleyen işler ve bekleme süreleri (iş günü)")
+        for lane, label in (("main", "Ana akış"), ("side", "Engeller ve kararlar")):
+            items = [x for x in f["stages"] if x["lane"] == lane]
+            y = room(y, 60)
+            text(_M, y - 8, label, "F2", 6.5, muted)
+            y -= 12
+            gap = 14.0 if lane == "main" else 6.0
+            bw = (avail - gap * (len(items) - 1)) / len(items)
+            for i, x in enumerate(items):
+                bx = _M + i * (bw + gap)
+                bad = x["bottleneck"]
+                rect(bx, y - 44, bw, 44, "#FDECEA" if bad else "#F3F6FA")
+                text(bx + 7, y - 11, x["key"] + ("  DARBOĞAZ" if bad else ""), "F2", 7,
+                     _INK["danger"] if bad else muted)
+                text(bx + 7, y - 27, str(x["now"]), "F2", 13, _INK["danger"] if bad else ink)
+                text(bx + 9 + _width(str(x["now"]), 13), y - 27, "iş bekliyor" if x["now"] else "bekleyen yok",
+                     "F1", 7, muted)
+                dd = lambda v: "—" if v is None else f"{fmt.num(v)} iş günü"
+                sub = (f"ort. {dd(x['now_avg'])} · en uzun {dd(x['now_max'])}" if x["now"] else
+                       f"biten: {x['done']} · ort. {dd(x['avg'])}" if x["done"] else "kayıt yok")
+                text(bx + 7, y - 38, _wrap(sub, bw - 12, 6.5)[0], "F1", 6.5, muted)
+                if lane == "main" and i < len(items) - 1:
+                    text(bx + bw + 3, y - 24, "->", "F1", 8, "#9AA5B1")
+            y -= 52
+    y = section(y, "Aşama ayrıntısı" if f else "Ayrıntı", f"{len(rep.get('rows', []))} satır")
+    y = table(y, [h["t"] for h in rep["heads"]], [h["n"] for h in rep["heads"]],
+              [[c["t"] for c in r["cells"]] for r in rep["rows"]],
+              [[bool(c.get("bold")) for c in r["cells"]] for r in rep["rows"]],
+              [[c.get("tone") for c in r["cells"]] for r in rep["rows"]])
+    if f:
+        w = f["weeks"]
+        cfd = dict((k, v) for k, v in rep["cfd"]["bands"])
+        rows, tones = [], []
+        for i, d in enumerate(map(_day, w["labels"])):
+            wip = sum(cfd.get(k, [0] * 12)[i] for k in ("Başlanmamış", "Devam / bekleme", "Onay bekliyor"))
+            diff = w["arrived"][i] - w["finished"][i]
+            rows.append([f"{d - _td(days=6):%d.%m} – {d:%d.%m.%Y}", str(w["arrived"][i]), str(w["finished"][i]),
+                         f"{diff:+d}" if diff else "0", str(wip)])
+            tones.append([None, None, None, "danger" if diff > 0 else "success" if diff < 0 else None, None])
+        y = section(y, "Haftalık akış", "Açılan ve biten işler, hafta sonunda süreçteki iş (son 12 hafta)")
+        y = table(y, ["Hafta", "Gelen", "Biten", "Fark", "Süreçte"], [False, True, True, True, True], rows,
+                  [[False] * 5 for _ in rows], tones)
     note = rep.get("note", "")
     if note:
-        lines = _wrap(note, avail, 7.5)
-        if y - len(lines) * lead - 10 < _M + 20:
-            y = new_page(False)
+        lines = _wrap(note, avail - 16, 7.5)
+        hgt = len(lines) * 10 + 22
+        y = room(y - 10, hgt)
+        rect(_M, y - hgt, avail, hgt, "#F3F6FA")
+        text(_M + 8, y - 11, "NOT", "F2", 6.5, accent)
         for n, line in enumerate(lines):
-            text(_M, y - 12 - n * lead, line, "F1", 7.5, 0.35)
+            text(_M + 8, y - 23 - n * 10, line, "F1", 7.5, "#3D4752")
     total = len(pages)
     for k, pg in enumerate(pages, start=1):
+        ops = pg
+        hline(foot_y + 10)
+        text(_M, foot_y, f"Oluşturulma: {m.get('generated_at', '')} · Formül sürümü {m.get('formula_version', '')}"
+                         " · Süreler: iş günü", "F1", 7, muted)
         label = f"Sayfa {k} / {total}"
-        pg.append(f"0.35 g BT /F1 8 Tf {_W - _M - _width(label, 8):.1f} {_M - 14:.1f} Td (".encode()
-                  + _pdf_text(label) + b") Tj ET")
+        text(_W - _M - _width(label, 7), foot_y, label, "F1", 7, muted)
     # ---- the file
     objs: list[bytes] = []
 
@@ -213,70 +337,259 @@ def pdf_bytes(rep: dict) -> bytes:
 
 # ---------------------------------------------------------------- saved versions
 # ---------------------------------------------------------------- printable document (preview / print)
-_INK = {"success": "#107C10", "warning": "#8A5A00", "danger": "#C42B1C", "primary": "#005FB8", "muted": "#616161"}
-_DOC_CSS = """
-body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 8pt; color: #1A1A1A; margin: 0; }
-p.h1 { font-size: 16pt; font-weight: bold; margin: 0 0 2px 0; } .about { color: #555; margin: 0 0 6px 0; }
-.meta { color: #555; font-size: 8pt; margin-bottom: 10px; }
-table.kpi { margin-bottom: 12px; } table.kpi td { border: 1px solid #D6D6D6; padding: 6px 12px; }
-.kl { color: #555; font-size: 8pt; } .kv { font-size: 13pt; font-weight: bold; } .ks { color: #777; font-size: 7.5pt; }
-table.data { border-collapse: collapse; border-color: #CCCCCC; }
-table.data th { background: #E8EEF5; text-align: left; font-size: 7pt; }
-table.data td { vertical-align: top; font-size: 7pt; } td.nw { white-space: nowrap; }
-td.n, th.n { text-align: right; }
-.note { color: #555; font-size: 8pt; margin-top: 10px; }
-.bar { position: sticky; top: 0; background: #F3F3F3; border-bottom: 1px solid #D6D6D6; padding: 8px 16px; }
-.bar button { font: inherit; padding: 6px 14px; border: 1px solid #005FB8; background: #005FB8; color: #FFF; border-radius: 4px; cursor: pointer; }
-.page { padding: 16px; }
-@media print { .bar { display: none; } .page { padding: 0; } @page { size: A4 landscape; margin: 12mm; } }
+# A4 portrait. Written for Qt's rich text (the desktop preview: tables with attributes, background colours, no
+# flexbox, no border-radius) and for browsers (the web preview, which also gets rounded corners and page margin boxes
+# with the page numbers). The desktop paints the running header and the page numbers itself (ui/pages/reports.py).
+_INK = {"success": "#107C10", "warning": "#8A5A00", "danger": "#C42B1C", "primary": "#005FB8", "muted": "#5F6B7A"}
+_ACCENT, _SOFT, _LINE, _HEAD, _ZEBRA = "#005FB8", "#F3F6FA", "#DDE3EA", "#E9F0F9", "#F8FAFC"
+_DOC_CSS = f"""
+body {{ font-family: 'Segoe UI', Arial, sans-serif; font-size: 9pt; color: #1A1A1A; margin: 0; }}
+p {{ margin: 0; }}
+.eyebrow {{ color: {_ACCENT}; font-size: 7.5pt; font-weight: bold; }}
+p.h1 {{ font-size: 19pt; font-weight: bold; margin: 2px 0 2px 0; }}
+.about {{ color: #5F6B7A; font-size: 9.5pt; margin: 0 0 10px 0; }}
+td.line, table.data td.line {{ font-size: 1.5pt; }}
+table.data td.bars {{ font-size: 1.5pt; padding-top: 5px; }} table.data td.bl {{ font-size: 2.5pt; }}
+table.facts td {{ background: {_SOFT}; padding: 5px 9px; }}
+.fl {{ color: #5F6B7A; font-size: 6.5pt; font-weight: bold; }}
+.fv {{ font-size: 8.5pt; font-weight: bold; }}
+table.kpi td.card {{ background: {_SOFT}; padding: 8px 11px 9px 11px; }}
+.kl {{ color: #5F6B7A; font-size: 7pt; font-weight: bold; }}
+.kv {{ font-size: 15pt; font-weight: bold; margin: 1px 0; }}
+.ks {{ color: #5F6B7A; font-size: 7.5pt; }}
+p.h2 {{ font-size: 11pt; font-weight: bold; margin: 14px 0 1px 0; }}
+.h2s {{ color: #5F6B7A; font-size: 8pt; margin: 0 0 5px 0; }}
+table.data {{ border-collapse: collapse; border-color: {_LINE}; }}
+table.data th {{ background: {_HEAD}; color: #12355B; text-align: left; font-size: 7.5pt; font-weight: bold; }}
+table.data td {{ vertical-align: top; font-size: 8pt; }}
+table.data.wide th {{ font-size: 6.5pt; }} table.data.wide td {{ font-size: 7pt; }}
+tr.z td {{ background: {_ZEBRA}; }}
+td.nw {{ white-space: nowrap; }} td.n, th.n {{ text-align: right; }}
+table.stages td.st {{ background: {_SOFT}; padding: 7px 10px; }}
+table.stages td.bad {{ background: #FDECEA; padding: 7px 10px; }}
+.sn {{ font-size: 7.5pt; font-weight: bold; color: #5F6B7A; }} .bad .sn {{ color: #C42B1C; }}
+.sv {{ font-size: 15pt; font-weight: bold; }} .bad .sv {{ color: #C42B1C; }}
+.ss {{ font-size: 7pt; color: #5F6B7A; }}
+.tag {{ color: #C42B1C; font-size: 6.5pt; font-weight: bold; }}
+.lane {{ color: #5F6B7A; font-size: 7pt; font-weight: bold; margin: 6px 0 3px 0; }}
+.arrow {{ color: #9AA5B1; font-size: 12pt; }}
+table.note td {{ background: {_SOFT}; padding: 7px 10px; color: #3D4752; font-size: 8pt; }}
+.nl {{ color: {_ACCENT}; font-size: 6.5pt; font-weight: bold; }}
+.bar {{ position: sticky; top: 0; z-index: 2; background: #F3F3F3; border-bottom: 1px solid #D6D6D6; padding: 8px 16px; }}
+.bar button {{ font: inherit; padding: 6px 14px; border: 1px solid #005FB8; background: #005FB8; color: #FFF;
+  border-radius: 4px; cursor: pointer; }}
+@media screen {{
+  html.web {{ background: #E9ECEF; }}
+  html.web .page {{ background: #FFF; width: 186mm; margin: 18px auto; padding: 14mm 12mm; box-shadow: 0 2px 12px rgba(0,0,0,.12); }}
+  html.web .eyebrow, html.web .fl, html.web .kl, html.web .lane, html.web .nl, html.web .tag {{ letter-spacing: .6px; }}
+  html.web table.kpi td.card, html.web table.facts td, html.web table.note td, html.web table.stages td {{ border-radius: 6px; }}
+}}
+@media print {{
+  .bar {{ display: none; }} .page {{ padding: 0; }}
+  tr {{ break-inside: avoid; }} thead {{ display: table-header-group; }}
+  * {{ -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
+}}
 """
 
 
-def html_doc(rep: dict, t=lambda x: x, web: bool = False) -> str:
-    """The report as one printable HTML document — the preview on the desktop (paged A4 landscape) and on the web
-    (the browser's print, also to PDF): title, what it answers, scope, the four figures, the table, the note.
-    t translates the fixed texts (the UI language); the data stays as it is."""
-    from html import escape as e
+def _page_css(rep: dict, t) -> str:
+    """The browser's page: A4 portrait, the report's name at the top, 'Sayfa i / n' at the bottom."""
+    q = lambda s: '"' + str(s).replace("\\", "").replace('"', "'") + '"'
     m = rep.get("meta", {})
-    facts = [f"{t('Oluşturulma')}: {m.get('generated_at', '')}", f"{t('Formül sürümü')}: {m.get('formula_version', '')}",
-             t("Süreler: iş günü"), f"{t('Satır')}: {len(rep.get('rows', []))}"]
-    if reports.scope(rep):
-        facts.insert(0, f"{t('Kapsam')}: {reports.scope(rep)}")
+    return (f"@page {{ size: A4 portrait; margin: 16mm 12mm 16mm 12mm;"
+            f" @top-left {{ content: {q('OPERIX · ' + t(rep['title']))}; font: 7.5pt 'Segoe UI', Arial; color: #5F6B7A; }}"
+            f" @bottom-left {{ content: {q(t('Oluşturulma') + ': ' + str(m.get('generated_at', '')))};"
+            f" font: 7.5pt 'Segoe UI', Arial; color: #5F6B7A; }}"
+            f" @bottom-right {{ content: {q(t('Sayfa') + ' ')} counter(page) \" / \" counter(pages);"
+            f" font: 7.5pt 'Segoe UI', Arial; color: #5F6B7A; }} }}")
+
+
+def _line(color: str) -> str:
+    """A thin coloured rule across the page."""
+    return (f"<table width='100%' cellspacing='0' cellpadding='0' style='margin: 2px 0 8px 0'><tr><td class='line' bgcolor='{color}'>&nbsp;</td>"
+            "</tr></table>")
+
+
+def _up(s: str, t) -> str:
+    """Capitals for the small labels: Turkish 'i' becomes 'İ' (str.upper() would make it 'I')."""
+    return (s.replace("i", "İ") if t("Birim") == "Birim" else s).upper()    # 'Birim' is 'Unit' in English
+
+
+def _facts(rep: dict, t) -> list[tuple[str, str]]:
+    m = rep.get("meta", {})
+    period = (t(m.get("period_label", "")) + (f" ({m['range']})" if m.get("range") else "")) \
+        if m.get("period", "all") != "all" else t("Tüm zamanlar")
+    out = [(t("Dönem"), period), (t("Birim"), m.get("department") or t("Tüm birimler")),
+           (t("Kapsamdaki iş"), str(m.get("tasks", ""))), (t("Süreler"), t("iş günü")),
+           (t("Formül sürümü"), str(m.get("formula_version", "")))]
     saved = rep.get("saved")
     if saved:
-        facts.insert(0, f"{t('Kayıtlı sürüm')} #{saved['id']} ({saved.get('username', '')})")
-    tiles = "".join(
-        f"<td><div class='kl'>{e(t(x['label']))}</div><div class='kv' style='color:{_INK.get(x['tone'], '#1A1A1A')}'>"
-        f"{e(t(x['value']))}</div><div class='ks'>{e(t(x['sub']))}</div></td>" for x in reports.kpi_tiles(rep)) \
-        if rep.get("kpis") else ""
-    heads = rep["heads"]
-    wide = {"İş tanımı": 150, "Ne yapılmalı": 150, "Ayrıntı": 120}      # points: the long texts get room
+        out.insert(0, (t("Kayıtlı sürüm"), f"#{saved['id']} · {saved.get('username', '')}"))
+    return out
+
+
+_VOWELS = set("aeıioöuüAEIİOÖUÜ")
+SHY = chr(0xAD)                                           # soft hyphen: shown only where the word breaks
+
+
+def _hyph(text: str) -> str:
+    """Soft hyphens in the long words of a column header, between syllables (Turkish: a syllable starts with the
+    consonant before a vowel), so a narrow column breaks 'Tamam-lanan', never 'Tamaml-anan'."""
+    def word(w: str) -> str:
+        if len(w) < 8:
+            return w
+        vs = [i for i, ch in enumerate(w) if ch in _VOWELS]
+        cuts = [j - 1 if j - i > 1 else j for i, j in zip(vs, vs[1:])]
+        cuts = [c for c in cuts if 3 <= c <= len(w) - 3]
+        out, last = [], 0
+        for c in cuts:
+            out.append(w[last:c])
+            last = c
+        out.append(w[last:])
+        return SHY.join(out)
+    return " ".join(word(w) for w in text.split(" "))
+
+
+def _table(heads: list[dict], rows: list[dict], t, e, wide_cols: dict | None = None) -> str:
+    """A data table: the header repeated on every page, zebra rows, numbers on the right, the tones in colour."""
+    wide_cols = wide_cols or {}
+    many = len(heads) > 9
+
     def th(h: dict) -> str:
-        attrs = (' class="n"' if h["n"] else "") + (f' width="{wide[h["t"]]}"' if h["t"] in wide else "")
-        return f"<th{attrs}>{e(t(h['t']))}</th>"
-    head = "".join(th(h) for h in heads)
+        attrs = (' class="n"' if h["n"] else "") + (f' width="{wide_cols[h["t"]]}"' if h["t"] in wide_cols else "")
+        return f"<th{attrs}>{_hyph(e(t(h['t'])))}</th>"
     body = []
-    for r in rep["rows"]:
+    for k, r in enumerate(rows):
         tds = []
         for h, c in zip(heads, r["cells"]):
             style = f" style='color:{_INK[c['tone']]}'" if c.get("tone") in _INK else ""
             txt = e(t(c["t"]))
             cls = " ".join(x for x in ("n" if h["n"] else "", "nw" if len(c["t"]) <= 12 else "") if x)
-            attrs = (f' class="{cls}"' if cls else "") + style
-            tds.append(f"<td{attrs}>{'<b>' + txt + '</b>' if c.get('bold') else txt}</td>")
-        body.append("<tr>" + "".join(tds) + "</tr>")
+            klass = f" class='{cls}'" if cls else ""
+            tds.append(f"<td{klass}{style}>"
+                       f"{'<b>' + txt + '</b>' if c.get('bold') else txt}</td>")
+        body.append(("<tr class='z'>" if k % 2 else "<tr>") + "".join(tds) + "</tr>")
     if not body:
         body.append(f"<tr><td colspan='{len(heads)}'>{e(t('Kayıt yok'))}</td></tr>")
+    return (f"<table class='data{' wide' if many else ''}' width='100%' border='1' cellspacing='0' "
+            f"cellpadding='{3 if many else 4}'><thead><tr>{''.join(th(h) for h in heads)}</tr></thead>"
+            f"<tbody>{''.join(body)}</tbody></table>")
+
+
+def _verdict(rep: dict, t, e) -> str:
+    """The flow report's one-line answer (the bottleneck), in a box under the figures."""
+    f = rep.get("flow") or {}
+    if not f.get("verdict"):
+        return ""
+    bg, ink = ("#FDECEA", "#8E1F14") if f.get("bottleneck") else ("#E8F4E8", "#0B5A0B")
+    return (f"<table class='note' width='100%' cellspacing='0' cellpadding='0' style='margin-top:6px'><tr>"
+            f"<td style='background:{bg}; color:{ink}'><b>{e(t(f['verdict']))}</b></td></tr></table>")
+
+
+def _flow_html(rep: dict, t, e) -> tuple[str, str]:
+    """The flow report's own parts: the stages as cards (the main line with arrows, the stops below) and the weekly
+    arrivals / finishes with the work in progress."""
+    f = rep["flow"]
+    days = lambda v: "—" if v is None else e(t("{} iş günü").replace("{}", fmt.num(v)))
+
+    def card(x: dict) -> str:
+        bad = x["bottleneck"]
+        sub = (f"{e(t('ort.'))} {days(x['now_avg'])} · {e(t('en uzun'))} {days(x['now_max'])}" if x["now"] else
+               f"{e(t('biten'))}: {x['done']} · {e(t('ort.'))} {days(x['avg'])}" if x["done"] else e(t("kayıt yok")))
+        tag = f"<span class='tag'>  {e(t('DARBOĞAZ'))}</span>" if bad else ""
+        return (f"<td class='{'bad' if bad else 'st'}' width='{{w}}'><p class='sn'>{e(t(x['key']))}{tag}</p>"
+                f"<p class='sv'>{x['now']} <span class='ss'>{e(t('iş bekliyor') if x['now'] else t('bekleyen yok'))}"
+                f"</span></p><p class='ss'>{sub}</p></td>")
+    main = [x for x in f["stages"] if x["lane"] == "main"]
+    side = [x for x in f["stages"] if x["lane"] == "side"]
+    arrow = "<td width='14' align='center' valign='middle' class='arrow'>→</td>"
+    main_row = arrow.join(card(x).replace("{w}", "31%") for x in main)
+    side_row = "<td width='8'></td>".join(card(x).replace("{w}", "24%") for x in side)
+    w = f["weeks"]
+    cfd = dict((k, v) for k, v in rep["cfd"]["bands"])
+    top = max([1, *w["arrived"], *w["finished"]])
+    bar = lambda v, col: (f"<table cellspacing='0' cellpadding='0'><tr><td class='bl' bgcolor='{col}' "
+                          f"style='background:{col}' width='{max(1, round(70 * v / top))}'>&nbsp;</td></tr></table>"
+                          ) if v else ""
+    rows = []
+    for i, d in enumerate(map(_day, w["labels"])):
+        wip = sum(cfd.get(k, [0] * 12)[i] for k in ("Başlanmamış", "Devam / bekleme", "Onay bekliyor"))
+        diff = w["arrived"][i] - w["finished"][i]
+        rows.append({"cells": [
+            {"t": f"{d - _td(days=6):%d.%m} – {d:%d.%m.%Y}"}, {"t": str(w["arrived"][i])}, {"t": str(w["finished"][i])},
+            {"t": f"{diff:+d}" if diff else "0", "tone": "danger" if diff > 0 else "success" if diff < 0 else None},
+            {"t": str(wip)}, {"bar": bar(w["arrived"][i], _ACCENT) + bar(w["finished"][i], _INK["success"])}]})
+    heads = [{"t": "Hafta", "n": False}, {"t": "Gelen", "n": True}, {"t": "Biten", "n": True}, {"t": "Fark", "n": True},
+             {"t": "Süreçte", "n": True}, {"t": "Gelen / biten", "n": False}]
+    trs = []
+    for k, r in enumerate(rows):
+        tds = []
+        for h, c in zip(heads, r["cells"]):
+            if "bar" in c:
+                tds.append(f"<td class='bars' width='90'>{c['bar']}</td>")
+                continue
+            style = f" style='color:{_INK[c['tone']]}'" if c.get("tone") in _INK else ""
+            tds.append(f"<td class='{'n ' if h['n'] else ''}nw'{style}>{e(c['t'])}</td>")
+        trs.append(("<tr class='z'>" if k % 2 else "<tr>") + "".join(tds) + "</tr>")
+    head = "".join(("<th class='n'>" if h["n"] else "<th>") + f"{e(t(h['t']))}</th>" for h in heads)
+    stages = (f"<p class='h2'>{e(t('Aşamalar'))}</p><p class='h2s'>{e(t('Şu an bekleyen işler ve bekleme süreleri (iş günü)'))}</p>"
+              f"<p class='lane'>{e(t('Ana akış'))}</p>"
+              f"<table class='stages' width='100%' cellspacing='0' cellpadding='0'><tr>{main_row}</tr></table>"
+              f"<p class='lane'>{e(t('Engeller ve kararlar'))}</p>"
+              f"<table class='stages' width='100%' cellspacing='0' cellpadding='0'><tr>{side_row}</tr></table>")
+    weeks = (f"<p class='h2'>{e(t('Haftalık akış'))}</p><p class='h2s'>{e(t('Açılan ve biten işler, hafta sonunda süreçteki iş (son 12 hafta)'))}</p>"
+             f"<table class='data' width='100%' border='1' cellspacing='0' cellpadding='4'><thead><tr>{head}</tr></thead>"
+             f"<tbody>{''.join(trs)}</tbody></table>")
+    return stages, weeks
+
+
+def html_doc(rep: dict, t=lambda x: x, web: bool = False) -> str:
+    """The report as one printable HTML document (A4 portrait) — the preview on the desktop (paged, with a running
+    header and page numbers painted around it) and on the web (the browser's print, also to PDF): what it answers,
+    its scope, the four figures, the report's own parts (the flow's stages and weeks), the table, the note.
+    t translates the fixed texts (the UI language); the data stays as it is."""
+    from html import escape as e
+    facts = _facts(rep, t)
+    fw = f"{100 // len(facts)}%"
+    facts_html = ("<table class='facts' width='100%' cellspacing='3' cellpadding='0'><tr>"
+                  + "".join(f"<td width='{fw}'><p class='fl'>{e(_up(k, t))}</p><p class='fv'>{e(v)}</p></td>"
+                            for k, v in facts) + "</tr></table>")
+    tiles = ""
+    if rep.get("kpis"):
+        cells = []
+        for x in reports.kpi_tiles(rep):
+            ink = _INK.get(x["tone"], "#1A1A1A")
+            sub_ink = _INK.get(x["sub_tone"], "#5F6B7A") if x["sub_tone"] in ("danger", "success") else "#5F6B7A"
+            cells.append(f"<td class='card' width='25%'><table width='100%' cellspacing='0' cellpadding='0'>"
+                         f"<tr><td class='line' bgcolor='{ink}'>&nbsp;</td></tr></table>"
+                         f"<p class='kl'>{e(_up(t(x['label']), t))}</p>"
+                         f"<p class='kv' style='color:{ink}'>{e(t(x['value']))}</p>"
+                         f"<p class='ks' style='color:{sub_ink}'>{e(t(x['sub']))}</p></td>")
+        tiles = ("<table class='kpi' width='100%' cellspacing='3' cellpadding='0'><tr>" + "".join(cells)
+                 + "</tr></table>")
+    wide = ({"İş tanımı": 96, "Neden": 60, "Kaynak": 60, "Aksiyon": 76, "İlk termin aşımı": 36, "Güncel aşım": 36}
+            if len(rep["heads"]) > 9 else
+            {"İş tanımı": 140, "Ne yapılmalı": 140, "Ayrıntı": 110, "Açıklama": 120})   # the long texts get room
+    table = _table(rep["heads"], rep["rows"], t, e, wide)
+    before, after = _flow_html(rep, t, e) if rep.get("flow") else ("", "")
+    table_title = t("Aşama ayrıntısı") if rep.get("flow") else t("Ayrıntı")
+    note = rep.get("note", "")
     bar = (f"<div class='bar'><button id='print' type='button'>{e(t('Yazdır / PDF olarak kaydet'))}</button></div>"
            "<script src='/print.js'></script>") if web else ""
-    return (f"<!DOCTYPE html><html lang='tr'><head><meta charset='utf-8'><title>{e(t(rep['title']))}</title>"
-            f"<style>{_DOC_CSS}</style></head><body>{bar}<div class='page'>"
+    return (f"<!DOCTYPE html><html lang='tr'{' class=web' if web else ''}><head><meta charset='utf-8'>"
+            f"<title>{e(t(rep['title']))}</title><style>{_DOC_CSS}{_page_css(rep, t) if web else ''}</style></head>"
+            f"<body>{bar}<div class='page'>"
+            f"<p class='eyebrow'>OPERIX · {e(t('RAPOR'))}</p>"
             f"<p class='h1'>{e(t(rep['title']))}</p>"
             + (f"<p class='about'>{e(t(rep['about']))}</p>" if rep.get("about") else "")
-            + f"<div class='meta'>{e(' · '.join(facts))}</div>"
-            + (f"<table class='kpi' cellspacing='6' cellpadding='0'><tr>{tiles}</tr></table>" if tiles else "")
-            + f"<table class='data' width='100%' border='1' cellspacing='0' cellpadding='4'><thead><tr>{head}</tr></thead><tbody>{''.join(body)}</tbody></table>"
-            + f"<p class='note'>{e(t(rep.get('note', '')))}</p></div></body></html>")
+            + _line(_ACCENT)
+            + facts_html + tiles + _verdict(rep, t, e) + before
+            + f"<p class='h2'>{e(table_title)}</p>"
+            + f"<p class='h2s'>{e(t('{} satır').replace('{}', str(len(rep.get('rows', [])))))}</p>"
+            + table + after
+            + (f"<table class='note' width='100%' cellspacing='0' cellpadding='0' style='margin-top:10px'><tr><td>"
+               f"<p class='nl'>{e(t('NOT'))}</p><p>{e(t(note))}</p></td></tr></table>" if note else "")
+            + "</div></body></html>")
 
 
 def _jsonable(o):

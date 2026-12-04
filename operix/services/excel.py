@@ -120,8 +120,8 @@ def _note(ws, row: int, text: str, ncols: int):
     ws.row_dimensions[row].height = max(15, 13 * (len(text) // max(20, int(width * 1.1)) + 1))
 
 
-def _print(ws, title: str, head_row: int):
-    ws.page_setup.orientation = "landscape"
+def _print(ws, title: str, head_row: int, portrait: bool = False):
+    ws.page_setup.orientation = "portrait" if portrait else "landscape"
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
     ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
     ws.sheet_properties.pageSetUpPr.fitToPage = True
@@ -323,7 +323,7 @@ def report_book(rep: dict, path: str) -> str:
         last = top + 1
     _note(ws, last + 2, rep.get("note", ""), len(heads))
     ws.freeze_panes = ws.cell(top + 1, 2 if len(heads) > 3 else 1)
-    _print(ws, rep.get("title", ""), top)
+    _print(ws, rep.get("title", ""), top, portrait=True)        # reports: A4 portrait, like the preview
     _chart(wb, ws, rep, top, last if data else top)
     wb.save(path)
     return path
@@ -331,7 +331,7 @@ def report_book(rep: dict, path: str) -> str:
 
 _SERIES = {"Tamamlanan": "0F7B0F", "Tamamlandı": "0F7B0F", "Açık": "0078D4", "Devam / bekleme": "0078D4",
            "Geciken": "D92D20", "Onay bekliyor": "F79009", "Başlanmamış": "98A2B3", "Geciken iş": BRAND,
-           "Kümülatif %": "D92D20"}
+           "Kümülatif %": "D92D20", "Gelen": "0078D4", "Biten": "0F7B0F"}
 
 
 def _look(ch, top: float | None = None, legend: str = "b"):
@@ -410,6 +410,22 @@ def _chart(wb, ws, rep: dict, top: int, last: int):
         _look(ch, max((sum(b[1][i] for b in cfd["bands"]) for i in range(n)), default=0))
         ch.width, ch.height = 26, 13
         cs.add_chart(ch, f"A{n + 4}")
+        w = (rep.get("flow") or {}).get("weeks")
+        if w:                                              # arrived and finished per week, beside the bands
+            col = 2 + len(cfd["bands"])
+            cs.cell(row=1, column=col, value="Gelen")
+            cs.cell(row=1, column=col + 1, value="Biten")
+            for i in range(n):
+                cs.cell(row=2 + i, column=col, value=w["arrived"][i])
+                cs.cell(row=2 + i, column=col + 1, value=w["finished"][i])
+            wb_ = BarChart()
+            wb_.title, wb_.gapWidth = "Gelen ve biten iş (haftalık)", 80
+            wb_.add_data(Reference(cs, min_col=col, max_col=col + 1, min_row=1, max_row=1 + n), titles_from_data=True)
+            wb_.set_categories(Reference(cs, min_col=1, min_row=2, max_row=1 + n))
+            _named(wb_, ["Gelen", "Biten"])
+            _look(wb_, max([*w["arrived"], *w["finished"], 0]))
+            wb_.width, wb_.height = 26, 11
+            cs.add_chart(wb_, f"A{n + 32}")
     elif key in ("department", "place", "machine", "owner", "category"):
         cs = wb.create_sheet("Grafik")
         cols = {h: k + 1 for k, h in enumerate(h["t"] for h in rep["heads"])}

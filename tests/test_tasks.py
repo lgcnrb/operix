@@ -975,9 +975,21 @@ def test_flow_bottlenecks_and_closing_quality(org):
         now = {r["key"]: r["cells"][1]["v"] for r in flow["rows"]}
         assert now["Bekleme (engel)"] == 1 and len(flow["cfd"]["labels"]) == 12
         assert sum(v[-1] for _, v in flow["cfd"]["bands"]) == 2                  # both tasks open at week end
+        f = flow["flow"]                                    # the stages in the order of the flow, the bottleneck
+        assert [x["key"] for x in f["stages"]][:3] == ["Plan onayı", "Başlama", "Kapanış onayı"]
+        assert {x["lane"] for x in f["stages"][3:]} == {"side"} and f["bottleneck"] == "Bekleme (engel)"
+        assert f["verdict"].startswith("Darboğaz: Bekleme (engel)") and f["verdict"] not in flow["note"]
+        assert len(f["weeks"]["arrived"]) == len(f["weeks"]["finished"]) == 12 and sum(f["weeks"]["arrived"]) == 2
+        assert sum(f["weeks"]["finished"]) == 0 and f["wip"] == 2 and f["lead_n"] == 0     # reopened: not finished
+        assert [x["label"] for x in reports.kpi_tiles(flow)] == ["Haftalık bitiş", "Teslim süresi", "Darboğaz",
+                                                                 "Süreçteki iş"]
+        assert reports._p85([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) == 9.0 and reports._p85([]) is None
         closing = {r["key"]: r["cells"][1] for r in reports.build(s, u["admin"], "closing")["rows"]}
         assert closing["Yeniden açılan iş"]["v"] == 1 and closing["Yeniden açılma oranı"]["t"] == "%100"
         assert closing["Son 4 hafta: yeni iş"]["v"] == 2
+        later = _new(s, u["mudur"], u["ali"], start=5, end=9, title="Gelecek hafta")   # not due: nobody waits
+        starts = {x["key"]: x for x in reports.build(s, u["admin"], "flow")["flow"]["stages"]}["Başlama"]
+        assert starts["now"] == 0 and later
 
 
 # ---------------------------------------------------------------- support staff, more requests, evidence, report files
@@ -1092,10 +1104,19 @@ def test_report_period_unit_and_printable_document(org):
         assert not reports.in_period(row(plan_start=TODAY), start, end)                          # began after
         assert [x["label"] for x in reports.kpi_tiles(allr)][0] == "Tamamlanma oranı"
         doc = report_files.html_doc(one)
-        assert "<p class='h1'>Personel</p>" in doc and "Birim: Bakım" in doc and "Ali" in doc
+        assert "<p class='h1'>Personel</p>" in doc and ">Bakım</p>" in doc and "Ali" in doc         # the unit box
         late = report_files.html_doc(reports.build(s, u["admin"], "delays"), web=True)
         assert "Kompresör &lt;b&gt;bakımı&lt;/b&gt;" in late and "<b>bakımı" not in late    # data never markup
         assert "/print.js" in late and "id='print'" in late
+        assert "size: A4 portrait" in late and "counter(pages)" in late           # the browser: portrait, page n / m
+        assert "DÖNEM" in doc and "BİRİM" in doc                                  # Turkish capitals: İ, not I
+        assert b"/MediaBox [0 0 595 842]" in report_files.pdf_bytes(one)          # the PDF: A4 portrait
+        fl = reports.build(s, u["admin"], "flow")
+        fdoc = report_files.html_doc(fl)
+        assert all(x in fdoc for x in ("Aşamalar", "Ana akış", "Haftalık akış", "Aşama ayrıntısı", "Darboğaz: "))
+        fsid = report_files.save_version(s, u["admin"], "flow")                   # a saved flow: dates as text
+        fv = report_files.version(s, u["admin"], fsid)
+        assert "Haftalık akış" in report_files.html_doc(fv) and report_files.pdf_bytes(fv).startswith(b"%PDF")
         assert b"Kapsam: Bu ay" in report_files.pdf_bytes(one)
         sid = report_files.save_version(s, u["admin"], "owner", "month", bakim)
         v = report_files.version(s, u["admin"], sid)

@@ -555,9 +555,11 @@ Pick one and the right side shows what it answers, four figures, its chart if it
 - **Period and unit:** choose a period (*This month, Last month, Last 3 months, This year, All time*) and a unit at
   the top right. A period covers the tasks opened, worked on or finished between its dates. The chosen scope is
   written at the head of the report, in the files and in a saved version.
-- **Preview:** the report as it will be printed opens as A4 landscape pages: title, scope, figures, the table (its
-  header on every page) and the note. **Print** it or **Save as PDF** from there. On the web the preview opens in a
-  new tab; the browser's print window also saves a PDF.
+- **Preview:** the report as it will be printed opens as A4 portrait pages: the title and what it answers, scope
+  boxes (period, unit, tasks in scope), four figure cards, the table (its header on every page, rows in alternating
+  shades) and the note; the report's name at the top of every page, the time it was generated and *Page 1 / 3* at
+  the bottom. **Print** it or **Save as PDF** from there. On the web the preview opens in a new tab as a sheet of
+  paper; the browser's print window also saves a PDF.
 - **Export:** an Excel, CSV or PDF file.
 - **Save version:** keeps the report as it is now as a version that never changes; open, preview or export it from
   *Saved versions*.
@@ -569,7 +571,7 @@ Pick one and the right side shows what it answers, four figures, its chart if it
 | Delays | Tasks past their deadline and tasks finished late: first and current overrun, reason, source, action, follow-up |
 | Delay reasons | The reasons from most to least frequent, with the cumulative share (Pareto) |
 | Late starts and targets | Tasks started late and follow-up targets missed, with their reasons |
-| Flow and bottlenecks | The weekly spread of states and the waiting time at each stage |
+| Flow and bottlenecks | The tasks waiting now and the waiting times at each stage, the bottleneck, the cumulative flow, arrived and finished tasks per week, the lead time |
 | Closing quality | Reopened tasks, permanent / temporary solutions, approval time, backlog |
 | Data quality | Records that need fixing, and what to do |
 
@@ -579,8 +581,26 @@ Pick one and the right side shows what it answers, four figures, its chart if it
 
 ![The report preview: as it will be printed](guide/en/21_reports_preview.png)
 
-> **Tip:** The Excel file is a finished report: title, indicators, coloured table, a chart sheet, landscape printing
-> and page numbers are ready. Print it and take it to the meeting.
+The **Flow and bottlenecks report** shows where work waits:
+
+- **Figures:** finished per week (the average of the last 4 weeks, beside the arrivals; red when more arrive),
+  lead time (the median from opening to finish, with the working time), the bottleneck and the work in progress.
+- **Stages:** the main line (*Plan approval → Start → Closing approval*) and the stops on the way (*block,
+  suspension, request and management decision*) as cards: how many tasks wait there now, for how long on average
+  and at most, and their share of everything waiting. The stage where most tasks wait carries a red **Bottleneck**
+  tag. Hover a card to see the finished waits (average, median, 85 % limit).
+- **Cumulative flow:** the tasks in each state at every week end, stacked; when the middle bands (not started, going
+  on, waiting for approval) widen, work is piling up.
+- **Arrived and finished tasks:** the tasks opened and finished each week side by side; if more keep arriving, the
+  backlog grows.
+- The table is the detail of every stage: the waits now and the finished ones, the median and the **85 % limit**
+  (the time 85 of every 100 finished waits did not exceed). The *Start* wait counts from the planned start; a task
+  whose start has not come yet is not waiting.
+
+![The Flow and bottlenecks report: stages, cumulative flow, arrived and finished tasks](guide/en/21_reports_flow.png)
+
+> **Tip:** The Excel file is a finished report: title, indicators, coloured table, a chart sheet, A4 portrait
+> printing and page numbers are ready. Print it and take it to the meeting.
 
 > **Note:** A task count is not a performance score. The reports are there to show where work gets stuck, not to
 > compare people.

@@ -3,7 +3,70 @@
 # SPDX-License-Identifier: MIT
 """English dictionary — user-interface texts (see i18n_en.py for the format)."""
 
-DATA = r"""Geciken işler: neden, kaynak, aksiyon ve takip || Overdue tasks: reason, source, action and follow-up
+DATA = r"""Sürüm kaydet || Save version
+ort. || avg.
+en uzun || longest
+biten || finished
+Bekleme süreleri iş günüdür; %85 sınırı, biten beklemelerin %85'inin aşmadığı süredir. Başlama beklemesi planlanan başlangıçtan sayılır; aktarılan işlerin geçmişi bilinmediği için katılmaz. Kümülatif akışta orta bantların genişlemesi işlerin biriktiğini gösterir. || Waits are in work days; the 85 % limit is the time 85 of every 100 finished waits did not exceed. The start wait counts from the planned start; imported tasks are left out (their history is not known). Widening middle bands in the cumulative flow show that work is piling up.
+Darboğaz: {} — şu an {} iş bekliyor, ortalama {}. || Bottleneck: {} — {} tasks waiting now, on average {}.
+Darboğaz: {s} — şu an {n} iş bekliyor, ortalama {a}. || Bottleneck: {s} — {n} tasks waiting now, on average {a}.
+Şu an hiçbir aşamada bekleyen iş yok. || No task is waiting at any stage now.
+Haftalık bitiş || Finished per week
+son 4 hafta · gelen {} / hafta || last 4 weeks · {} arriving per week
+Teslim süresi || Lead time
+medyan · çalışma {} || median · working {}
+biten iş yok || no finished task
+Darboğaz || Bottleneck
+DARBOĞAZ || BOTTLENECK
+Yok || None
+{} iş bekliyor · ort. {} || {} waiting · avg. {}
+bekleyen iş yok || nothing waiting
+Süreçteki iş || Work in progress
+{} başlamadı · {} sürüyor · {} onayda || {} not started · {} going on · {} in approval
+Ort. (şu an) || Avg. (now)
+Ort. (biten) || Avg. (finished)
+Medyan (biten) || Median (finished)
+%85 sınırı || 85 % limit
+En uzun (biten) || Longest (finished)
+Aşamalar || Stages
+Şu an bekleyen işler ve bekleme süreleri (iş günü) · ayrıntı için kartın üzerine gelin || Tasks waiting now and waiting times (work days) · hover a card for details
+Şu an bekleyen işler ve bekleme süreleri (iş günü) || Tasks waiting now and waiting times (work days)
+Ana akış || Main line
+Engeller ve kararlar || Blocks and decisions
+iş bekliyor || waiting
+ort. {} · en uzun {} || avg. {} · longest {}
+biten: {} · ort. {} || finished: {} · avg. {}
+kayıt yok || no records
+Biten bekleme: {} · ort. {} · medyan {} · %85 sınırı {} || Finished waits: {} · avg. {} · median {} · 85 % limit {}
+Biten bekleme: {n} · ort. {a} · medyan {m} · %85 sınırı {p} || Finished waits: {n} · avg. {a} · median {m} · 85 % limit {p}
+ort. {a} · en uzun {m} || avg. {a} · longest {m}
+biten: {n} · ort. {a} || finished: {n} · avg. {a}
+Önerilen işin planının onaylanması || Approving the plan of a proposed task
+Planlanan başlangıçtan (ya da açılıştan) işe başlanmasına || From the planned start (or opening) until work starts
+İşin bitmesinden kapanışın onaylanmasına || From the end of the work until the closing is approved
+Parça, dış taraf gibi bir engel yüzünden bekleme || Waiting because of a block such as a part or an outside party
+Bir karar beklenirken askıya alınan işler || Tasks suspended while a decision is awaited
+Süre / öncelik / devir taleplerine karar verilmesi || Deciding on time / priority / handover requests
+Yönetime sorulan konularda karar verilmesi || Deciding on matters raised to management
+Gelen ve biten iş || Arrived and finished tasks
+Haftalık: açılan işler ve gerçek bitişi olan işler || Weekly: opened tasks and tasks with an actual end
+Gelen || Arrived
+Fark || Difference
+Fark: {} || Difference: {}
+Süreçte || In progress
+Süreçte: {} || In progress: {}
+Gelen / biten || Arrived / finished
+Hafta || Week
+Aşama ayrıntısı || Stage detail
+Açılan ve biten işler, hafta sonunda süreçteki iş (son 12 hafta) || Opened and finished tasks, work in progress at the end of the week (last 12 weeks)
+Dönem || Period
+Kapsamdaki iş || Tasks in scope
+Süreler || Durations
+iş günü || work days
+RAPOR || REPORT
+NOT || NOTE
+Sayfa {} / {} || Page {} / {}
+Geciken işler: neden, kaynak, aksiyon ve takip || Overdue tasks: reason, source, action and follow-up
 Süreler: iş günü || Durations: work days
 Gruplara göre || By group
 Süre ve gecikme || Time and delay
@@ -29,7 +92,7 @@ PDF olarak kaydet || Save as PDF
 Sayfaya sığdır || Fit to page
 Uzaklaştır || Zoom out
 Yakınlaştır || Zoom in
-{} sayfa · A4 yatay || {} pages · A4 landscape
+{} sayfa · A4 dikey || {} pages · A4 portrait
 Rapor yazıcıya gönderildi || The report was sent to the printer
 Geçerlilik || Validity
 Bulgulu iş || Tasks with a finding
@@ -2027,7 +2090,6 @@ Başlama || Start
 Bekleme (engel) || On hold (obstacle)
 Askı (karar) || Suspended (decision)
 Yönetim kararı || Management decision
-Hafta sonlarındaki durum dağılımı (kümülatif akış) ve her aşamada bekleme süreleri (iş günü). Genişleyen bant veya çok bekleyen aşama olası darboğazdır; kırmızı, şu an en çok bekleyen aşamadır. Aktarılan işlerin geçmişi bilinmediği için başlama beklemesine katılmaz. || The state at the end of each week (cumulative flow) and the waits in every stage (work days). A widening band or a stage with long waits is a possible bottleneck; red is the stage with the most waiting now. Imported tasks are left out of the start wait (their history is not known).
 Kapanan iş (tamamlandı) || Closed tasks (completed)
 Onaylanmış, kapalı işler || Approved, closed tasks
 Yeniden açılan iş || Reopened tasks
@@ -2057,7 +2119,7 @@ Kapanış kalitesi ve iş akışı dengesi. Oranlarda payda yoksa '—' görün�
 Gecikmeler ve nedenleri || Delays and their reasons
 Gecikmeler raporu termini geçen ve ilk terminden sonra biten işleri, ilk ve güncel aşımı, neden, kaynak, aksiyon ve takip tarihiyle gösterir; nedeni girilmemiş gecikme kırmızıdır. Gecikme nedenleri raporu nedenleri en çok görülenden başlayarak sıralar (Pareto). || The delays report shows tasks past a deadline and tasks finished after their first deadline, with the first and current overrun, reason, source, action and follow-up date; a delay without a reason is red. The delay reasons report lists the reasons from the most frequent (Pareto).
 Akış ve kapanış || Flow and closing
-Akış ve darboğaz: hafta sonlarındaki durum dağılımı ve her aşamadaki bekleme süreleri. Kapanış kalitesi: yeniden açılan işler, kalıcı / geçici çözüm, onay süresi, son 4 haftanın iş birikimi. || Flow and bottlenecks: the state at the end of each week and the waits in every stage. Closing quality: reopened tasks, permanent / temporary solutions, approval time, the backlog of the last 4 weeks.
+Akış ve darboğaz: her aşamada şu an bekleyen iş ve bekleme süreleri, darboğaz, kümülatif akış, haftalık gelen ve biten iş, teslim süresi. Kapanış kalitesi: yeniden açılan işler, kalıcı / geçici çözüm, onay süresi, son 4 haftanın iş birikimi. || Flow and bottlenecks: the tasks waiting now and the waiting times in every stage, the bottleneck, the cumulative flow, arrived and finished tasks per week, the lead time. Closing quality: reopened tasks, permanent / temporary solutions, approval time, the backlog of the last 4 weeks.
 Düzeltilmesi gereken kayıtlar ve ne yapılacağı; eksiksizlik ve geçerlilik oranları ayrı. || The records to fix and what to do; completeness and validity rates apart.
 Rapor tabloları ekrandakiyle aynı hesaplamayla Excel'e aktarılır. || Report tables go to Excel with the same computation as on screen.
 Kayıtlı sürümler || Saved versions

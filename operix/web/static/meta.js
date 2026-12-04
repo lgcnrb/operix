@@ -359,7 +359,7 @@ const META = {
     ],
     [
      "Akış ve kapanış",
-     "Akış ve darboğaz: hafta sonlarındaki durum dağılımı ve her aşamadaki bekleme süreleri. Kapanış kalitesi: yeniden açılan işler, kalıcı / geçici çözüm, onay süresi, son 4 haftanın iş birikimi."
+     "Akış ve darboğaz: her aşamada şu an bekleyen iş ve bekleme süreleri, darboğaz, kümülatif akış, haftalık gelen ve biten iş, teslim süresi. Kapanış kalitesi: yeniden açılan işler, kalıcı / geçici çözüm, onay süresi, son 4 haftanın iş birikimi."
     ],
     [
      "Veri kalitesi",

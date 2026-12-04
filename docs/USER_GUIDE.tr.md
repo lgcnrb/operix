@@ -544,9 +544,11 @@ seçince sağda ne gösterdiği, dört gösterge, varsa grafiği ve tablosu gör
 - **Dönem ve birim:** sağ üstten dönem (*Bu ay, Geçen ay, Son 3 ay, Bu yıl, Tüm zamanlar*) ve birim seçin. Dönem, o
   tarihlerde açılan, üzerinde çalışılan ya da biten işleri kapsar. Seçtiğiniz kapsam raporun başında, dosyalarda ve
   kayıtlı sürümde yazar.
-- **Ön izleme:** raporun yazdırılacak hâli A4 yatay sayfalar hâlinde açılır: başlık, kapsam, göstergeler, tablo
-  (başlık satırı her sayfada) ve açıklama. Oradan **Yazdır** ya da **PDF olarak kaydet**. Web'de ön izleme yeni
-  sekmede açılır; tarayıcının yazdırma penceresinden PDF de kaydedilir.
+- **Ön izleme:** raporun yazdırılacak hâli A4 dikey sayfalar hâlinde açılır: başlık ve ne gösterdiği, kapsam
+  kutuları (dönem, birim, kapsamdaki iş), dört gösterge kartı, tablo (başlık satırı her sayfada, satırlar dönüşümlü
+  renkli) ve açıklama; her sayfanın üstünde raporun adı, altında oluşturulma zamanı ve *Sayfa 1 / 3*. Oradan
+  **Yazdır** ya da **PDF olarak kaydet**. Web'de ön izleme yeni sekmede kâğıt görünümünde açılır; tarayıcının
+  yazdırma penceresinden PDF de kaydedilir.
 - **Dışa aktar:** Excel, CSV ya da PDF dosyası.
 - **Sürüm kaydet:** raporun bu hâlini değişmez bir sürüm olarak saklar; *Kayıtlı sürümler*den açılır, ön izlenir,
   dışa aktarılır.
@@ -558,7 +560,7 @@ seçince sağda ne gösterdiği, dört gösterge, varsa grafiği ve tablosu gör
 | Gecikmeler | Termini geçen ve geç biten işler: ilk ve güncel aşım, neden, kaynak, aksiyon, takip |
 | Gecikme nedenleri | Nedenler en sıktan başlayarak, birikimli yüzdesiyle (Pareto) |
 | Geç başlama ve hedefler | Geç başlayan işler ve kaçan takip hedefleri, nedenleriyle |
-| Akış ve darboğaz | Haftalık durum dağılımı ve her aşamadaki bekleme süreleri |
+| Akış ve darboğaz | Her aşamada şu an bekleyen iş ve bekleme süreleri, darboğaz, kümülatif akış, haftalık gelen ve biten iş, teslim süresi |
 | Kapanış kalitesi | Yeniden açılan işler, kalıcı / geçici çözüm, onay süresi, iş birikimi |
 | Veri kalitesi | Düzeltilmesi gereken kayıtlar ve ne yapılacağı |
 
@@ -568,8 +570,24 @@ seçince sağda ne gösterdiği, dört gösterge, varsa grafiği ve tablosu gör
 
 ![Raporun ön izlemesi: yazdırılacak hâli](guide/tr/21_reports_preview.png)
 
-> **İpucu:** Excel dosyası bitmiş bir rapordur: başlık, göstergeler, renkli tablo, grafik sayfası, yatay baskı ve
-> sayfa numarası hazırdır. Doğrudan yazdırıp toplantıya götürebilirsiniz.
+**Akış ve darboğaz raporu** işin nerede beklediğini gösterir:
+
+- **Göstergeler:** haftalık bitiş (son 4 haftanın ortalaması, gelen işle karşılaştırmalı; gelen daha çoksa kırmızı),
+  teslim süresi (açılıştan bitişe medyan, çalışma süresiyle), darboğaz ve süreçteki iş.
+- **Aşamalar:** ana akış (*Plan onayı → Başlama → Kapanış onayı*) ve yoldaki duraklar (*engel, askı, talep ve
+  yönetim kararı*) birer kart: şu an kaç iş bekliyor, ortalama ve en uzun ne kadar, bütün bekleyenlerin ne kadarı
+  orada. En çok iş bekleyen aşama kırmızı **Darboğaz** etiketi taşır. Kartın üzerine gelince biten beklemeler
+  (ortalama, medyan, %85 sınırı) görünür.
+- **Kümülatif akış:** her hafta sonunda durumlara göre iş sayısı üst üste; ortadaki bantlar (başlanmamış, devam eden,
+  onay bekleyen) genişliyorsa iş birikiyor demektir.
+- **Gelen ve biten iş:** haftalık açılan ve biten işler yan yana; gelen sürekli fazlaysa birikim büyür.
+- Tablo her aşamanın ayrıntısıdır: şu anki ve biten beklemeler, medyan ve **%85 sınırı** (biten beklemelerin
+  %85'inin aşmadığı süre). *Başlama* beklemesi planlanan başlangıçtan sayılır; başlangıcı gelmemiş iş beklemez.
+
+![Akış ve darboğaz raporu: aşamalar, kümülatif akış, gelen ve biten iş](guide/tr/21_reports_flow.png)
+
+> **İpucu:** Excel dosyası bitmiş bir rapordur: başlık, göstergeler, renkli tablo, grafik sayfası, A4 dikey baskı
+> ve sayfa numarası hazırdır. Doğrudan yazdırıp toplantıya götürebilirsiniz.
 
 > **Not:** İş sayısı bir performans puanı değildir. Raporlar nerede tıkandığını görmek içindir; kişi karşılaştırmak
 > için değil.

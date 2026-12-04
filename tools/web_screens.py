@@ -14,6 +14,7 @@ import argparse
 import base64
 import json
 import os
+import re
 import shutil
 import socket
 import sqlite3
@@ -202,7 +203,8 @@ def main() -> int:
         for size in sizes:
             tab = open_tab(size)
             for pg in pages:
-                name = f"{pg.replace('/', '_')}{'_phone' if size == 'phone' else ''}.png"
+                stem = re.sub(r"[^\w.-]+", "_", pg).strip("_")          # a server path: a valid file name
+                name = f"{stem}{'_phone' if size == 'phone' else ''}.png"
                 for attempt in (1, 2):
                     try:
                         tab.problems = []
@@ -212,6 +214,12 @@ def main() -> int:
                             tab.problems.append("giriş ekranı açıldı (oturum kabul edilmedi)")
                         msgs = tab.js("[...document.querySelectorAll('.msg.err')].map(e => e.textContent.trim()).filter(Boolean).slice(0, 3)") or []
                         tab.problems += [f"sayfada hata: {m}" for m in msgs]
+                        if a.full:              # the page scrolls inside its own box: grow the screen to it
+                            tall = tab.js("Math.max(...[...document.querySelectorAll('*')].map(e => e.scrollHeight))")
+                            w, h, mobile = SIZES[size]
+                            tab.cdp("Emulation.setDeviceMetricsOverride", width=w, height=max(h, int(tall or h)),
+                                    deviceScaleFactor=1, mobile=mobile)
+                            time.sleep(0.6)
                         shot = tab.cdp("Page.captureScreenshot", format="png", fromSurface=True, optimizeForSpeed=True,
                                        captureBeyondViewport=a.full)
                         (out / name).write_bytes(base64.b64decode(shot["data"]))

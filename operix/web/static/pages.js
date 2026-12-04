@@ -66,6 +66,12 @@ Object.assign(L, {
   versionsNote: "Kaydedildiği andaki hâliyle; sonradan değişen veriler kayıtlı sürümü değiştirmez. Açmak için satıra çift tıklayın.",
   noVersions: "Kayıtlı sürüm yok.", formulaV: "formül sürümü", nRowsWd: "süreler iş günü · {n} satır", rKindR: "Rapor", rows2: "Satır",
   rFlow: "Akış ve darboğaz", rClosing: "Kapanış kalitesi", cfdT: "Kümülatif akış", cfdSub: "Hafta sonlarında durumlara göre iş sayısı (son 12 hafta)",
+  stagesT: "Aşamalar", stagesSub: "Şu an bekleyen işler ve bekleme süreleri (iş günü) · ayrıntı için kartın üzerine gelin",
+  mainLane: "Ana akış", sideLane: "Engeller ve kararlar", bottleneckTag: "Darboğaz", waitingNow: "iş bekliyor",
+  noneWaiting: "bekleyen yok", spNow: "ort. {a} · en uzun {m}", spDone: "biten: {n} · ort. {a}", noRecord: "kayıt yok",
+  spTip: "Biten bekleme: {n} · ort. {a} · medyan {m} · %85 sınırı {p}", weeksT: "Gelen ve biten iş",
+  weeksSub: "Haftalık: açılan işler ve gerçek bitişi olan işler", arrivedW: "Gelen", diffW: "Fark", inProcess: "Süreçte",
+  verdictB: "Darboğaz: {s} — şu an {n} iş bekliyor, ortalama {a}.", verdictNone: "Şu an hiçbir aşamada bekleyen iş yok.",
   rMachine: "Makine / ekipman", rDelays: "Gecikmeler", rPareto: "Gecikme nedenleri", rQuality: "Veri kalitesi",
   paretoSub: "Geciken iş sayısına göre, en çok görülen önce", rSlips: "Geç başlama ve hedefler", qSlipWhy: "Ne oldu, neden kaydı (zorunlu)", qLateStart: "Plan başlangıcı {d} idi: geç başlamanın nedenini girin.",
   qLateStartUpd: "Plan başlangıcı geçti: ilerleme girince iş başlar, geç başlamanın nedenini girin.",
@@ -389,20 +395,54 @@ ROUTES.home = async root => {
 };
 
 // ================================================================ Management dashboard
-function cfdChart(d) {                                   // cumulative flow: one stacked column per week end
-  const W = 800, H = 210, pad = 26, n = d.labels.length, cols = ["--muted", "--primary", "--warning", "--success"];
+const BAND_COL = { "Tamamlandı": "--success", "Onay bekliyor": "--warning", "Devam / bekleme": "--primary", "Başlanmamış": "--faint" };
+function cfdChart(d) {                                   // cumulative flow: one stacked column per week end (done at the bottom)
+  const W = 480, H = 210, bot = 22, n = d.labels.length, cols = d.bands.map(([name]) => BAND_COL[name] || "--muted");
   const tot = d.labels.map((_, i) => d.bands.reduce((a, [, v]) => a + v[i], 0)), max = Math.max(1, ...tot);
-  const s = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", preserveAspectRatio: "none" }), bw = (W - pad) / n * 0.7;
+  const s = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", preserveAspectRatio: "none" }), slot = W / n, bw = slot * 0.64;
+  for (let k = 0; k <= 4; k++) s.append(svgEl("line", { x1: 0, x2: W, y1: H - bot - (H - bot - 8) * k / 4, y2: H - bot - (H - bot - 8) * k / 4, stroke: css("--grid") }));
   d.labels.forEach((l, i) => {
-    let y = H - pad;
+    let y = H - bot;
+    const x = slot * i + (slot - bw) / 2;
     d.bands.forEach(([name, v], j) => {
-      const hh = (H - pad - 6) * v[i] / max; y -= hh;
-      const r = svgEl("rect", { x: pad + i * (W - pad) / n, y, width: bw, height: hh, fill: css(cols[j]) });
-      const ti = svgEl("title", {}); ti.textContent = `${day(l)} · ${tr(name)}: ${v[i]}`; r.append(ti); s.append(r);
+      const hh = (H - bot - 8) * v[i] / max; y -= hh;
+      if (!hh) return;
+      const r = svgEl("rect", { x, y: y + (j ? 1 : 0), width: bw, height: Math.max(0, hh - (j ? 1 : 0)), fill: css(cols[j]) });
+      const ti = svgEl("title", {}); ti.textContent = `${day(l)} · ${tr(name)}: ${v[i]} · ${t("inProcess")}: ${tot[i] - d.bands[0][1][i]}`; r.append(ti); s.append(r);
     });
-    const tx = svgEl("text", { x: pad + i * (W - pad) / n, y: H - 6, "font-size": 11, fill: css("--muted") }); tx.textContent = String(l).slice(8, 10) + "." + String(l).slice(5, 7); s.append(tx);
+    if (i % 2 === 0) { const tx = svgEl("text", { x: x + bw / 2, y: H - 6, "font-size": 11, "text-anchor": "middle", fill: css("--muted") }); tx.textContent = String(l).slice(8, 10) + "." + String(l).slice(5, 7); s.append(tx); }
   });
-  return h("div", {}, s, h("div", { class: "legend" }, d.bands.map(([name], j) => h("span", {}, h("i", { class: "sw", style: `background:${css(cols[j])}` }), " " + tr(name)))));
+  return h("div", {}, h("div", { class: "legend" }, d.bands.map(([name, v], j) => [name, v, j]).reverse().map(([name, v, j]) =>
+    h("span", {}, h("i", { class: "sw", style: `background:${css(cols[j])}` }), ` ${tr(name)} (${fmt(v[n - 1])})`))), s);
+}
+const wdT = v => v === null || v === undefined ? "—" : fill("wd", { n: fmt(v) });
+function stagePipe(stages) {                             // the flow's stages: the main line with arrows, the stops below
+  const cardOf = x => h("div", { class: "sp-card" + (x.bottleneck ? " bad" : ""),
+    title: tr(x.hint) + "\n" + fill("spTip", { n: x.done, a: wdT(x.avg), m: wdT(x.median), p: wdT(x.p85) }) },
+    h("div", { class: "sp-t" }, h("span", { text: tr(x.key) }), x.bottleneck ? h("span", { class: "sp-tag", text: t("bottleneckTag") }) : null),
+    h("div", { class: "sp-n" }, h("b", { text: fmt(x.now) }), h("span", { text: t(x.now ? "waitingNow" : "noneWaiting") })),
+    h("div", { class: "muted small", text: x.now ? fill("spNow", { a: wdT(x.now_avg), m: wdT(x.now_max) })
+      : x.done ? fill("spDone", { n: x.done, a: wdT(x.avg) }) : t("noRecord") }),
+    h("div", { class: "sp-bar" }, h("i", { style: `width:${x.share ? Math.max(3, x.share) : 0}%` })));
+  return h("div", { class: "sp" }, [["main", "mainLane"], ["side", "sideLane"]].map(([lane, k]) =>
+    h("div", {}, h("div", { class: "sp-h", text: t(k) }), h("div", { class: "sp-row sp-" + lane }, stages.filter(x => x.lane === lane).map(cardOf)))));
+}
+function flowWeeks(w) {                                  // arrived and finished tasks per week, side by side
+  const W = 330, H = 210, bot = 22, n = w.labels.length, max = Math.max(1, ...w.arrived, ...w.finished);
+  const s = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", preserveAspectRatio: "none" }), slot = W / n, bw = Math.min(10, slot * 0.32);
+  for (let k = 0; k <= 4; k++) s.append(svgEl("line", { x1: 0, x2: W, y1: H - bot - (H - bot - 8) * k / 4, y2: H - bot - (H - bot - 8) * k / 4, stroke: css("--grid") }));
+  const ser = [[w.arrived, "--primary", t("arrivedW")], [w.finished, "--success", t("finished")]];
+  w.labels.forEach((l, i) => {
+    const cx = slot * (i + 0.5), diff = w.arrived[i] - w.finished[i];
+    ser.forEach(([v, col, name], j) => {
+      const hh = (H - bot - 8) * v[i] / max, r = svgEl("rect", { x: cx + (j - 1) * (bw + 2) + 1, y: H - bot - hh, width: bw, height: hh, rx: 2, fill: css(col) });
+      const ti = svgEl("title", {}); ti.textContent = `${day(l)} · ${name}: ${fmt(v[i])} · ${t("diffW")}: ${diff > 0 ? "+" : ""}${diff}`;
+      r.append(ti); s.append(r);
+    });
+    if (i % 3 === 0) { const tx = svgEl("text", { x: cx, y: H - 6, "font-size": 11, "text-anchor": "middle", fill: css("--muted") }); tx.textContent = String(l).slice(8, 10) + "." + String(l).slice(5, 7); s.append(tx); }
+  });
+  return h("div", {}, h("div", { class: "legend" }, ser.map(([v, col, name]) => h("span", {}, h("i", { class: "sw", style: `background:${css(col)}` }),
+    ` ${name} (${fmt(v.reduce((a, b) => a + b, 0))})`))), s);
 }
 function stackBars(rows, parts) {                       // workload: one bar per name, split by state
   if (!rows.length) return h("div", { class: "muted", text: "—" });
@@ -1173,10 +1213,12 @@ ROUTES.reports = async (root, key = "department") => {
   const period = sel([], REP_F.period), dept = sel([["", t("allDepts")], ...opt.departments.map(d => [d.id, d.name])], REP_F.department_id);
   if (opt.departments.length < 2) dept.hidden = true;     // one unit: nothing to choose
   for (const [x, k] of [[period, "period"], [dept, "department_id"]]) x.addEventListener("change", () => { REP_F[k] = x.value; go("#/reports/" + key); });
-  const chartCard = card(t("rPareto"), t("paretoSub"), [], chart), cfdBox = h("div"), cfdCard = card(t("cfdT"), t("cfdSub"), [], cfdBox);
+  const chartCard = card(t("rPareto"), t("paretoSub"), [], chart), cfdBox = h("div"), stBox = h("div"), wkBox = h("div");
+  const flowBox = h("div", { class: "col" }, card(t("stagesT"), t("stagesSub"), [], stBox),
+    h("div", { class: "flow-charts" }, card(t("cfdT"), t("cfdSub"), [], cfdBox), card(t("weeksT"), t("weeksSub"), [], wkBox)));
   root.append(h("div", { class: "rep-layout" }, card(t("reportsH"), null, [], navSel, nav),
     h("div", { class: "col" }, h("div", { class: "bar rep-head" }, h("div", { class: "grow" }, title, about), period, dept),
-      h("div", { class: "kpis" }, K), chartCard, cfdCard, card(null, null, null, box, note))));
+      h("div", { class: "kpis" }, K), chartCard, flowBox, card(null, null, null, box, note))));
   live(() => load());
   async function load() {
     const d = await rd("report", { key, period: REP_F.period, department_id: REP_F.department_id });
@@ -1190,14 +1232,16 @@ ROUTES.reports = async (root, key = "department") => {
     about.textContent = tr(d.about) + (scope ? " · " + scope : "");
     d.tiles.forEach((x, i) => { K[i].querySelector(".l").textContent = tr(x.label); K[i].set(tr(x.value), tr(x.sub), x.sub_tone === "muted" ? "" : x.sub_tone); });
     chartCard.hidden = key !== "pareto";
-    cfdCard.hidden = key !== "flow";
-    if (key === "flow") cfdBox.replaceChildren(cfdChart(d.cfd));
+    flowBox.hidden = key !== "flow";
+    if (key === "flow") { stBox.replaceChildren(stagePipe(d.flow.stages)); cfdBox.replaceChildren(cfdChart(d.cfd)); wkBox.replaceChildren(flowWeeks(d.flow.weeks)); }
     if (key === "pareto") chart.replaceChildren(hbars(d.pareto.map(([n, v]) => [tr(n), v])));
     const tone = c => c.tone ? "tone-" + c.tone : "";
     box.replaceChildren(table(d.heads.map((hh, i) => ({ t: tr(hh.t), n: hh.n ? 1 : 0, b: i === 0 ? 1 : 0, wrap: hh.t === "İş tanımı" || hh.t === "Ne yapılmalı" ? 1 : 0 })),
       d.rows.map(r => ({ key: r.key, cells: r.cells.map(c => ({ node: c.tone || c.bold ? h(c.bold ? "b" : "span", { class: tone(c), text: tr(c.t) }) : null,
         t: tr(c.t), v: c.v })) })), { onOpen: k2 => { const r = d.rows.find(x => x.key === k2); if (r && r.task) taskCard(r.task); } }).el);
-    note.textContent = tr(d.note) + ` · ${d.meta.generated_at} · ${t("formulaV")} ${d.meta.formula_version} · ${fill("nRowsWd", { n: d.rows.length })}`;
+    const bn = d.flow && d.flow.stages.find(x => x.bottleneck);
+    const verdict = !d.flow ? "" : (bn ? fill("verdictB", { s: tr(bn.key), n: bn.now, a: wdT(bn.now_avg) }) : t("verdictNone")) + " ";
+    note.textContent = verdict + tr(d.note) + ` · ${d.meta.generated_at} · ${t("formulaV")} ${d.meta.formula_version} · ${fill("nRowsWd", { n: d.rows.length })}`;
   }
   await load();
 };

@@ -258,6 +258,9 @@ def test_dashboard_calendar_reports_and_exports(web):
     assert st == 200 and hdr["Content-Type"].startswith("text/html") and "attachment" not in hdr.get("Content-Disposition", "")
     assert "script-src 'self'" in hdr["Content-Security-Policy"] and b"Bu y" in doc and b"/print.js" in doc
     assert ali.req("/api/x/report?fmt=html&key=delays", raw=True)[0] in (400, 403)          # staff: no reports
+    fl = admin.req("/api/r/report?key=flow")[1]                                           # the flow's own parts
+    assert len(fl["flow"]["stages"]) == 7 and len(fl["flow"]["weeks"]["labels"]) == 12 and fl["flow"]["verdict"]
+    assert [x["label"] for x in fl["tiles"]][2] == "Darboğaz"
     late = admin.req("/api/r/report?key=delays")[1]
     assert [r["task"] for r in late["rows"]] == [ids["bakim"]] and late["rows"][0]["cells"][9]["t"] == "neden girilmedi"
     d2 = admin.req("/api/r/dashboard?period=year&group_by=machine")[1]

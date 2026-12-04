@@ -7,12 +7,12 @@ and data quality. The tables come from services/reports.py — the same as the w
 
 Layout: the reports listed on the left in three sections (by group · time and delay · process and quality), the
 chosen one on the right with what it answers, its scope (period, unit), the four figures, its chart and table.
-'Ön izleme' shows the printed document (services/report_files.html_doc, A4 landscape) page by page: print it or save
+'Ön izleme' shows the printed document (services/report_files.html_doc, A4 portrait) page by page: print it or save
 it as PDF from there. Excel / CSV / PDF files under 'Dışa aktar'."""
 from datetime import datetime
 from pathlib import Path
 
-from PyQt6.QtCore import QMarginsF, QSize, QSizeF, Qt
+from PyQt6.QtCore import QMarginsF, QPointF, QSize, QSizeF, Qt
 from PyQt6.QtGui import QPageLayout, QPageSize, QTextDocument
 from PyQt6.QtWidgets import (QComboBox, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QListWidget, QListWidgetItem,
                              QMenu, QVBoxLayout, QWidget)
@@ -21,7 +21,8 @@ from ...i18n import t as tr_
 from ...services import departments, report_files, reports
 from ..base import Cell, Page, make_table, selected_key, set_rows
 from ..theme import T
-from ..widgets import Card, HBarChart, KpiCard, TileRow, TrendChart, button, label
+from ..charts import CumulativeFlow, StagePipeline, WeekBars
+from ..widgets import Card, HBarChart, KpiCard, TileRow, button, label, scroll_column
 
 REPORTS = reports.REPORTS
 KEY_ROLE = Qt.ItemDataRole.UserRole
@@ -83,8 +84,7 @@ class ReportsPage(Page):
         main.addWidget(nav)
 
         # right: filters, the report's head, figures, chart, table
-        right = QVBoxLayout()
-        right.setSpacing(12)
+        area, right = scroll_column(12)                       # a low window scrolls instead of squeezing the flow
         top = QHBoxLayout()
         head_col = QVBoxLayout()
         head_col.setSpacing(2)
@@ -111,11 +111,28 @@ class ReportsPage(Page):
         self.chart = HBarChart(3)
         self.chart_card.body.addWidget(self.chart)
         right.addWidget(self.chart_card)
+        # the flow report: its stages as a line of cards, the cumulative flow and the weekly arrivals / finishes
+        self.flow_box = QWidget()
+        fl = QVBoxLayout(self.flow_box)
+        fl.setContentsMargins(0, 0, 0, 0)
+        fl.setSpacing(12)
+        self.stage_card = Card("Aşamalar", "Şu an bekleyen işler ve bekleme süreleri (iş günü) · ayrıntı için "
+                                            "kartın üzerine gelin")
+        self.stages = StagePipeline()
+        self.stage_card.body.addWidget(self.stages)
+        fl.addWidget(self.stage_card)
+        charts = QHBoxLayout()
+        charts.setSpacing(12)
         self.cfd_card = Card("Kümülatif akış", "Hafta sonlarında durumlara göre iş sayısı (son 12 hafta)")
-        self.cfd = TrendChart()
-        self.cfd.setMinimumHeight(200)
+        self.cfd = CumulativeFlow()
         self.cfd_card.body.addWidget(self.cfd)
-        right.addWidget(self.cfd_card)
+        self.week_card = Card("Gelen ve biten iş", "Haftalık: açılan işler ve gerçek bitişi olan işler")
+        self.weeks = WeekBars()
+        self.week_card.body.addWidget(self.weeks)
+        charts.addWidget(self.cfd_card, 3)
+        charts.addWidget(self.week_card, 2)
+        fl.addLayout(charts)
+        right.addWidget(self.flow_box)
         card = Card()
         self.table = make_table([""], stretch=[0])
         self.table.doubleClicked.connect(self._open)
@@ -123,10 +140,7 @@ class ReportsPage(Page):
         self.note = label("", muted=True, wrap=True)
         card.body.addWidget(self.note)
         right.addWidget(card, 1)
-        holder = QWidget()
-        holder.setLayout(right)
-        right.setContentsMargins(0, 0, 0, 0)
-        main.addWidget(holder, 1)
+        main.addWidget(area, 1)
         self.body.addLayout(main, 1)
         self.rep: dict = {}
         self._depts_loaded = False
@@ -182,16 +196,25 @@ class ReportsPage(Page):
             tile.title.setText(tr_(x["label"]))
             tile.set(x["value"], x["sub"], x["sub_tone"])
         self.chart_card.setVisible(key == "pareto")
-        self.cfd_card.setVisible(key == "flow")
+        self.flow_box.setVisible(key == "flow")
         if key == "flow":
-            cols = [T.tone("muted")[0], T.tone("primary")[0], T.tone("warning")[0], T.tone("success")[0]]
-            self.cfd.set_data(rep["cfd"]["labels"], [(name, [float(x) for x in vals], cols[i % 4])
-                                                     for i, (name, vals) in enumerate(rep["cfd"]["bands"])])
+            f = rep["flow"]
+            self.stages.set_data(f["stages"])
+            band = {"Tamamlandı": T.c["success"], "Onay bekliyor": T.c["warning"], "Devam / bekleme": T.c["primary"],
+                    "Başlanmamış": T.c["faint"]}
+            self.cfd.set_data(rep["cfd"]["labels"], [(name, [float(x) for x in vals], band.get(name, T.c["muted"]))
+                                                     for name, vals in rep["cfd"]["bands"]])
+            w = f["weeks"]
+            self.weeks.set_data(w["labels"], [("Gelen", [float(x) for x in w["arrived"]], T.c["primary"]),
+                                              ("Biten", [float(x) for x in w["finished"]], T.c["success"])])
         if key == "pareto":
             self.chart.set_data([(n, float(c)) for n, c in rep["pareto"]])
         heads = [h["t"] for h in rep["heads"]]
         t = self.table
         t.setSortingEnabled(False)
+        if key != getattr(self, "_shown", None):             # another report: its own order (the flow's stages)
+            t.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+            self._shown = key
         t.setColumnCount(len(heads))
         t.setHorizontalHeaderLabels(heads)
         stretch = next((i for i, h in enumerate(heads) if h in ("İş tanımı",)), 0)
@@ -205,8 +228,10 @@ class ReportsPage(Page):
                       num=c["v"] if h["n"] and isinstance(c["v"], (int, float)) else None)
                  for h, c in zip(rep["heads"], r["cells"])] for r in rep["rows"]]
         set_rows(t, data, [r["key"] for r in rep["rows"]])
+        t.setMinimumHeight(min(420, 46 + 42 * len(data)) if key == "flow" else 0)   # the seven stages in full
         m = rep.get("meta", {})
-        self.note.setText(f"{rep['note']}\n{m.get('generated_at', '')} · formül sürümü {m.get('formula_version', '')}"
+        verdict = f"{tr_(rep['flow']['verdict'])}\n" if rep.get("flow") else ""
+        self.note.setText(f"{verdict}{rep['note']}\n{m.get('generated_at', '')} · formül sürümü {m.get('formula_version', '')}"
                           f" · süreler iş günü · {len(rep['rows'])} satır")
 
     def _open(self, *_):
@@ -255,19 +280,24 @@ def export_report(parent, ctx, rep: dict, fmt_: str, stem: str | None = None):
 
 
 class PreviewDialog(QDialog):
-    """The report as it will be printed (A4 landscape, page by page): zoom, print, save as PDF."""
+    """The report as it will be printed (A4 portrait, page by page, the report's name at the top and 'Sayfa i / n' at
+    the bottom of every page): zoom, print, save as PDF."""
+    HEAD, FOOT = 26.0, 24.0                                  # points above / below the text of every page
 
     def __init__(self, ctx, rep: dict, parent=None):
         super().__init__(parent)
         from PyQt6.QtPrintSupport import QPrinter, QPrintPreviewWidget
         self.ctx, self.rep = ctx, rep
         self.setWindowTitle(f"{tr_('Ön izleme')} · {tr_(rep['title'])}")
-        self.resize(1100, 820)
+        from PyQt6.QtWidgets import QApplication
+        screen = QApplication.primaryScreen()
+        tall = screen.availableGeometry().height() - 60 if screen else 1000
+        self.resize(900, max(700, min(1100, tall)))
         self.doc = QTextDocument(self)
         self.doc.setHtml(report_files.html_doc(rep, t=tr_))
         self.printer = QPrinter(QPrinter.PrinterMode.HighResolution)
-        self.printer.setPageLayout(QPageLayout(QPageSize(QPageSize.PageSizeId.A4), QPageLayout.Orientation.Landscape,
-                                               QMarginsF(12, 12, 12, 12), QPageLayout.Unit.Millimeter))
+        self.printer.setPageLayout(QPageLayout(QPageSize(QPageSize.PageSizeId.A4), QPageLayout.Orientation.Portrait,
+                                               QMarginsF(12, 10, 12, 10), QPageLayout.Unit.Millimeter))
         lay = QVBoxLayout(self)
         bar = QHBoxLayout()
         self.pages = label("", muted=True)
@@ -289,32 +319,88 @@ class PreviewDialog(QDialog):
             bar.addWidget(b)
         lay.addLayout(bar)
         self.view = QPrintPreviewWidget(self.printer, self)
-        self.view.paintRequested.connect(self._paint)
+        self.view.paintRequested.connect(self._render)
         self.view.previewChanged.connect(self._pages)
         zo.clicked.connect(lambda: self.view.zoomOut())
         zi.clicked.connect(lambda: self.view.zoomIn())
-        fit.clicked.connect(lambda: self.view.fitToWidth())
+        fit.clicked.connect(lambda: self.view.fitInView())
         lay.addWidget(self.view, 1)
-        self.view.fitToWidth()
+        # the whole page in view: 'fit to width' on a portrait page can swing for ever (the scroll bar comes and
+        # goes as the zoom changes)
+        self.view.fitInView()
 
-    def _paint(self, printer):
-        self._fit(printer)
-        self.doc.print(printer)
-
-    def _fit(self, printer):
-        """The document laid out on the printer's own page (else Qt adds a 2 cm margin of its own)."""
-        self.doc.setPageSize(QSizeF(printer.pageLayout().paintRectPoints().size()))
+    def _render(self, printer):
+        """Every page: the running header (OPERIX · report · scope), the page's part of the document, the footer
+        (generated at · formula version, 'Sayfa i / n'). The document is laid out at its true size: a point in it
+        is a point on paper."""
+        from PyQt6.QtCore import QRectF
+        from PyQt6.QtGui import QColor, QFont, QPainter, QPen
+        from PyQt6.QtWidgets import QApplication
+        screen = QApplication.primaryScreen()
+        dpi = screen.logicalDotsPerInchY() if screen else 96.0
+        k = dpi / 72.0                                       # document units per point
+        area = printer.pageLayout().paintRectPoints()
+        body_h = area.height() - self.HEAD - self.FOOT
         self.doc.setDocumentMargin(0)
+        self.doc.setPageSize(QSizeF(area.width() * k, body_h * k))
+        n = self.doc.pageCount()
+        p = QPainter(printer)
+        dev = printer.resolution() / 72.0                    # device pixels per point
+        rep, m = self.rep, self.rep.get("meta", {})
+        scope = reports.scope(rep)
+        small = QFont("Segoe UI")
+        small.setPointSizeF(7.5)
+        bold = QFont(small)
+        bold.setBold(True)
+        muted, line, accent = QColor("#5F6B7A"), QColor("#DDE3EA"), QColor("#005FB8")
+        W = area.width() * dev
+        for i in range(n):
+            if i:
+                printer.newPage()
+            # header
+            p.setFont(bold)
+            p.setPen(accent)
+            p.drawText(QRectF(0, 0, W, self.HEAD * dev - 8 * dev), Qt.AlignmentFlag.AlignLeft |
+                       Qt.AlignmentFlag.AlignVCenter, "OPERIX")
+            off = p.fontMetrics().horizontalAdvance("OPERIX  ")
+            p.setFont(small)
+            p.setPen(muted)
+            p.drawText(QRectF(off, 0, W - off, self.HEAD * dev - 8 * dev), Qt.AlignmentFlag.AlignLeft |
+                       Qt.AlignmentFlag.AlignVCenter, tr_(rep["title"]))
+            p.drawText(QRectF(0, 0, W, self.HEAD * dev - 8 * dev), Qt.AlignmentFlag.AlignRight |
+                       Qt.AlignmentFlag.AlignVCenter, scope)
+            p.setPen(QPen(line, 0.6 * dev))
+            p.drawLine(QPointF(0, (self.HEAD - 6) * dev), QPointF(W, (self.HEAD - 6) * dev))
+            # body
+            p.save()
+            p.translate(0, self.HEAD * dev)
+            p.setClipRect(QRectF(0, 0, W, body_h * dev))
+            p.scale(dev / k, dev / k)
+            p.translate(0, -i * body_h * k)
+            self.doc.drawContents(p, QRectF(0, i * body_h * k, area.width() * k, body_h * k))
+            p.restore()
+            # footer
+            fy = (self.HEAD + body_h + 6) * dev
+            p.setPen(QPen(line, 0.6 * dev))
+            p.drawLine(QPointF(0, fy), QPointF(W, fy))
+            p.setFont(small)
+            p.setPen(muted)
+            box = QRectF(0, fy + 2 * dev, W, (self.FOOT - 8) * dev)
+            p.drawText(box, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                       f"{tr_('Oluşturulma')}: {m.get('generated_at', '')} · {tr_('Formül sürümü')} "
+                       f"{m.get('formula_version', '')} · {tr_('Süreler: iş günü')}")
+            p.drawText(box, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                       tr_("Sayfa {} / {}").replace("{}", str(i + 1), 1).replace("{}", str(n), 1))
+        p.end()
 
     def _pages(self):
-        self.pages.setText(tr_("{} sayfa · A4 yatay").replace("{}", str(self.view.pageCount())))
+        self.pages.setText(tr_("{} sayfa · A4 dikey").replace("{}", str(self.view.pageCount())))
 
     def print_(self):
         from PyQt6.QtPrintSupport import QPrintDialog
         dlg = QPrintDialog(self.printer, self)
         if dlg.exec():
-            self._fit(self.printer)
-            self.doc.print(self.printer)
+            self._render(self.printer)
             self.ctx.ok("Rapor yazıcıya gönderildi")
 
     def save_pdf(self):
@@ -327,8 +413,8 @@ class PreviewDialog(QDialog):
         out.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
         out.setPageLayout(self.printer.pageLayout())
         out.setOutputFileName(path)
-        self._fit(out)
-        self.ctx.save_file(lambda: self.doc.print(out), "Rapor PDF olarak kaydedildi")
+        out.setDocName(tr_(self.rep["title"]))
+        self.ctx.save_file(lambda: self._render(out), "Rapor PDF olarak kaydedildi")
 
 
 class VersionsDialog(QDialog):

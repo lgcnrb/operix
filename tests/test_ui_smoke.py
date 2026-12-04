@@ -288,13 +288,20 @@ def test_calendar_reports_departments_and_lists(tmp_path, monkeypatch):
             rep.select(key)
             app.processEvents()
             assert rep.current == key and rep.table.rowCount() > 0 and rep.r_title.text(), key
+        rep.select("flow")                                                  # the flow: stages, cumulative flow, weeks
+        app.processEvents()
+        assert not rep.flow_box.isHidden() and len(rep.stages.stages) == 7 and len(rep.weeks.labels) == 12
+        assert [rep.table.item(i, 0).text() for i in range(3)] == ["Plan onayı", "Başlama", "Kapanış onayı"]
+        rep.stages.grab(), rep.cfd.grab(), rep.weeks.grab()                 # they paint
+        rep.select("department")
+        assert rep.flow_box.isHidden()
         rep.f_period.setCurrentIndex(rep.f_period.findData("year"))           # a period: the scope is shown
         assert rep.rep["meta"]["period"] == "year" and "Bu yıl" in rep.r_about.text()
         from operix.ui.pages.reports import PreviewDialog
         pv = PreviewDialog(w.ctx, rep.rep, w)                              # the printed document, page by page
         pv.show()
         app.processEvents()
-        assert pv.view.pageCount() >= 1 and "sayfa" in pv.pages.text()
+        assert pv.view.pageCount() >= 1 and "A4 dikey" in pv.pages.text()
         pdf = tmp_path / "onizleme.pdf"
         monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(pdf), ""))
         monkeypatch.setattr(w.ctx, "save_file", lambda write, _m: write() or True)

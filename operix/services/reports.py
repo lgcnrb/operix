@@ -38,7 +38,7 @@ ABOUT = {
 }
 PERIODS = [("all", "Tüm zamanlar"), ("month", "Bu ay"), ("prev_month", "Geçen ay"), ("quarter", "Son 3 ay"),
            ("year", "Bu yıl")]
-FORMULA_VERSION = "1.0"           # raise when a definition of a figure changes (saved versions keep theirs)
+FORMULA_VERSION = "1.1"           # raise when a definition of a figure changes (saved versions keep theirs)
 
 
 def cell(text, v=None, tone: str | None = None, bold: bool = False) -> dict:
@@ -268,10 +268,42 @@ def _median(vals: list[int]) -> float | None:
     return float(vals[m]) if len(vals) % 2 else (vals[m - 1] + vals[m]) / 2
 
 
+# the stages a task can wait in: the main line every task passes, and the stops on the way (blocks and decisions)
+FLOW_STAGES = [
+    ("Plan onayı", "main", "Önerilen işin planının onaylanması"),
+    ("Başlama", "main", "Planlanan başlangıçtan (ya da açılıştan) işe başlanmasına"),
+    ("Kapanış onayı", "main", "İşin bitmesinden kapanışın onaylanmasına"),
+    ("Bekleme (engel)", "side", "Parça, dış taraf gibi bir engel yüzünden bekleme"),
+    ("Askı (karar)", "side", "Bir karar beklenirken askıya alınan işler"),
+    ("Talep kararı", "side", "Süre / öncelik / devir taleplerine karar verilmesi"),
+    ("Yönetim kararı", "side", "Yönetime sorulan konularda karar verilmesi"),
+]
+CFD_BANDS = ["Tamamlandı", "Onay bekliyor", "Devam / bekleme", "Başlanmamış"]     # bottom to top
+
+
+def _p85(vals: list[int]) -> float | None:
+    """The waiting time 85 of every 100 finished waits did not exceed (nearest rank)."""
+    vals = sorted(vals)
+    if not vals:
+        return None
+    import math
+    return float(vals[max(0, math.ceil(0.85 * len(vals)) - 1)])
+
+
+def _days(v: float | None) -> str:
+    return "—" if v is None else f"{fmt.num(v)} iş günü"
+
+
 def _flow(s, rows) -> dict:
-    """Flow and bottlenecks (§10, §11): the cumulative flow per week (how many tasks were in each state at the end of
-    the week, from the dates and the history) and, per stage, how long tasks waited there (finished waits) and how
-    many wait there now — in work days. A widening band is a possible bottleneck."""
+    """Flow and bottlenecks (§10, §11), all in work days:
+      - the cumulative flow over the last 12 weeks: how many tasks were in each state at the end of each week (from
+        the dates and the history) — the bands between arrivals and departures are the work in progress;
+      - per week: tasks that arrived (opened) and that finished (actual end);
+      - per stage (the main line: plan approval → start → closing approval, and the stops on the way: blocks,
+        suspensions, requests, management decisions): how many wait there now and for how long, and how long the
+        finished waits took (average, median, the 85 % limit, longest). The stage where most tasks wait now is the
+        bottleneck;
+      - lead time (opened → finished) and working time (started → finished) of finished tasks, as medians."""
     from datetime import timedelta as _td
     from ..models import TaskDecision, TaskHold, TaskLog, TaskRequest
     v = tasks.View(s)
@@ -283,14 +315,23 @@ def _flow(s, rows) -> dict:
     plan_ok = {}
     for tid, ts in s.execute(select(TaskLog.task_id, TaskLog.ts).where(TaskLog.field == "plan_ok")):
         plan_ok.setdefault(tid, ts.date())
-    bands = {"Başlanmamış": [0] * weeks, "Devam / bekleme": [0] * weeks, "Onay bekliyor": [0] * weeks,
-             "Tamamlandı": [0] * weeks}
+    bands = {k: [0] * weeks for k in CFD_BANDS}
+    arrived, finished = [0] * weeks, [0] * weeks
+
+    def week_of(d) -> int | None:
+        if d is None or d < start or d > labels[-1]:
+            return None
+        return (d - start).days // 7
     for r in rows:
         if r["status"] == tasks.PROPOSED:
             continue
         created = r["created_at"].date() if r["created_at"] else None
         cancelled = r["updated_at"].date() if r["status"] == tasks.CANCELLED and r["updated_at"] else None
         approved = r["approved_at"].date() if r["approved_at"] else None
+        if (w := week_of(created)) is not None:
+            arrived[w] += 1
+        if r["status"] in (tasks.DONE, tasks.WAITING) and (w := week_of(r["actual_end"])) is not None:
+            finished[w] += 1
         for i, d in enumerate(labels):
             if created is None or created > d or (cancelled and cancelled <= d):
                 continue
@@ -302,15 +343,13 @@ def _flow(s, rows) -> dict:
                 bands["Devam / bekleme"][i] += 1
             else:
                 bands["Başlanmamış"][i] += 1
-    stages: dict[str, dict] = {k: {"done": [], "now": 0, "now_days": []} for k in (
-        "Plan onayı", "Başlama", "Bekleme (engel)", "Askı (karar)", "Kapanış onayı", "Talep kararı", "Yönetim kararı")}
+    stages: dict[str, dict] = {k: {"done": [], "now_days": []} for k, _l, _h in FLOW_STAGES}
 
     def wait(stage: str, a, b):
-        if a is None:
+        if a is None or (b is None and a > on):                 # not due yet: nobody is waiting
             return
         if b is None:
-            stages[stage]["now"] += 1
-            stages[stage]["now_days"].append(cal.between(a, on))
+            stages[stage]["now_days"].append(max(0, cal.between(a, on)))
         else:
             stages[stage]["done"].append(max(0, cal.between(a, b)))
     for r in rows:
@@ -319,11 +358,12 @@ def _flow(s, rows) -> dict:
             wait("Plan onayı", created, None)
         elif r["id"] in plan_ok:
             wait("Plan onayı", created, plan_ok[r["id"]])
-        if r["status"] != tasks.CANCELLED and not r["import_ref"]:
+        if r["status"] not in (tasks.CANCELLED, tasks.PROPOSED) and not r["import_ref"]:
+            due = max(x for x in (created, r["plan_start"]) if x) if created or r["plan_start"] else None
             if r["actual_start"]:
-                wait("Başlama", created, r["actual_start"])
+                wait("Başlama", due, r["actual_start"])
             elif r["status"] == tasks.PLANNED:
-                wait("Başlama", created, None)
+                wait("Başlama", due, None)
         if r["actual_end"] and r["status"] in (tasks.WAITING, tasks.DONE):
             if r["status"] == tasks.WAITING:
                 wait("Kapanış onayı", r["actual_end"], None)
@@ -336,23 +376,47 @@ def _flow(s, rows) -> dict:
         wait("Talep kararı", q.ts.date(), q.decided_at.date() if q.decided_at else None)
     for d in s.scalars(select(TaskDecision).where(TaskDecision.task_id.in_(ids))) if ids else []:
         wait("Yönetim kararı", d.ts.date(), d.decided_at.date() if d.decided_at else None)
-    out = []
-    worst = max(stages, key=lambda k: (stages[k]["now"], sum(stages[k]["now_days"])))
-    for name, st in stages.items():
-        done = st["done"]
-        avg = round(sum(done) / len(done), 1) if done else None
+
+    avg = lambda xs: round(sum(xs) / len(xs), 1) if xs else None
+    waiting_now = sum(len(st["now_days"]) for st in stages.values())
+    busy = [k for k, st in stages.items() if st["now_days"]]
+    worst = max(busy, key=lambda k: (len(stages[k]["now_days"]), sum(stages[k]["now_days"]))) if busy else None
+    summary, out = [], []
+    for name, lane, hint in FLOW_STAGES:
+        st = stages[name]
+        nd, done = st["now_days"], st["done"]
+        x = {"key": name, "lane": lane, "hint": hint, "now": len(nd), "now_avg": avg(nd),
+             "now_max": max(nd) if nd else None, "done": len(done), "avg": avg(done), "median": _median(done),
+             "p85": _p85(done), "max": max(done) if done else None, "bottleneck": name == worst,
+             "share": round(100 * len(nd) / waiting_now) if waiting_now else 0}
+        summary.append(x)
         out.append({"key": name, "task": None, "cells": [
-            cell(name, bold=True, tone="danger" if name == worst and st["now"] else None), _num(st["now"]),
-            _num(round(sum(st["now_days"]) / len(st["now_days"]), 1) if st["now_days"] else None),
-            _num(max(st["now_days"]) if st["now_days"] else None), _num(len(done)), _num(avg),
-            _num(_median(done)), _num(max(done) if done else None)]})
+            cell(name, bold=True, tone="danger" if x["bottleneck"] else None),
+            cell(fmt.num(x["now"]), x["now"], "danger" if x["bottleneck"] else None, bold=x["bottleneck"]),
+            _num(x["now_avg"]), _num(x["now_max"]), _num(x["done"]), _num(x["avg"]), _num(x["median"]),
+            _num(x["p85"]), _num(x["max"])]})
+    # lead time and working time of the finished tasks (imported tasks have no history: left out)
+    fin = [r for r in rows if r["status"] in (tasks.DONE, tasks.WAITING) and r["actual_end"] and not r["import_ref"]]
+    lead = [max(0, cal.between(r["created_at"].date(), r["actual_end"])) for r in fin if r["created_at"]]
+    work = [max(0, cal.between(r["actual_start"], r["actual_end"])) for r in fin if r["actual_start"]]
+    last = lambda xs: round(sum(xs[-4:]) / 4, 1)
+    now_bands = {k: v[-1] for k, v in bands.items()}
+    flow = {"wip": now_bands["Başlanmamış"] + now_bands["Devam / bekleme"] + now_bands["Onay bekliyor"],
+            "not_started": now_bands["Başlanmamış"], "ongoing": now_bands["Devam / bekleme"],
+            "approval": now_bands["Onay bekliyor"], "waiting_now": waiting_now,
+            "throughput": last(finished), "arrival": last(arrived), "lead": _median(lead), "lead_n": len(lead),
+            "work": _median(work), "bottleneck": worst, "stages": summary,
+            "weeks": {"labels": labels, "arrived": arrived, "finished": finished}}
+    bn = next((x for x in summary if x["bottleneck"]), None)
+    flow["verdict"] = (f"Darboğaz: {bn['key']} — şu an {bn['now']} iş bekliyor, ortalama {_days(bn['now_avg'])}."
+                       if bn else "Şu an hiçbir aşamada bekleyen iş yok.")
     return {"heads": [{"t": h, "n": i > 0} for i, h in enumerate(
-        ["Aşama", "Şu an bekleyen", "Ort. bekleme (şu an)", "En uzun (şu an)", "Biten bekleme", "Ort. bekleme",
-         "Medyan", "En uzun"])], "rows": out,
-            "cfd": {"labels": labels, "bands": [[k, v] for k, v in bands.items()]},
-            "note": "Hafta sonlarındaki durum dağılımı (kümülatif akış) ve her aşamada bekleme süreleri (iş günü). "
-                    "Genişleyen bant veya çok bekleyen aşama olası darboğazdır; kırmızı, şu an en çok bekleyen "
-                    "aşamadır. Aktarılan işlerin geçmişi bilinmediği için başlama beklemesine katılmaz."}
+        ["Aşama", "Şu an bekleyen", "Ort. (şu an)", "En uzun (şu an)", "Biten bekleme", "Ort. (biten)",
+         "Medyan (biten)", "%85 sınırı", "En uzun (biten)"])], "rows": out, "flow": flow,
+            "cfd": {"labels": labels, "bands": [[k, bands[k]] for k in CFD_BANDS]},
+            "note": "Bekleme süreleri iş günüdür; %85 sınırı, biten beklemelerin %85'inin aşmadığı süredir. "
+                    "Başlama beklemesi planlanan başlangıçtan sayılır; aktarılan işlerin geçmişi bilinmediği için "
+                    "katılmaz. Kümülatif akışta orta bantların genişlemesi işlerin biriktiğini gösterir."}
 
 
 def _closing(s, rows) -> dict:
@@ -449,6 +513,20 @@ def kpi_tiles(rep: dict) -> list[dict]:
                 tile("Geçerlilik", fmt.pct(q["validity"]), "bulgusuz işler", "primary"),
                 tile("Bulgulu iş", fmt.num(q["with_issue"]), f"{q['checked']} iş denetlendi", "danger", bad),
                 tile("Bulgu", fmt.num(sum(q["by_rule"].values())), "bir işte birden çok olabilir", "warning")]
+    if rep["key"] == "flow" and rep.get("flow"):
+        f = rep["flow"]
+        grow = f["arrival"] > f["throughput"]
+        bn = next((x for x in f["stages"] if x["bottleneck"]), None)
+        return [tile("Haftalık bitiş", fmt.num(f["throughput"]), f"son 4 hafta · gelen {fmt.num(f['arrival'])} / hafta",
+                     "success", "danger" if grow else "success" if f["throughput"] else "muted"),
+                tile("Teslim süresi", _days(f["lead"]),
+                     f"medyan · çalışma {_days(f['work'])}" if f["lead_n"] else "biten iş yok",
+                     "primary"),
+                tile("Darboğaz", bn["key"] if bn else "Yok",
+                     f"{bn['now']} iş bekliyor · ort. {_days(bn['now_avg'])}" if bn else "bekleyen iş yok", "danger",
+                     "danger" if bn else "success"),
+                tile("Süreçteki iş", fmt.num(f["wip"]),
+                     f"{f['not_started']} başlamadı · {f['ongoing']} sürüyor · {f['approval']} onayda", "warning")]
     var = k["avg_variance"]
     return [tile("Tamamlanma oranı", fmt.pct(k["completion_rate"]), f"{k['done']} / {k['done_open']} iş bitti", "success"),
             tile("İlk termin başarısı", fmt.pct(k["on_time_rate"]), "ilk terminde ya da önce biten", "primary"),
