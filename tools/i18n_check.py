@@ -68,7 +68,7 @@ def main():
             data.update(filter(None, (x.note, x.action, x.source, x.impact)))
         for x in s.scalars(select(TaskHold)):
             data.update(filter(None, (x.reason, x.party)))
-        data.update(x.reason for x in s.scalars(select(TaskRequest)))
+        data.update(x for r in s.scalars(select(TaskRequest)) for x in (r.reason, r.value) if x)   # value: e.g. a party
         data.update(c.text for c in s.scalars(select(TaskComment)))
         data.update(u.full_name for u in s.scalars(select(User)))
         data.update(d.name for d in s.scalars(select(Department)))

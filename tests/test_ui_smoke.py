@@ -518,6 +518,20 @@ def test_home_panel_shows_a_new_task_and_opens_it(tmp_path, monkeypatch):
         hp = m.pages["home"]
         assert {r["id"]: r["seen"] for r in hp.data["assigned"]}[tid] is True
         assert hp.assigned_card is not None and hp.approve_card is not None
+        with session_scope(eng) as s:                              # a request: grouped, the reason shown in full
+            reason = "Yedek parça gelmedi; tedarikçi yeni tarihi yarın bildirecek, montaj ondan sonra yapılacak."
+            tasks.request_change(s, ali, tid, "DUE", (date.today() + timedelta(days=9)).isoformat(), reason)
+        hp.refresh()
+        texts = [hp.approve_list.itemAt(i).widget() for i in range(hp.approve_list.count())]
+        from PyQt6.QtWidgets import QLabel
+        labels = [lb.text() for w_ in texts if w_ for lb in ([w_] if isinstance(w_, QLabel) else w_.findChildren(QLabel))]
+        assert "Talepler (1)" in labels and reason in labels                # not cut at 60 characters any more
+        hp.todo_card.resize(1300, 400)
+        hp._place_todo()
+        assert hp._todo_cols == (2 if len(hp.todo_items) > 2 else 1)
+        mc = task_dialogs.TaskDialog(m.ctx, tid)                    # the task card: the open request in full below
+        assert not mc.req_detail.isHidden() and reason in mc.req_detail.text() and "Ali" in mc.req_detail.text()
+        mc.close()
         m.close()
     finally:
         eng.dispose()

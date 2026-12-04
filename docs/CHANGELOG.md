@@ -3,6 +3,12 @@
 Newest first. "Schema N" means the database is upgraded to version N automatically on the first start, after a backup.
 
 ## 0.1.0 (not released yet)
+- **Panelim, tidier** (desktop and web): the to-do list in two columns on a wide screen; *Waiting for my decision*
+  grouped into plan approvals, closing approvals and requests, a request with the person's name and its whole
+  reason (no longer cut after 60 characters), no repeated finish date; for a manager the notifications and the
+  assigned tasks stand on the right instead of an empty card below.
+- **Task card:** the chosen request and delay record show in full below their table (the reason, the decision,
+  source and action); requests show the person's name instead of the login.
 - **Calendar, clearer** (desktop and web): the date row stays on top while the list scrolls and marks today; bars
   are coloured by state (on hold / suspended hatched, proposals dashed), carry the progress and its percentage, with
   the actual span as a thin line below; follow-up date ◆, first deadline, ‹ › when a bar runs past the range;

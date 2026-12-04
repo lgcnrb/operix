@@ -115,6 +115,7 @@ Object.assign(L, {
   fDue: "Termin", fApproval: "Kapanış", approvalMine: "Tamamlanınca onayıma gelsin", fReason: "Neden",
   reasonPh: "Termin değiştiyse nedeni (ilk termin geçmişte kalır)", sendForApproval: "Onaya gönder",
   proposeHint: "Planınız birim yöneticisinin onayına gider; onaylanınca termin ilk termin olarak sabitlenir. İş bitince kapanışı da onaylanır.",
+  planApprovalH: "Plan onayı", closeApprovalH: "Kapanış onayı", requested: "İstenen", finishedLate: "geç bitti",
   iFirstDue: "İlk termin", iDue: "Güncel termin", iRequester: "Açan", iNext: "Sonraki aksiyon", iFollow: "Takip tarihi",
   iApproval: "Kapanış onayı", needed: "gerekli", notNeeded: "gerekmez", unknownW: "bilinmiyor", nRev: "{n} revizyon",
   iLateFirst: "Gecikme (ilk termine göre)", wd: "{n} iş günü",
@@ -319,7 +320,7 @@ ROUTES.home = async root => {
       [linkBtn(t("all"), null, "#/tasks/waiting", "link")], approve)) : null].filter(Boolean);
   const charts = h("div", { class: "row" }, h("div", { class: "w3" }, card(t("weekLoad"), t("weekLoadSub"), [], week)),
     h("div", { class: "w2" }, card(t("myStates"), t("myStatesSub"), [], state)));
-  const todo = h("div", { class: "list" });
+  const todo = h("div", { class: "list todo-grid" });
   const notesCard = card(t("myNotes"), t("myNotesSub"), [readAll], notes);
   root.append(card(t("todoCard"), t("todoSub"), [], todo));
   if (works) root.append(h("div", { class: "kpis" }, Object.values(K)),
@@ -328,14 +329,14 @@ ROUTES.home = async root => {
     ...(lower.length ? [h("div", { class: "row" }, ...lower)] : []), charts);
   else {                                      // a manager: decisions next to the notifications, then the tasks given
     const dec = can("task_approve") ? h("div", { class: "w3" }, card(t("decideCard"), t("decideSub"), [linkBtn(t("all"), null, "#/tasks/waiting", "link")], approve)) : null;
-    root.append(h("div", { class: "row" }, dec, h("div", { class: dec ? "w2" : "grow" }, notesCard)),
-      ...(can("task_create") ? [card(t("kAssigned"), t("assignedSub"), [], assigned)] : []));
+    root.append(h("div", { class: "row atop" }, dec, h("div", { class: (dec ? "w2" : "grow") + " col" }, notesCard,
+      ...(can("task_create") ? [card(t("kAssigned"), t("assignedSub"), [], assigned)] : []))));
   }
   const when = r => pill(whenText(r), r.overdue ? "danger" : r.due_soon ? "warning" : "muted");
-  const line = (id, title, sub, pills, onclick) => h("a", { class: "li", href: "#/tasks/open", onclick: e => { e.preventDefault(); onclick ? onclick() : taskCard(id); } },
-    h("div", { class: "main" }, h("b", { text: title }), h("div", { class: "muted small", text: sub })), ...pills);
-  const list = (box, rows, make, empty, more) => box.replaceChildren(...(rows.length ? rows.slice(0, 8).map(make) : [h("div", { class: "muted", text: t(empty) })]),
-    ...(rows.length > 8 && more ? [linkBtn(`${t("showAll")} (${rows.length})`, null, more, "link")] : []));
+  const line = (id, title, sub, pills, onclick, note) => h("a", { class: "li", href: "#/tasks/open", onclick: e => { e.preventDefault(); onclick ? onclick() : taskCard(id); } },
+    h("div", { class: "main" }, h("b", { text: title }), h("div", { class: "muted small", text: sub }), note ? h("div", { class: "quote", text: note }) : null), ...pills);
+  const list = (box, rows, make, empty, more, n = 8) => box.replaceChildren(...(rows.length ? rows.slice(0, n).map(make) : [h("div", { class: "muted", text: t(empty) })]),
+    ...(rows.length > n && more ? [linkBtn(`${t("showAll")} (${rows.length})`, null, more, "link")] : []));
   const DAYS = t("wkDays").split(",");
   async function load() {
     const d = D0 || await rd("home"), c = d.counts;
@@ -343,7 +344,9 @@ ROUTES.home = async root => {
     todo.replaceChildren(...(d.todo.length ? d.todo.map(x => h("a", { class: "li", href: x.web },
       pill(fmt(x.count), x.tone), h("div", { class: "main" }, h("b", { text: tr(x.title) + (x.late ? " · " + fill("nLateTodo", { n: x.late }) : "") }),
         h("div", { class: "muted small", text: tr(x.hint) })), h("span", { class: "muted", text: t("todoGo") }))) : [h("div", { class: "muted", text: t("todoNone") })]));
-    const decisions = [...d.approve.map(r => ["task", r]), ...d.requests.map(r => ["req", r])];
+    const plans = d.approve.filter(r => r.status === "PROPOSED"), closings = d.approve.filter(r => r.status !== "PROPOSED");
+    const decisions = [[t("planApprovalH"), plans.map(r => ["task", r])], [t("closeApprovalH"), closings.map(r => ["task", r])],
+      [t("tRequests"), d.requests.map(r => ["req", r])]].flatMap(([head, rows]) => rows.length ? [["head", `${head} (${rows.length})`], ...rows] : []);
     list(notes, d.notices, n => line(n.task_id, tr(n.text), agoText(n.ts), [pill(n.title, NOTE_TONE[n.kind] || "primary")], async () => {
       try { await act("notifications_read", { ids: [n.id] }); } catch (e) { /* opened anyway */ }
       refreshShell(); if (n.task_id) taskCard(n.task_id); else load();
@@ -351,11 +354,14 @@ ROUTES.home = async root => {
     readAll.hidden = !d.notices.length;
     list(assigned, d.assigned, r => line(r.id, `#${r.id}  ${r.title}`, [r.owner, r.place || r.department, tr(r.status_label), `%${r.progress}`].filter(Boolean).join(" · "),
       [r.seen === false ? pill(t("unseen"), "warning") : r.seen ? pill(fill("seenAgo", { x: agoText(r.seen_at) }), "success") : null, when(r)]), "noAssignedH", "#/tasks/open");
-    list(approve, decisions, ([kind, r]) => kind === "req"
-      ? line(r.task_id, `#${r.task_id}  ${r.title}`, `${r.username} · ${r.shown} · ${r.reason.slice(0, 60)}`, [pill(r.label, "warning")])
+    list(approve, decisions, ([kind, r]) => kind === "head" ? h("div", { class: "list-head", text: r })
+      : kind === "req"
+      ? line(r.task_id, `#${r.task_id}  ${r.title}`, [r.shown && r.shown !== "—" ? `${t("requested")}: ${r.shown}` : "", r.requester || r.username, dt(r.ts)].filter(Boolean).join(" · "),
+        [pill(tr(r.label), "warning")], null, r.reason)
       : r.status === "PROPOSED" ? line(r.id, `#${r.id}  ${r.title}`, fill("proposedBy", { n: r.owner || "—", d: day(r.plan_end) }), [pill(t("planApproval"), "primary")])
-      : line(r.id, `#${r.id}  ${r.title}`, `${r.owner || t("noOwner")} · ${fill("finishedOn", { d: day(r.actual_end) })}`, [pill(t("closeApproval"), "warning"), when(r)]),
-      "noDecide", "#/tasks/waiting");
+      : line(r.id, `#${r.id}  ${r.title}`, `${r.owner || t("noOwner")} · ${fill("finishedOn", { d: day(r.actual_end) })}`,
+        [pill(t("closeApproval"), "warning"), r.actual_end && r.plan_end && r.actual_end > r.plan_end ? pill(t("finishedLate"), "danger") : null]),
+      "noDecide", "#/tasks/waiting", 11);
     if (!works) return;
     K.open.set(fmt(c.open), fill("nOngoing", { n: c.ongoing }));
     K.done.set(fmt(c.done), t("assignedToMe"), "success");
@@ -721,8 +727,8 @@ async function taskCard(id) {
         if (v) { try { await act("task_decide", { request_id: r.id, approve: ok ? 1 : 0, note: v.note }); await reload(); } catch (e) { fail(e); } }
       };
       pane = x.requests.length ? table([{ t: t("time") }, { t: t("rKind") }, { t: t("rValue") }, { t: t("rReason"), wrap: 1 }, { t: t("rBy") }, { t: t("dState") }, { t: t("rDecision"), wrap: 1 }, { t: "" }],
-        x.requests.map(r => ({ key: r.id, cells: [{ t: dt(r.ts), v: r.ts }, tr(r.label), r.shown, r.reason, r.username,
-          { node: pill(t(st[r.status][0]), st[r.status][1]), v: r.status }, [r.decided_by, r.decision_note].filter(Boolean).join(" · "),
+        x.requests.map(r => ({ key: r.id, cells: [{ t: dt(r.ts), v: r.ts }, tr(r.label), r.shown, r.reason, r.requester || r.username,
+          { node: pill(t(st[r.status][0]), st[r.status][1]), v: r.status }, [r.decider || r.decided_by, r.decision_note].filter(Boolean).join(" · "),
           { node: r.status === "OPEN" && c.edit ? h("span", { class: "bar" }, btn("", "check", "primary", () => decide(r, true), t("aApprove")),
             btn("", "x", "", () => decide(r, false), t("aReject"))) : h("span"), v: "" }] })), { sort: 0, desc: 1 }).el
         : h("div", { class: "muted", text: t("noRequests") });

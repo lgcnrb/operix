@@ -294,9 +294,11 @@ do them), **My notifications**, this week's workload and the tasks by state.
 
 ### The manager's My panel
 
-A manager without tasks of their own sees no empty tiles: **Waiting for my decision** (plan approvals, closing
-approvals, requests) and **My notifications** come first; below them **Tasks I assigned** — what you gave to whom,
-whether the person **has seen it** (*Not seen yet* / *Seen · 2 hours ago*), and how much time is left.
+A manager without tasks of their own sees no empty tiles: **Waiting for my decision** comes first on the left —
+grouped under *Plan approval*, *Closing approval* and *Requests*; a request shows who asked, the requested value and
+**the whole reason**. On the right **My notifications** and **Tasks I assigned** — what you gave to whom, whether the
+person **has seen it** (*Not seen yet* / *Seen · 2 hours ago*), and how much time is left. On a wide screen *Your
+to-do* sits in two columns.
 
 ![The unit manager's My panel](guide/en/03_home_manager.png)
 
@@ -471,7 +473,7 @@ to-do**.
 |---|---|
 | **Plan approval** (staff's proposal) | Review it, edit it if needed; **Approve the plan** or **Reject** (with a reason). |
 | **Closing approval** | Check the result, notes and files; **Approve** or **Return** (with a reason). |
-| **Request** | Approve it in the task card's **Requests** tab, or reject it with a reason. |
+| **Request** | Approve it in the task card's **Requests** tab, or reject it with a reason. The chosen request's reason shows in full below the table. |
 
 ![A task waiting for approval](guide/en/16_task_card_approve.png)
 

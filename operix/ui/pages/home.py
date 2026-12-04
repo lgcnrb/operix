@@ -10,8 +10,8 @@ for managers the plans, closings and requests waiting for their decision and the
 whether the owner has seen them yet. The same data as the web page (services.tasks.my_panel)."""
 from datetime import timedelta
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
+from PyQt6.QtCore import QEvent, Qt
+from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from ... import fmt
 from ...i18n import t as tr_
@@ -26,6 +26,7 @@ from .dashboard import PRIORITY_TONE, ago, when_text
 NOTICE_TONE = {"OVERDUE": "danger", "RETURNED": "warning", "DUE_SOON": "warning", "APPROVAL": "warning",
                "CANCELLED": "warning", "APPROVED": "success", "ASSIGNED": "primary"}
 SHOWN = 8                                        # rows per card; the rest behind "Tümünü göster"
+TWO_COLUMNS = 1100                               # "Yapmanız gerekenler" in two columns from this card width on
 
 
 class HomePage(Page):
@@ -65,7 +66,13 @@ class HomePage(Page):
                 select(func.count()).select_from(Task).where(Task.owner_id == ctx.user["id"])))
         self.todo_card = Card("Yapmanız gerekenler", "Sizi bekleyen işler, önce yapılacaklar üstte · satıra tıklayınca "
                                                      "ilgili sayfa açılır")
-        self.todo_list = self._list(self.todo_card)
+        self.todo_grid = QGridLayout()                  # one or two columns, by the card's width
+        self.todo_grid.setHorizontalSpacing(18)
+        self.todo_grid.setVerticalSpacing(4)
+        self.todo_card.body.addLayout(self.todo_grid)
+        self.todo_items: list = []
+        self._todo_cols = 0
+        self.todo_card.installEventFilter(self)
         self.grid.addWidget(self.todo_card, 0, 0, 1, 12)
 
         # (key, title, icon, tone, where it leads)
@@ -141,12 +148,18 @@ class HomePage(Page):
             if self.assigned_card:
                 self.grid.addWidget(self.assigned_card, row, 7 if self.approve_card else 0, 1,
                                     5 if self.approve_card else 12)
-        else:
-            if self.approve_card:
-                self.grid.addWidget(self.approve_card, 2, 0, 1, 7)
-            self.grid.addWidget(self.note_card, 2, 7 if self.approve_card else 0, 1, 5 if self.approve_card else 12)
+        else:                                        # decisions on the left; notifications and given tasks on the right
+            side = QWidget()
+            sl = QVBoxLayout(side)
+            sl.setContentsMargins(0, 0, 0, 0)
+            sl.setSpacing(14)
+            sl.addWidget(self.note_card)
             if self.assigned_card:
-                self.grid.addWidget(self.assigned_card, 3, 0, 1, 12)
+                sl.addWidget(self.assigned_card)
+            sl.addStretch(1)
+            if self.approve_card:
+                self.grid.addWidget(self.approve_card, 2, 0, 1, 7, Qt.AlignmentFlag.AlignTop)
+            self.grid.addWidget(side, 2, 7 if self.approve_card else 0, 1, 5 if self.approve_card else 12)
         for w in host.findChildren(Card) + list(self.kpis.values()):
             w.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.grid.setRowStretch(6, 1)
@@ -166,7 +179,9 @@ class HomePage(Page):
         with self.ctx.scope() as s:
             self.data = d = tasks.my_panel(s, self.ctx.user)
             items = todo.todo(s, self.ctx.user, d)
-        self._fill(self.todo_list, items, self._todo_row, "Şu an sizi bekleyen bir şey yok. ✓", None, shown=12)
+        self.todo_items = items
+        self._todo_cols = 0
+        self._place_todo()
         c = d["counts"]
         self._fill_decisions(d)
         if not self.works:                           # no personal tiles / charts (see __init__)
@@ -206,10 +221,43 @@ class HomePage(Page):
         if self.assigned_card:
             self._fill(self.assigned_list, d["assigned"], self._assigned_row,
                        "Başkasına verdiğiniz açık iş yok.", ("tasks", {"view": "open"}))
-        if self.approve_card:
-            items = [("task", r) for r in d["approve"]] + [("req", r) for r in d["requests"]]
+        if self.approve_card:                         # grouped: plan approvals, closing approvals, requests
+            plans = [("task", r) for r in d["approve"] if r["status"] == tasks.PROPOSED]
+            closings = [("task", r) for r in d["approve"] if r["status"] != tasks.PROPOSED]
+            reqs = [("req", r) for r in d["requests"]]
+            items = []
+            for head, rows in (("Plan onayı", plans), ("Kapanış onayı", closings), ("Talepler", reqs)):
+                if rows:
+                    items += [("head", f"{tr_(head)} ({len(rows)})")] + rows
             self._fill(self.approve_list, items, self._decision_row, "Kararınızı bekleyen bir şey yok. ✓",
-                       ("tasks", {"view": "waiting"}))
+                       ("tasks", {"view": "waiting"}), shown=SHOWN + 3)
+
+    def _place_todo(self):
+        """The to-do rows in one column, or two on a wide card (filled down the first column, then the second)."""
+        cols = 2 if self.todo_card.width() >= TWO_COLUMNS and len(self.todo_items) > 2 else 1
+        if cols == self._todo_cols:
+            return
+        self._todo_cols = cols
+        clear_layout(self.todo_grid)
+        items = self.todo_items[:12]
+        if not items:
+            self.todo_grid.addWidget(label("Şu an sizi bekleyen bir şey yok. ✓", muted=True), 0, 0)
+            return
+        per = -(-len(items) // cols)
+        for c in range(cols):                        # each column stacks on its own: a long hint moves only its column
+            col = QVBoxLayout()
+            col.setSpacing(4)
+            for it in items[c * per:(c + 1) * per]:
+                col.addWidget(self._todo_row(it))
+            col.addStretch(1)
+            self.todo_grid.addLayout(col, 0, c)
+        for c in range(2):
+            self.todo_grid.setColumnStretch(c, 1 if c < cols else 0)
+
+    def eventFilter(self, obj, e):
+        if obj is self.todo_card and e.type() == QEvent.Type.Resize and self.todo_items:
+            self._place_todo()                       # the card got its width: one or two columns
+        return super().eventFilter(obj, e)
 
     def _fill(self, lay: QVBoxLayout, rows: list, make, empty: str, more_target, shown: int = SHOWN):
         clear_layout(lay)
@@ -222,18 +270,36 @@ class HomePage(Page):
             b.clicked.connect(lambda: self.ctx.navigate.emit(more_target[0], dict(more_target[1])))
             lay.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
 
-    def _row(self, task_id: int | None, title: str, sub: str, badges: list[tuple[str, str]], on_click=None) -> QWidget:
+    @staticmethod
+    def _panel_row() -> QWidget:
+        """A clickable row that lights up under the mouse."""
         w = QWidget()
+        w.setObjectName("panelRow")
+        w.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         w.setCursor(Qt.CursorShape.PointingHandCursor)
+        return w
+
+    def _row(self, task_id: int | None, title: str, sub: str, badges: list[tuple[str, str]], on_click=None,
+             note: str = "") -> QWidget:
+        w = self._panel_row()
         w.mousePressEvent = lambda _e: (on_click or (lambda: self._open(task_id)))()
         row = QHBoxLayout(w)
-        row.setContentsMargins(0, 0, 0, 0)
+        row.setContentsMargins(8, 5, 8, 5)
         col = QVBoxLayout()
-        col.setSpacing(0)
-        col.addWidget(ElideLabel(title))
+        col.setSpacing(1)
+        head = ElideLabel(title)
+        head.setStyleSheet("font-weight:600;")
+        col.addWidget(head)
         s = label(sub, muted=True)
         s.setWordWrap(True)
         col.addWidget(s)
+        if note:                                    # a reason in full: what the person wrote
+            q = QLabel(note)
+            q.setObjectName("quote")
+            q.setWordWrap(True)
+            q.setTextFormat(Qt.TextFormat.PlainText)
+            col.addSpacing(3)
+            col.addWidget(q)
         row.addLayout(col, 1)
         for text, tone in badges:
             row.addWidget(Badge(text, tone), 0, Qt.AlignmentFlag.AlignTop)
@@ -241,11 +307,10 @@ class HomePage(Page):
 
     def _todo_row(self, it: dict) -> QWidget:
         """One thing to do: the count, what it is and the sentence of what to do; a click opens the page."""
-        w = QWidget()
-        w.setCursor(Qt.CursorShape.PointingHandCursor)
+        w = self._panel_row()
         w.mousePressEvent = lambda _e: self.ctx.navigate.emit(it["page"], dict(it["params"]))
         row = QHBoxLayout(w)
-        row.setContentsMargins(0, 0, 0, 0)
+        row.setContentsMargins(8, 6, 8, 6)
         row.setSpacing(12)
         n = Badge(fmt.num(it["count"]), it["tone"])
         n.setMinimumWidth(36)
@@ -313,15 +378,23 @@ class HomePage(Page):
 
     def _decision_row(self, item) -> QWidget:
         kind, r = item
+        if kind == "head":                           # the group's title: Plan onayı (2)…
+            h = label(r, muted=True)
+            h.setStyleSheet("font-weight:700; font-size:11px; letter-spacing:0.5px; padding-top:4px;")
+            return h
         if kind == "req":
-            return self._row(r["task_id"], f"#{r['task_id']}  {r['title']}",
-                             f"{r['username']} · {r['shown']} · {r['reason'][:60]}", [(r["label"], "warning")])
+            sub = f"{r.get('requester') or r['username']} · {fmt.stamp(r['ts'])}"
+            if r["shown"] and r["shown"] != "—":
+                sub = f"{tr_('İstenen')}: {r['shown']} · {sub}"
+            return self._row(r["task_id"], f"#{r['task_id']}  {r['title']}", sub, [(r["label"], "warning")],
+                             note=r["reason"])
         if r["status"] == tasks.PROPOSED:
             return self._row(r["id"], f"#{r['id']}  {r['title']}",
                              f"{r['owner'] or r['created_by']} önerdi · termin {fmt.day(r['plan_end'])}",
                              [("plan onayı", "primary")])
         sub = f"{r['owner'] or 'sorumlu yok'} · bitti {fmt.day(r['actual_end'])}"
-        return self._row(r["id"], f"#{r['id']}  {r['title']}", sub, [("kapanış onayı", "warning"), self._when(r)])
+        late = [("geç bitti", "danger")] if r["actual_end"] and r["plan_end"] and r["actual_end"] > r["plan_end"] else []
+        return self._row(r["id"], f"#{r['id']}  {r['title']}", sub, [("kapanış onayı", "warning")] + late)
 
     def _read_all(self):
         with self.ctx.scope() as s:

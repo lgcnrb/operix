@@ -3,7 +3,9 @@
 # SPDX-License-Identifier: MIT
 """English dictionary — user-interface texts (see i18n_en.py for the format)."""
 
-DATA = r"""Gerçek || Actual
+DATA = r"""İstenen || Requested
+takip || follow-up
+Gerçek || Actual
 sorumlu yok || no owner
 geciken || overdue
 {} geciken || {} overdue

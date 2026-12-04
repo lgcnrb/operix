@@ -774,9 +774,13 @@ def test_requests_are_decided_by_the_manager(org):
         with pytest.raises(tasks.TaskError, match="zaten var"):
             tasks.request_change(s, u["ali"], tid, "DUE", (TODAY + timedelta(days=9)).isoformat(), "Yine")
         assert [r["id"] for r in tasks.my_panel(s, u["mudur"])["requests"]] == [rid]
+        req = tasks.my_panel(s, u["mudur"])["requests"][0]                  # the person's name, the reason in full
+        assert req["requester"] == u["ali"]["full_name"] and req["reason"] == "Servis geç" and req["decider"] == ""
         with pytest.raises(tasks.TaskError, match="yetkiniz"):
             tasks.decide_request(s, u["ali"], rid, True)
         tasks.decide_request(s, u["mudur"], rid, True)
+        done = next(r for r in tasks.get_task(s, u["mudur"], tid)["requests"] if r["id"] == rid)
+        assert done["decider"] == u["mudur"]["full_name"] and done["status"] == "APPROVED"
         t = s.get(Task, tid)
         assert t.plan_end == TODAY + timedelta(days=8) and t.first_due == TODAY + timedelta(days=3)
         assert "DECIDED" in [n["kind"] for n in tasks.notifications(s, u["ali"])]

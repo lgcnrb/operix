@@ -10,17 +10,42 @@ from html import escape
 
 from PyQt6.QtCore import QDate, Qt, QUrl
 from PyQt6.QtGui import QDesktopServices
-from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialog, QFileDialog, QFormLayout, QGridLayout,
-                             QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QProgressBar, QSlider, QTabWidget,
-                             QTextEdit, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialog, QFileDialog, QFormLayout, QFrame, QGridLayout,
+                             QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QProgressBar, QScrollArea,
+                             QSlider, QTabWidget, QTextEdit, QVBoxLayout, QWidget)
 
 from .. import fmt
 from ..errors import DomainError
+from ..i18n import t as tr_
 from ..services import departments, picklists, tasks
-from .base import Cell, make_table, selected_key, set_rows
+from .base import Cell, key_at, make_table, selected_key, set_rows
 from .pick_combo import PickCombo
 from .theme import T
 from .widgets import Badge, button, flow_host, label
+
+
+def _detail_box() -> QLabel:
+    """Below a table: the chosen row in full (long texts are cut in the cells)."""
+    box = QLabel()
+    box.setObjectName("detailBox")
+    box.setWordWrap(True)
+    box.setTextFormat(Qt.TextFormat.RichText)
+    box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    box.hide()
+    return box
+
+
+def _html(text) -> str:
+    return escape(str(text or "")).replace("\n", "<br>")
+
+
+def _choose(table, keys: list):
+    """Select the row of the first key (an open request / delay first), so its detail shows at once."""
+    table.clearSelection()
+    for row in range(table.rowCount()):
+        if keys and key_at(table, row) == keys[0]:
+            table.selectRow(row)
+            return
 
 PRIORITY_TONE = {"LOW": "muted", "NORMAL": "muted", "HIGH": "warning", "CRITICAL": "danger"}
 
@@ -713,6 +738,7 @@ class TaskDialog(QDialog):
         super().__init__(parent)
         self.ctx, self.task_id = ctx, task_id
         self.changed = False
+        self.t: dict = {}
         self.setMinimumSize(860, 660)
         self.resize(980, 760)
         lay = QVBoxLayout(self)
@@ -772,16 +798,34 @@ class TaskDialog(QDialog):
         dw = QWidget()
         dl = QVBoxLayout(dw)
         dl.addWidget(label("Gecikme kayıtları", muted=True))
-        dl.addWidget(self.delays, 3)
-        dl.addWidget(label("Bekleme ve askı dönemleri", muted=True))
-        dl.addWidget(self.holds, 2)
-        self.tabs.addTab(dw, "Gecikme ve bekleme")
+        self.delays.setMinimumHeight(100)                # a row stays visible above the detail
+        self.delays.setMaximumHeight(190)
+        self.holds.setMinimumHeight(80)
+        self.holds.setMaximumHeight(170)
+        dl.addWidget(self.delays, 1)
+        self.delay_detail = _detail_box()               # the chosen record in full: the table cuts long texts
+        dl.addWidget(self.delay_detail)
+        self.delays.itemSelectionChanged.connect(self._show_delay)
+        self.holds_lbl = label("Bekleme ve askı dönemleri", muted=True)
+        dl.addWidget(self.holds_lbl)
+        dl.addWidget(self.holds, 1)
+        dl.addStretch(1)
+        dscroll = QScrollArea()                          # a short window: the tab scrolls, nothing overlaps
+        dscroll.setWidgetResizable(True)
+        dscroll.setFrameShape(QFrame.Shape.NoFrame)
+        dscroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        dscroll.setWidget(dw)
+        self.tabs.addTab(dscroll, "Gecikme ve bekleme")
         # requests
         rw = QWidget()
         rl = QVBoxLayout(rw)
         self.reqs = make_table(["Zaman", "Talep", "Değer", "Gerekçe", "İsteyen", "Durum", "Karar"], stretch=[3],
                                keep=[0])
+        self.reqs.setMinimumHeight(100)
         rl.addWidget(self.reqs, 1)
+        self.req_detail = _detail_box()                 # the chosen request in full: the reason is not cut
+        rl.addWidget(self.req_detail)
+        self.reqs.itemSelectionChanged.connect(self._show_req)
         rrow = QHBoxLayout()
         self.r_ok = button("Onayla", "check", variant="primary")
         self.r_ok.clicked.connect(lambda: self.decide(True))
@@ -874,17 +918,23 @@ class TaskDialog(QDialog):
                                 Cell("kayıtlı" if x["stage"] in ("START", "TARGET") else "çözüldü" if
                                      x["resolved_at"] else "açık", "muted" if x["resolved_at"] else "warning")]
                                 for x in t["delays"]], [x["id"] for x in t["delays"]])
+        _choose(self.delays, [x["id"] for x in t["delays"] if not x["resolved_at"]] or [x["id"] for x in t["delays"]])
+        self._show_delay()
         set_rows(self.holds, [[Cell(fmt.stamp(h["started_at"]), num=h["started_at"].timestamp(), align="left"),
                                h["label"], h["reason"], h["party"],
                                fmt.stamp(h["ended_at"]) or Cell("sürüyor", "warning"), h["days"]]
                               for h in t["holds"]], [h["id"] for h in t["holds"]])
+        self.holds_lbl.setVisible(bool(t["holds"]))
+        self.holds.setVisible(bool(t["holds"]))
         self.tabs.setTabText(2, f"Gecikme ve bekleme ({len(t['delays']) + len(t['holds'])})")
         set_rows(self.reqs, [[Cell(fmt.stamp(r["ts"]), num=r["ts"].timestamp(), align="left"), r["label"],
-                              r["shown"], r["reason"], r["username"],
+                              r["shown"], r["reason"], r.get("requester") or r["username"],
                               Cell({"OPEN": "karar bekliyor", "APPROVED": "onaylandı", "REJECTED": "reddedildi"}[
                                   r["status"]], {"OPEN": "warning", "APPROVED": "success"}.get(r["status"], "muted")),
-                              " · ".join(y for y in (r["decided_by"], r["decision_note"]) if y)]
+                              " · ".join(y for y in (r.get("decider") or r["decided_by"], r["decision_note"]) if y)]
                              for r in t["requests"]], [r["id"] for r in t["requests"]])
+        _choose(self.reqs, [r["id"] for r in t["requests"] if r["status"] == "OPEN"] or [r["id"] for r in t["requests"]])
+        self._show_req()
         open_reqs = [r for r in t["requests"] if r["status"] == "OPEN"]
         self.tabs.setTabText(3, f"Talepler ({len(open_reqs)} açık)" if open_reqs else f"Talepler ({len(t['requests'])})")
         for b in (self.r_ok, self.r_no):
@@ -1093,6 +1143,41 @@ class TaskDialog(QDialog):
             self.changed = True
             self.ctx.data_changed.emit()
             self.reload()
+
+    def _show_req(self):
+        r = next((x for x in self.t.get("requests", []) if x["id"] == selected_key(self.reqs)), None)
+        self.req_detail.setVisible(r is not None)
+        if r is None:
+            return
+        state = {"OPEN": "karar bekliyor", "APPROVED": "onaylandı", "REJECTED": "reddedildi"}[r["status"]]
+        head = f"<b>{escape(tr_(r['label']))}</b>"
+        if r["shown"] and r["shown"] != "—":
+            head += f" · {tr_('İstenen')}: <b>{escape(str(r['shown']))}</b>"
+        lines = [head + f" · {escape(r.get('requester') or r['username'])} · {fmt.stamp(r['ts'])} · {tr_(state)}",
+                 f"<span style='color:{T.c['muted']}'>{tr_('Gerekçe')}:</span> {_html(r['reason'])}"]
+        if r["status"] != "OPEN":
+            lines.append(f"<span style='color:{T.c['muted']}'>{tr_('Karar')}:</span> "
+                         f"{escape(r.get('decider') or r['decided_by'] or '')} · {fmt.stamp(r['decided_at'])}"
+                         + (f" — {_html(r['decision_note'])}" if r["decision_note"] else ""))
+        self.req_detail.setText("<br>".join(lines))
+
+    def _show_delay(self):
+        x = next((d for d in self.t.get("delays", []) if d["id"] == selected_key(self.delays)), None)
+        self.delay_detail.setVisible(x is not None)
+        if x is None:
+            return
+        m = lambda k: f"<span style='color:{T.c['muted']}'>{tr_(k)}:</span> "
+        lines = [(f"<b>{escape(tr_(x['stage_label']))} · {escape(x['reason'])} {escape(tr_(x['reason_label']))}</b> · "
+                 f"{fmt.stamp(x['ts'])}")]
+        if x["note"]:
+            lines.append(m("Açıklama") + _html(x["note"]))
+        src = " · ".join(y for y in (tr_(x["source_kind_label"]) if x["source_kind_label"] else "", x["source"]) if y)
+        if src:
+            lines.append(m("Kaynak") + escape(src))
+        act = " · ".join(y for y in (x["action"], x["action_owner"]) if y)
+        if act:
+            lines.append(m("Aksiyon") + escape(act) + (f" · {tr_('takip')} {fmt.day(x['follow_up'])}" if x["follow_up"] else ""))
+        self.delay_detail.setText("<br>".join(lines))
 
     def decide(self, approve: bool):
         rid = selected_key(self.reqs)

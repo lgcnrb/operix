@@ -507,3 +507,8 @@ a.li:hover { background: var(--surface2); }
 .rmx-c.primary { background: var(--primary-soft); color: var(--primary); } .rmx-c.success { background: var(--success-soft); color: var(--success); }
 .rmx-c.sel { outline: 2px solid var(--text); } .rmx-c b { font-size: 14px; }
 
+/* Panelim: the to-do list in two columns on a wide screen, group titles, a reason in full */
+.todo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); column-gap: 18px; }
+.list-head { font-size: 11px; font-weight: 700; letter-spacing: .5px; color: var(--muted); padding: 6px 0 0; }
+.li .quote { margin-top: 4px; padding-left: 8px; border-left: 3px solid var(--border2, var(--border)); font-size: 13px; white-space: pre-wrap; }
+.row.atop { align-items: flex-start; }

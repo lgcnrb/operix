@@ -290,9 +290,10 @@ yapılacak sırayla), **Bildirimlerim**, bu haftaki iş yoğunluğu ve işlerin 
 
 ### Yöneticinin Panelim'i
 
-Kendine ait işi olmayan yönetici boş kartlar görmez: **Kararımı bekleyenler** (plan onayı, kapanış onayı, talepler)
-ve **Bildirimlerim** öne çıkar; altta **Atadığım işler** — kime ne verdiniz, kişi işi **gördü mü** (*Henüz
-görmedi* / *Gördü · 2 saat önce*), ne kadar süresi kaldı.
+Kendine ait işi olmayan yönetici boş kartlar görmez: solda **Kararımı bekleyenler** öne çıkar — *Plan onayı*,
+*Kapanış onayı* ve *Talepler* başlıklarıyla gruplu; talepte isteyen kişi, istenen değer ve **gerekçenin tamamı**
+görünür. Sağda **Bildirimlerim** ve **Atadığım işler** — kime ne verdiniz, kişi işi **gördü mü** (*Henüz görmedi*
+/ *Gördü · 2 saat önce*), ne kadar süresi kaldı. Geniş ekranda *Yapmanız gerekenler* iki sütunda durur.
 
 ![Birim yöneticisinin Panelim'i](guide/tr/03_home_manager.png)
 
@@ -461,7 +462,7 @@ görünür.
 |---|---|
 | **Plan onayı** (personelin önerisi) | İnceleyin, gerekirse düzenleyin; **Planı onayla** ya da **Reddet** (nedeniyle). |
 | **Kapanış onayı** | Sonucu, notları, dosyaları kontrol edin; **Onayla** ya da **Geri gönder** (nedeniyle). |
-| **Talep** | İş kartının **Talepler** sekmesinde onaylayın ya da gerekçesini yazarak reddedin. |
+| **Talep** | İş kartının **Talepler** sekmesinde onaylayın ya da gerekçesini yazarak reddedin. Seçtiğiniz talebin gerekçesi tablonun altında tam görünür. |
 
 ![Onay bekleyen iş](guide/tr/16_task_card_approve.png)
 

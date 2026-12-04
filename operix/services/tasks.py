@@ -224,6 +224,7 @@ class View:
         self.soon = due_soon_days(s)
         self.cal = workdays.from_settings(s)
         self.users, self.depts = _names(s)
+        self.logins = {n: (f or n) for n, f in s.execute(select(User.username, User.full_name))}   # login → name
         rec = list(s.execute(select(TaskDelay.task_id, TaskDelay.due_at_record, TaskDelay.stage)))
         # missed deadlines with a reason; missed follow-up targets with a reason
         self.recorded: set[tuple[int, date | None]] = {(a, b) for a, b, st in rec if st in DEADLINE_STAGES}
@@ -231,11 +232,11 @@ class View:
         self.delayed: set[int] = {tid for tid, _d in self.recorded}
 
     @classmethod
-    def plain(cls, on: date | None = None, soon: int = None, cal=None):
+    def plain(cls, on: date | None = None, soon: int | None = None, cal=None):
         """Without a database (tests, one-off checks)."""
         v = cls.__new__(cls)
         v.on, v.soon, v.cal = on or today(), DUE_SOON_DAYS if soon is None else soon, cal or workdays.DEFAULT
-        v.users, v.depts, v.recorded, v.delayed = {}, {}, set(), set()
+        v.users, v.depts, v.recorded, v.delayed, v.logins = {}, {}, set(), set(), {}
         return v
 
 
@@ -502,7 +503,8 @@ def _request_dict(r: TaskRequest, v: View) -> dict:
     return {"id": r.id, "task_id": r.task_id, "kind": r.kind, "label": REQUEST_LABELS.get(r.kind, r.kind),
             "ts": r.ts, "username": r.username, "value": r.value, "shown": shown, "reason": r.reason,
             "status": r.status, "decided_by": r.decided_by, "decided_at": r.decided_at,
-            "decision_note": r.decision_note}
+            "decision_note": r.decision_note, "requester": v.logins.get(r.username, r.username),
+            "decider": v.logins.get(r.decided_by, r.decided_by) if r.decided_by else ""}
 
 
 def actions(u: User, t: Task) -> dict:
