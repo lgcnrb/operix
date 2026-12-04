@@ -467,6 +467,12 @@ class _Handler(BaseHTTPRequestHandler):
             if method != "GET" or name not in web_pages.EXPORT_NAMES:
                 raise WebError("Bulunamadı", 404)
             fname, data = self._read(u, lambda s: web_pages.export_file(s, name, q, u))
+            if fname.endswith(".html"):                   # a report preview: shown, printed by the browser
+                self._headers(200, "text/html; charset=utf-8", len(data), {"Cache-Control": "no-store"},
+                              csp="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; "
+                                  "frame-ancestors 'none'; base-uri 'none'")
+                self.wfile.write(data)
+                return
             ctype = {"csv": "text/csv; charset=utf-8", "pdf": "application/pdf"}.get(
                 fname.rsplit(".", 1)[-1], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
             self._headers(200, ctype, len(data),

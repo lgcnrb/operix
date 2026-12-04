@@ -83,8 +83,8 @@ def main():
         parts = [p.strip().rstrip("…").strip() for p in txt.split(" · ")]
         return len(parts) > 1 and all(not TR.search(p) or any(d.startswith(p) for d in data) for p in parts)
 
-    def scan(root, where):
-        texts = []
+    def scan(root, where, extra=()):
+        texts = list(extra)
         for w in root.findChildren(QLabel):
             texts.append(w.text())
         for w in root.findChildren(QAbstractButton):
@@ -123,6 +123,16 @@ def main():
                 seg.set_current(key)
                 app.processEvents()
                 scan(page, f"{item[0]}:{key}")
+        if item[0] == "reports":                                       # every report of the list, and its print
+            from operix.services.reports import REPORTS
+            from operix.ui.pages.reports import PreviewDialog
+            for key, _title in REPORTS:
+                page.select(key)
+                app.processEvents()
+                scan(page, f"reports:{key}")
+                pv = PreviewDialog(w.ctx, page.rep, w)
+                scan(pv, f"reports:{key}:preview", pv.doc.toPlainText().splitlines())
+                pv.close()
     scan(w, "main")
     from operix.ui.task_dialogs import AskDialog, TaskDialog, TaskFormDialog
     for dlg, where in ((TaskFormDialog(w.ctx), "task form"), (TaskDialog(w.ctx, tid), "task card"),

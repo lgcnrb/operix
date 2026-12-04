@@ -251,6 +251,13 @@ def test_dashboard_calendar_reports_and_exports(web):
     assert {g["key"] for g in rep["rows"]} == {"Bakım", "Üretim"} and rep["heads"][0]["t"] == "Birim"
     for key in ("machine", "delays", "pareto", "quality"):                      # the same engine as the desktop
         assert admin.req(f"/api/r/report?key={key}")[0] == 200
+    assert [s_[0] for s_ in rep["sections"]] == ["Gruplara göre", "Süre ve gecikme", "Süreç ve kalite"]
+    assert len(rep["tiles"]) == 4 and rep["about"]
+    assert admin.req("/api/r/report?key=owner&period=decade")[0] == 400
+    st, doc, hdr = admin.req("/api/x/report?fmt=html&key=delays&period=year", raw=True)   # the preview: shown
+    assert st == 200 and hdr["Content-Type"].startswith("text/html") and "attachment" not in hdr.get("Content-Disposition", "")
+    assert "script-src 'self'" in hdr["Content-Security-Policy"] and b"Bu y" in doc and b"/print.js" in doc
+    assert ali.req("/api/x/report?fmt=html&key=delays", raw=True)[0] in (400, 403)          # staff: no reports
     late = admin.req("/api/r/report?key=delays")[1]
     assert [r["task"] for r in late["rows"]] == [ids["bakim"]] and late["rows"][0]["cells"][9]["t"] == "neden girilmedi"
     d2 = admin.req("/api/r/dashboard?period=year&group_by=machine")[1]

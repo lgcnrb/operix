@@ -18,6 +18,26 @@ REPORTS = [("department", "Birim"), ("place", "Hat / bölge"), ("machine", "Maki
            ("pareto", "Gecikme nedenleri"), ("slips", "Geç başlama ve hedefler"), ("flow", "Akış ve darboğaz"), ("closing", "Kapanış kalitesi"),
            ("quality", "Veri kalitesi")]
 GROUPS = ("department", "place", "machine", "owner", "category")
+# the list on the reports page: sections of reports, each with one sentence of what it answers
+SECTIONS = [("Gruplara göre", ["department", "place", "machine", "owner", "category"]),
+            ("Süre ve gecikme", ["variance", "delays", "pareto", "slips"]),
+            ("Süreç ve kalite", ["flow", "closing", "quality"])]
+ABOUT = {
+    "department": "Birimlere göre iş sayıları, tamamlanma, ilk termin başarısı ve gecikme",
+    "place": "Hat / bölgelere göre iş sayıları ve süreler",
+    "machine": "Makine ve ekipmanlara göre iş yükü ve gecikme",
+    "owner": "Personele göre iş yükü (performans puanı değildir)",
+    "category": "İş kategorilerine göre dağılım ve süreler",
+    "variance": "Biten işlerde planlanan ve gerçekleşen süre farkı",
+    "delays": "Geciken işler: neden, kaynak, aksiyon ve takip",
+    "pareto": "En sık gecikme nedenleri, kümülatif yüzdeyle",
+    "slips": "Geç başlayan işler ve kaçan takip hedefleri",
+    "flow": "Durumlara göre haftalık akış ve aşamalarda bekleme",
+    "closing": "Kapanış onayı, geri gönderme ve yeniden açma",
+    "quality": "Eksik ya da çelişkili kayıtlar ve ne yapılmalı",
+}
+PERIODS = [("all", "Tüm zamanlar"), ("month", "Bu ay"), ("prev_month", "Geçen ay"), ("quarter", "Son 3 ay"),
+           ("year", "Bu yıl")]
 FORMULA_VERSION = "1.0"           # raise when a definition of a figure changes (saved versions keep theirs)
 
 
@@ -43,15 +63,49 @@ def kpis(rows: list[dict], sm: dict) -> dict:
             "on_time_rate": sm["on_time_rate"], "late_days": late, "overdue": sm["overdue"], "avg_variance": var}
 
 
-def build(s: Session, who: dict, key: str) -> dict:
+def _span(r: dict):
+    """The days a task lived: from its first date (created, planned or started) to its end (today while open)."""
+    from datetime import date as _date
+    starts = [d for d in (r["created_at"].date() if r["created_at"] else None, r["plan_start"], r["actual_start"]) if d]
+    if r["status"] in (tasks.DONE, tasks.WAITING) and r["actual_end"]:
+        end = r["actual_end"]
+    elif r["status"] == tasks.CANCELLED and r["updated_at"]:
+        end = r["updated_at"].date()
+    else:
+        end = _date.max                                # still open: lives on
+    return (min(starts) if starts else end), end
+
+
+def in_period(r: dict, start, end) -> bool:
+    """A task belongs to the period when it was alive in it: opened, worked on or finished between the two dates."""
+    a, b = _span(r)
+    return a <= end and b >= start
+
+
+def build(s: Session, who: dict, key: str, period: str = "all", department_id: int | None = None) -> dict:
+    """One report for the tasks the user sees — of one unit and one period if asked (the meta says which)."""
     if key not in dict(REPORTS):
         raise tasks.TaskError("Bilinmeyen rapor")
-    rows = tasks.list_tasks(s, who, view="all", limit=10 ** 9)
+    if period not in dict(PERIODS):
+        raise tasks.TaskError("Bilinmeyen dönem")
+    rows = tasks.list_tasks(s, who, view="all", limit=10 ** 9, department_id=department_id)
+    meta_range = ""
+    if period != "all":
+        from .analytics import period_range
+        a, b = period_range(period, tasks.today())[:2]
+        rows = [r for r in rows if in_period(r, a, b)]
+        meta_range = f"{a:%d.%m.%Y} – {b:%d.%m.%Y}"
     sm = tasks.summary(s, who, rows=rows)
     from datetime import datetime as _dt
-    out = {"key": key, "title": dict(REPORTS)[key], "kpis": kpis(rows, sm),
+    dept = ""
+    if department_id:
+        from ..models import Department
+        d = s.get(Department, department_id)
+        dept = d.name if d else ""
+    out = {"key": key, "title": dict(REPORTS)[key], "about": ABOUT[key], "kpis": kpis(rows, sm),
            "meta": {"generated_at": _dt.now().strftime("%d.%m.%Y %H:%M"), "formula_version": FORMULA_VERSION,
-                    "tasks": len(rows), "days": "iş günü"}}
+                    "tasks": len(rows), "days": "iş günü", "period": period, "period_label": dict(PERIODS)[period],
+                    "range": meta_range, "department_id": department_id, "department": dept}}
     if key in GROUPS:
         out.update(_groups(s, who, key, rows))
     elif key == "variance":
@@ -369,6 +423,39 @@ def _quality(s, who, rows) -> dict:
             "note": f"{q['checked']} iş denetlendi, {q['with_issue']} işte en az bir bulgu var. Eksiksizlik = dolu "
                     f"zorunlu alanlar ÷ uygulanabilir zorunlu alanlar ({fmt.pct(q['completeness'])}); geçerlilik = "
                     f"bulgusuz işler ÷ denetlenen işler ({fmt.pct(q['validity'])}). Satıra çift tıklayınca iş açılır."}
+
+
+def scope(rep: dict) -> str:
+    """Which tasks the report covers: the period and the unit ("" = all the tasks the user sees)."""
+    m = rep.get("meta", {})
+    parts = []
+    if m.get("period", "all") != "all":
+        parts.append(f"{m.get('period_label', '')} ({m.get('range', '')})")
+    if m.get("department"):
+        parts.append(f"Birim: {m['department']}")
+    return " · ".join(parts)
+
+
+def kpi_tiles(rep: dict) -> list[dict]:
+    """The four figures above a report (desktop page and printed document): label, value, explanation, the tile's
+    colour and the explanation's colour (red / green only where the figure says something is wrong / fine)."""
+    k = rep["kpis"]
+    tile = lambda label, value, sub, tone, sub_tone="muted": {"label": label, "value": value, "sub": sub, "tone": tone,
+                                                              "sub_tone": sub_tone}
+    if rep["key"] == "quality":
+        q = rep["quality"]
+        bad = "danger" if q["with_issue"] else "success"
+        return [tile("Eksiksizlik", fmt.pct(q["completeness"]), "dolu zorunlu alanlar", "success"),
+                tile("Geçerlilik", fmt.pct(q["validity"]), "bulgusuz işler", "primary"),
+                tile("Bulgulu iş", fmt.num(q["with_issue"]), f"{q['checked']} iş denetlendi", "danger", bad),
+                tile("Bulgu", fmt.num(sum(q["by_rule"].values())), "bir işte birden çok olabilir", "warning")]
+    var = k["avg_variance"]
+    return [tile("Tamamlanma oranı", fmt.pct(k["completion_rate"]), f"{k['done']} / {k['done_open']} iş bitti", "success"),
+            tile("İlk termin başarısı", fmt.pct(k["on_time_rate"]), "ilk terminde ya da önce biten", "primary"),
+            tile("Toplam gecikme", f"{fmt.num(k['late_days'])} iş günü", f"{k['overdue']} iş şu an gecikmede", "danger",
+                 "danger" if k["overdue"] else "muted"),
+            tile("Ortalama sapma", "—" if var is None else f"{var:+.1f} iş günü".replace(".", ","),
+                 "gerçek − plan (biten işler)" if var is not None else "biten ve planı olan iş yok", "warning")]
 
 
 def excel_rows(rep: dict) -> tuple[list[str], list[list]]:

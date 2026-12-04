@@ -268,6 +268,9 @@ def _facts(rep: dict) -> str:
     m = rep.get("meta", {})
     parts = [f"Oluşturulma: {m.get('generated_at', '')}", f"Formül sürümü: {m.get('formula_version', '')}",
              "Süreler: iş günü", f"Satır: {len(rep.get('rows', []))}", f"Kapsamdaki iş: {m.get('tasks', '')}"]
+    from .reports import scope
+    if scope(rep):
+        parts.insert(0, f"Kapsam: {scope(rep)}")
     saved = rep.get("saved")
     if saved:
         parts.insert(0, f"Kayıtlı sürüm #{saved['id']} ({saved.get('username', '')})")

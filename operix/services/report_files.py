@@ -31,8 +31,11 @@ class ReportFileError(DomainError):
 
 def _meta_lines(rep: dict) -> list[str]:
     m = rep.get("meta", {})
-    return [f"Oluşturulma: {m.get('generated_at', '')}", f"Formül sürümü: {m.get('formula_version', '')}",
-            "Süreler: iş günü", f"Satır: {len(rep.get('rows', []))} · kapsamdaki iş: {m.get('tasks', '')}"]
+    lines = [f"Oluşturulma: {m.get('generated_at', '')}", f"Formül sürümü: {m.get('formula_version', '')}",
+             "Süreler: iş günü", f"Satır: {len(rep.get('rows', []))} · kapsamdaki iş: {m.get('tasks', '')}"]
+    if reports.scope(rep):
+        lines.insert(0, f"Kapsam: {reports.scope(rep)}")
+    return lines
 
 
 def _safe(v):
@@ -209,6 +212,73 @@ def pdf_bytes(rep: dict) -> bytes:
 
 
 # ---------------------------------------------------------------- saved versions
+# ---------------------------------------------------------------- printable document (preview / print)
+_INK = {"success": "#107C10", "warning": "#8A5A00", "danger": "#C42B1C", "primary": "#005FB8", "muted": "#616161"}
+_DOC_CSS = """
+body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 8pt; color: #1A1A1A; margin: 0; }
+p.h1 { font-size: 16pt; font-weight: bold; margin: 0 0 2px 0; } .about { color: #555; margin: 0 0 6px 0; }
+.meta { color: #555; font-size: 8pt; margin-bottom: 10px; }
+table.kpi { margin-bottom: 12px; } table.kpi td { border: 1px solid #D6D6D6; padding: 6px 12px; }
+.kl { color: #555; font-size: 8pt; } .kv { font-size: 13pt; font-weight: bold; } .ks { color: #777; font-size: 7.5pt; }
+table.data { border-collapse: collapse; border-color: #CCCCCC; }
+table.data th { background: #E8EEF5; text-align: left; font-size: 7pt; }
+table.data td { vertical-align: top; font-size: 7pt; } td.nw { white-space: nowrap; }
+td.n, th.n { text-align: right; }
+.note { color: #555; font-size: 8pt; margin-top: 10px; }
+.bar { position: sticky; top: 0; background: #F3F3F3; border-bottom: 1px solid #D6D6D6; padding: 8px 16px; }
+.bar button { font: inherit; padding: 6px 14px; border: 1px solid #005FB8; background: #005FB8; color: #FFF; border-radius: 4px; cursor: pointer; }
+.page { padding: 16px; }
+@media print { .bar { display: none; } .page { padding: 0; } @page { size: A4 landscape; margin: 12mm; } }
+"""
+
+
+def html_doc(rep: dict, t=lambda x: x, web: bool = False) -> str:
+    """The report as one printable HTML document — the preview on the desktop (paged A4 landscape) and on the web
+    (the browser's print, also to PDF): title, what it answers, scope, the four figures, the table, the note.
+    t translates the fixed texts (the UI language); the data stays as it is."""
+    from html import escape as e
+    m = rep.get("meta", {})
+    facts = [f"{t('Oluşturulma')}: {m.get('generated_at', '')}", f"{t('Formül sürümü')}: {m.get('formula_version', '')}",
+             t("Süreler: iş günü"), f"{t('Satır')}: {len(rep.get('rows', []))}"]
+    if reports.scope(rep):
+        facts.insert(0, f"{t('Kapsam')}: {reports.scope(rep)}")
+    saved = rep.get("saved")
+    if saved:
+        facts.insert(0, f"{t('Kayıtlı sürüm')} #{saved['id']} ({saved.get('username', '')})")
+    tiles = "".join(
+        f"<td><div class='kl'>{e(t(x['label']))}</div><div class='kv' style='color:{_INK.get(x['tone'], '#1A1A1A')}'>"
+        f"{e(t(x['value']))}</div><div class='ks'>{e(t(x['sub']))}</div></td>" for x in reports.kpi_tiles(rep)) \
+        if rep.get("kpis") else ""
+    heads = rep["heads"]
+    wide = {"İş tanımı": 150, "Ne yapılmalı": 150, "Ayrıntı": 120}      # points: the long texts get room
+    def th(h: dict) -> str:
+        attrs = (' class="n"' if h["n"] else "") + (f' width="{wide[h["t"]]}"' if h["t"] in wide else "")
+        return f"<th{attrs}>{e(t(h['t']))}</th>"
+    head = "".join(th(h) for h in heads)
+    body = []
+    for r in rep["rows"]:
+        tds = []
+        for h, c in zip(heads, r["cells"]):
+            style = f" style='color:{_INK[c['tone']]}'" if c.get("tone") in _INK else ""
+            txt = e(t(c["t"]))
+            cls = " ".join(x for x in ("n" if h["n"] else "", "nw" if len(c["t"]) <= 12 else "") if x)
+            attrs = (f' class="{cls}"' if cls else "") + style
+            tds.append(f"<td{attrs}>{'<b>' + txt + '</b>' if c.get('bold') else txt}</td>")
+        body.append("<tr>" + "".join(tds) + "</tr>")
+    if not body:
+        body.append(f"<tr><td colspan='{len(heads)}'>{e(t('Kayıt yok'))}</td></tr>")
+    bar = (f"<div class='bar'><button id='print' type='button'>{e(t('Yazdır / PDF olarak kaydet'))}</button></div>"
+           "<script src='/print.js'></script>") if web else ""
+    return (f"<!DOCTYPE html><html lang='tr'><head><meta charset='utf-8'><title>{e(t(rep['title']))}</title>"
+            f"<style>{_DOC_CSS}</style></head><body>{bar}<div class='page'>"
+            f"<p class='h1'>{e(t(rep['title']))}</p>"
+            + (f"<p class='about'>{e(t(rep['about']))}</p>" if rep.get("about") else "")
+            + f"<div class='meta'>{e(' · '.join(facts))}</div>"
+            + (f"<table class='kpi' cellspacing='6' cellpadding='0'><tr>{tiles}</tr></table>" if tiles else "")
+            + f"<table class='data' width='100%' border='1' cellspacing='0' cellpadding='4'><thead><tr>{head}</tr></thead><tbody>{''.join(body)}</tbody></table>"
+            + f"<p class='note'>{e(t(rep.get('note', '')))}</p></div></body></html>")
+
+
 def _jsonable(o):
     if isinstance(o, (date, datetime)):
         return o.isoformat()
@@ -216,19 +286,20 @@ def _jsonable(o):
 
 
 @authz.needs("reports", ReportFileError)
-def save_version(s: Session, who: dict, key: str) -> int:
+def save_version(s: Session, who: dict, key: str, period: str = "all", department_id: int | None = None) -> int:
     from ..db import DATA_REV, get_setting
     u = tasks.actor(s, who)
     if not can(u.role, "reports"):
         raise ReportFileError("Rapor yetkiniz yok")
-    rep = reports.build(s, who, key)
-    snap = ReportSnapshot(username=u.username, key=key, title=rep["title"][:80],
+    rep = reports.build(s, who, key, period, department_id)
+    title = rep["title"] + (f" · {reports.scope(rep)}" if reports.scope(rep) else "")   # the scope stays visible
+    snap = ReportSnapshot(username=u.username, key=key, title=title[:80],
                           formula_version=reports.FORMULA_VERSION, data_version=str(get_setting(s, DATA_REV, "0")),
                           rows=len(rep["rows"]), content=json.dumps(rep, default=_jsonable, ensure_ascii=False))
     s.add(snap)
     s.flush()
     from . import auth
-    auth.audit(s, u.username, "REPORT_SAVE", f"{rep['title']} · sürüm #{snap.id} · {snap.rows} satır")
+    auth.audit(s, u.username, "REPORT_SAVE", f"{title} · sürüm #{snap.id} · {snap.rows} satır")
     return snap.id
 
 

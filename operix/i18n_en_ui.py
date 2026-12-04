@@ -3,7 +3,47 @@
 # SPDX-License-Identifier: MIT
 """English dictionary — user-interface texts (see i18n_en.py for the format)."""
 
-DATA = r"""İstenen || Requested
+DATA = r"""Geciken işler: neden, kaynak, aksiyon ve takip || Overdue tasks: reason, source, action and follow-up
+Süreler: iş günü || Durations: work days
+Gruplara göre || By group
+Süre ve gecikme || Time and delay
+Süreç ve kalite || Process and quality
+Birimlere göre iş sayıları, tamamlanma, ilk termin başarısı ve gecikme || Tasks per unit: counts, completion, first-deadline success and delay
+Hat / bölgelere göre iş sayıları ve süreler || Tasks and durations per line / area
+Makine ve ekipmanlara göre iş yükü ve gecikme || Workload and delay per machine and equipment
+Personele göre iş yükü (performans puanı değildir) || Workload per person (not a performance score)
+İş kategorilerine göre dağılım ve süreler || Distribution and durations per task category
+Biten işlerde planlanan ve gerçekleşen süre farkı || Planned versus actual duration of finished tasks
+En sık gecikme nedenleri, kümülatif yüzdeyle || The most frequent delay reasons, with the cumulative share
+Geç başlayan işler ve kaçan takip hedefleri || Late starts and missed follow-up targets
+Durumlara göre haftalık akış ve aşamalarda bekleme || Weekly flow by state and waiting time per stage
+Kapanış onayı, geri gönderme ve yeniden açma || Closing approval, returns and reopening
+Eksik ya da çelişkili kayıtlar ve ne yapılmalı || Missing or conflicting records and what to do
+Tüm zamanlar || All time
+Ön izleme || Preview
+Dışa aktar || Export
+Raporun yazdırılacak hâli: yazdırın ya da PDF kaydedin || The report as it will be printed: print it or save it as PDF
+Dönem: o tarihlerde açılan, üzerinde çalışılan ya da biten işler || Period: the tasks opened, worked on or finished between those dates
+Yazdır || Print
+PDF olarak kaydet || Save as PDF
+Sayfaya sığdır || Fit to page
+Uzaklaştır || Zoom out
+Yakınlaştır || Zoom in
+{} sayfa · A4 yatay || {} pages · A4 landscape
+Rapor yazıcıya gönderildi || The report was sent to the printer
+Geçerlilik || Validity
+Bulgulu iş || Tasks with a finding
+dolu zorunlu alanlar || required fields filled
+bulgusuz işler || tasks without a finding
+{} iş denetlendi || {} tasks checked
+bir işte birden çok olabilir || a task can have several
+Kapsam || Scope
+Formül sürümü || Formula version
+Kayıtlı sürüm || Saved version
+Yazdır / PDF olarak kaydet || Print / save as PDF
+Bilinmeyen dönem || Unknown period
+{} olarak kaydet || Save as {}
+İstenen || Requested
 takip || follow-up
 Gerçek || Actual
 sorumlu yok || no owner

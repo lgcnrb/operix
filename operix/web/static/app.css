@@ -512,3 +512,15 @@ a.li:hover { background: var(--surface2); }
 .list-head { font-size: 11px; font-weight: 700; letter-spacing: .5px; color: var(--muted); padding: 6px 0 0; }
 .li .quote { margin-top: 4px; padding-left: 8px; border-left: 3px solid var(--border2, var(--border)); font-size: 13px; white-space: pre-wrap; }
 .row.atop { align-items: flex-start; }
+/* reports: the list of reports on the left, the chosen one on the right; the export menu */
+.rep-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px; align-items: start; }
+.rep-nav { display: flex; flex-direction: column; gap: 2px; }
+.rep-sec { font-size: 10px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); padding: 10px 10px 4px; }
+.rep-item { color: var(--text); text-decoration: none; padding: 7px 10px; border-radius: 6px; font-size: 13px; }
+.rep-item:hover { background: var(--surface2); } .rep-item.on { background: var(--primary-soft); font-weight: 600; }
+.rep-pick { display: none; }
+.rep-title { margin: 0; font-size: 18px; } .rep-head { align-items: flex-start; }
+.dd { position: relative; } .dd > summary { list-style: none; } .dd > summary::-webkit-details-marker { display: none; }
+.dd-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 170px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.18); display: flex; flex-direction: column; }
+.dd-menu a { color: var(--text); text-decoration: none; padding: 8px 10px; border-radius: 6px; } .dd-menu a:hover { background: var(--surface2); }
+@media (max-width: 900px) { .rep-layout { grid-template-columns: 1fr; } .rep-nav { display: none; } .rep-pick { display: block; width: 100%; } }

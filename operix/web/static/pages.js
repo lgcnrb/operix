@@ -115,6 +115,8 @@ Object.assign(L, {
   fDue: "Termin", fApproval: "Kapanış", approvalMine: "Tamamlanınca onayıma gelsin", fReason: "Neden",
   reasonPh: "Termin değiştiyse nedeni (ilk termin geçmişte kalır)", sendForApproval: "Onaya gönder",
   proposeHint: "Planınız birim yöneticisinin onayına gider; onaylanınca termin ilk termin olarak sabitlenir. İş bitince kapanışı da onaylanır.",
+  preview: "Ön izleme", previewTip: "Raporun yazdırılacak hâli: yazdırın ya da PDF kaydedin", exportTo: "Dışa aktar",
+  reportsH: "Raporlar", unitW: "Birim",
   planApprovalH: "Plan onayı", closeApprovalH: "Kapanış onayı", requested: "İstenen", finishedLate: "geç bitti",
   iFirstDue: "İlk termin", iDue: "Güncel termin", iRequester: "Açan", iNext: "Sonraki aksiyon", iFollow: "Takip tarihi",
   iApproval: "Kapanış onayı", needed: "gerekli", notNeeded: "gerekmez", unknownW: "bilinmiyor", nRev: "{n} revizyon",
@@ -1153,32 +1155,40 @@ ROUTES.calendar = async root => {
 };
 
 // ================================================================ Reports
+const REP_F = { period: "all", department_id: "" };      // the report filters stay while another report is chosen
 ROUTES.reports = async (root, key = "department") => {
-  const KEYS = [["department", t("rDept")], ["place", t("rPlace")], ["machine", t("rMachine")], ["owner", t("rOwner")], ["category", t("rCat")],
-    ["variance", t("rVar")], ["delays", t("rDelays")], ["pareto", t("rPareto")], ["slips", t("rSlips")], ["flow", t("rFlow")], ["closing", t("rClosing")], ["quality", t("rQuality")]];
-  if (!KEYS.some(([k]) => k === key)) key = "department";
-  header(root, "reports", [linkBtn(t("excel"), "download", "/api/x/report?key=" + key), linkBtn("CSV", "file", "/api/x/report?fmt=csv&key=" + key),
-    linkBtn("PDF", "file", "/api/x/report?fmt=pdf&key=" + key),
-    btn(t("saveVersion"), "archive", "", async () => { try { await act("report_save", { key }); } catch (e) { fail(e); } }, t("saveVersionTip")),
+  const opt = await taskOptions(true);
+  const q = () => `key=${key}&period=${REP_F.period}&department_id=${REP_F.department_id}`;
+  const out = h("details", { class: "dd" }, h("summary", { class: "btn" }, ic("download"), t("exportTo")),
+    h("div", { class: "dd-menu" }, [["xlsx", "Excel (.xlsx)"], ["csv", "CSV (.csv)"], ["pdf", "PDF (.pdf)"]].map(([f, label]) =>
+      h("a", { href: `/api/x/report?fmt=${f}&${q()}`, text: label, onclick: () => { out.open = false; } }))));
+  header(root, "reports", [h("a", { class: "btn primary", href: `/api/x/report?fmt=html&${q()}`, target: "_blank", rel: "noopener", title: t("previewTip") }, ic("eye"), t("preview")),
+    out,
+    btn(t("saveVersion"), "archive", "", async () => { try { await act("report_save", { key, ...REP_F }); } catch (e) { fail(e); } }, t("saveVersionTip")),
     btn(t("versions"), "clock", "", () => versionsDialog())]);
-  const K = [kpi(t("kRate"), "check", "success"), kpi(t("kOnTime"), "clock", "primary"), kpi(t("kLateSum"), "alert", "danger"), kpi(t("kVar"), "activity", "warning")];
-  const box = h("div"), note = h("div", { class: "muted small" }), chart = h("div");
+  const K = [["check", "success"], ["clock", "primary"], ["alert", "danger"], ["activity", "warning"]].map(([i, tone]) => kpi("", i, tone));
+  const box = h("div"), note = h("div", { class: "muted small" }), chart = h("div"), nav = h("nav", { class: "rep-nav" });
+  const navSel = h("select", { class: "rep-pick", onchange: e => go("#/reports/" + e.target.value) });
+  const title = h("h2", { class: "rep-title" }), about = h("div", { class: "muted" });
+  const period = sel([], REP_F.period), dept = sel([["", t("allDepts")], ...opt.departments.map(d => [d.id, d.name])], REP_F.department_id);
+  if (opt.departments.length < 2) dept.hidden = true;     // one unit: nothing to choose
+  for (const [x, k] of [[period, "period"], [dept, "department_id"]]) x.addEventListener("change", () => { REP_F[k] = x.value; go("#/reports/" + key); });
   const chartCard = card(t("rPareto"), t("paretoSub"), [], chart), cfdBox = h("div"), cfdCard = card(t("cfdT"), t("cfdSub"), [], cfdBox);
-  root.append(h("div", { class: "bar" }, seg(KEYS, key, v => go("#/reports/" + v))), h("div", { class: "kpis" }, K), chartCard, cfdCard, card(null, null, null, box, note));
+  root.append(h("div", { class: "rep-layout" }, card(t("reportsH"), null, [], navSel, nav),
+    h("div", { class: "col" }, h("div", { class: "bar rep-head" }, h("div", { class: "grow" }, title, about), period, dept),
+      h("div", { class: "kpis" }, K), chartCard, cfdCard, card(null, null, null, box, note))));
   live(() => load());
   async function load() {
-    const d = await rd("report", { key }), k = d.kpis;
-    if (key === "quality") {
-      const q = d.quality;
-      K[0].set(pct(q.completeness), t("qComplete")); K[1].set(pct(q.validity), t("qValid"));
-      K[2].set(fmt(q.with_issue), fill("qChecked", { n: q.checked }), q.with_issue ? "danger" : "success");
-      K[3].set(fmt(Object.values(q.by_rule).reduce((a, b) => a + b, 0)), t("qFindings"));
-    } else {
-      K[0].set(pct(k.completion_rate), `${k.done} / ${k.done_open}`);
-      K[1].set(pct(k.on_time_rate), t("inFinished"));
-      K[2].set(fill("wd", { n: fmt(k.late_days) }), fill("nowLate", { n: k.overdue }), k.overdue ? "danger" : "");
-      K[3].set(k.avg_variance === null ? "—" : (k.avg_variance > 0 ? "+" : "") + fill("wd", { n: fmt(k.avg_variance) }), k.avg_variance === null ? t("noVar") : t("varSub"));
-    }
+    const d = await rd("report", { key, period: REP_F.period, department_id: REP_F.department_id });
+    if (!period.options.length) { period.replaceChildren(...d.periods.map(([v, l]) => h("option", { value: v, text: tr(l) }))); period.value = REP_F.period; }
+    nav.replaceChildren(...d.sections.flatMap(([sec, items]) => [h("div", { class: "rep-sec", text: tr(sec) }),
+      ...items.map(([k, name, ab]) => h("a", { class: "rep-item" + (k === key ? " on" : ""), href: "#/reports/" + k, title: tr(ab), text: tr(name) }))]));
+    navSel.replaceChildren(...d.sections.map(([sec, items]) => h("optgroup", { label: tr(sec) }, items.map(([k, name]) => h("option", { value: k, text: tr(name) })))));
+    navSel.value = key;
+    title.textContent = tr(d.title);
+    const m = d.meta, scope = [m.period !== "all" ? `${tr(m.period_label)} (${m.range})` : "", m.department ? `${t("unitW")}: ${m.department}` : ""].filter(Boolean).join(" · ");
+    about.textContent = tr(d.about) + (scope ? " · " + scope : "");
+    d.tiles.forEach((x, i) => { K[i].querySelector(".l").textContent = tr(x.label); K[i].set(tr(x.value), tr(x.sub), x.sub_tone === "muted" ? "" : x.sub_tone); });
     chartCard.hidden = key !== "pareto";
     cfdCard.hidden = key !== "flow";
     if (key === "flow") cfdBox.replaceChildren(cfdChart(d.cfd));

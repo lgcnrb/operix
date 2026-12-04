@@ -129,6 +129,9 @@ def shoot(lang: str) -> int:
     page("19_risks", "bakim.mudur", "risks")
     page("20_reports", "yonetim", "reports", {"report": "pareto"})
     page("21_reports_delays", "yonetim", "reports", {"report": "delays"})
+    from operix.ui.pages.reports import PreviewDialog
+    top = window("yonetim")
+    dialog("21_reports_preview", lambda: PreviewDialog(top.ctx, top.pages["reports"].rep, top))
     page("22_departments", "admin", "departments")
     page("23_users", "admin", "users")
     page("24_picklists", "admin", "picklists")

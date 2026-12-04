@@ -549,8 +549,18 @@ under it **what really happened** (up to today while the task runs).
 
 ## 17. Reports
 
-On the **Reports** page you pick a report, a period and filters. Every report shows on screen and can be taken as
-**Excel**, **CSV** or **PDF**; it can also be **saved as a version** and opened later unchanged.
+The reports are listed on the left in three sections: **By group**, **Time and delay**, **Process and quality**.
+Pick one and the right side shows what it answers, four figures, its chart if it has one, and its table.
+
+- **Period and unit:** choose a period (*This month, Last month, Last 3 months, This year, All time*) and a unit at
+  the top right. A period covers the tasks opened, worked on or finished between its dates. The chosen scope is
+  written at the head of the report, in the files and in a saved version.
+- **Preview:** the report as it will be printed opens as A4 landscape pages: title, scope, figures, the table (its
+  header on every page) and the note. **Print** it or **Save as PDF** from there. On the web the preview opens in a
+  new tab; the browser's print window also saves a PDF.
+- **Export:** an Excel, CSV or PDF file.
+- **Save version:** keeps the report as it is now as a version that never changes; open, preview or export it from
+  *Saved versions*.
 
 | Report | What it shows |
 |---|---|
@@ -566,6 +576,8 @@ On the **Reports** page you pick a report, a period and filters. Every report sh
 ![Delay reasons (Pareto)](guide/en/20_reports.png)
 
 ![The Delays report](guide/en/21_reports_delays.png)
+
+![The report preview: as it will be printed](guide/en/21_reports_preview.png)
 
 > **Tip:** The Excel file is a finished report: title, indicators, coloured table, a chart sheet, landscape printing
 > and page numbers are ready. Print it and take it to the meeting.

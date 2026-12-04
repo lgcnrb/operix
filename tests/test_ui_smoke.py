@@ -285,9 +285,22 @@ def test_calendar_reports_departments_and_lists(tmp_path, monkeypatch):
         w.go("reports")
         rep = w.pages["reports"]
         for key in ("department", "owner", "category", "variance"):
-            rep.seg.set_current(key)
+            rep.select(key)
             app.processEvents()
-            assert rep.table.rowCount() > 0, key
+            assert rep.current == key and rep.table.rowCount() > 0 and rep.r_title.text(), key
+        rep.f_period.setCurrentIndex(rep.f_period.findData("year"))           # a period: the scope is shown
+        assert rep.rep["meta"]["period"] == "year" and "Bu yıl" in rep.r_about.text()
+        from operix.ui.pages.reports import PreviewDialog
+        pv = PreviewDialog(w.ctx, rep.rep, w)                              # the printed document, page by page
+        pv.show()
+        app.processEvents()
+        assert pv.view.pageCount() >= 1 and "sayfa" in pv.pages.text()
+        pdf = tmp_path / "onizleme.pdf"
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(pdf), ""))
+        monkeypatch.setattr(w.ctx, "save_file", lambda write, _m: write() or True)
+        pv.save_pdf()
+        assert pdf.read_bytes().startswith(b"%PDF")
+        pv.close()
         path = tmp_path / "rapor.xlsx"
         monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(path), ""))
         monkeypatch.setattr(w.ctx, "save_file", lambda write, _m: write() or True)

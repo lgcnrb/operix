@@ -538,8 +538,18 @@ Her iş bir satır. **Çubuk planı** gösterir; içindeki koyu kısım ve yüzd
 
 ## 17. Raporlar
 
-**Raporlar** sayfasında rapor seçilir, dönem ve süzgeçler verilir. Her rapor ekranda görünür ve **Excel**, **CSV** ya
-da **PDF** olarak alınır; **sürüm olarak kaydedilip** sonra değişmeden açılabilir.
+Raporlar solda üç bölümde listelenir: **Gruplara göre**, **Süre ve gecikme**, **Süreç ve kalite**. Bir rapor
+seçince sağda ne gösterdiği, dört gösterge, varsa grafiği ve tablosu görünür.
+
+- **Dönem ve birim:** sağ üstten dönem (*Bu ay, Geçen ay, Son 3 ay, Bu yıl, Tüm zamanlar*) ve birim seçin. Dönem, o
+  tarihlerde açılan, üzerinde çalışılan ya da biten işleri kapsar. Seçtiğiniz kapsam raporun başında, dosyalarda ve
+  kayıtlı sürümde yazar.
+- **Ön izleme:** raporun yazdırılacak hâli A4 yatay sayfalar hâlinde açılır: başlık, kapsam, göstergeler, tablo
+  (başlık satırı her sayfada) ve açıklama. Oradan **Yazdır** ya da **PDF olarak kaydet**. Web'de ön izleme yeni
+  sekmede açılır; tarayıcının yazdırma penceresinden PDF de kaydedilir.
+- **Dışa aktar:** Excel, CSV ya da PDF dosyası.
+- **Sürüm kaydet:** raporun bu hâlini değişmez bir sürüm olarak saklar; *Kayıtlı sürümler*den açılır, ön izlenir,
+  dışa aktarılır.
 
 | Rapor | Ne gösterir |
 |---|---|
@@ -555,6 +565,8 @@ da **PDF** olarak alınır; **sürüm olarak kaydedilip** sonra değişmeden aç
 ![Gecikme nedenleri (Pareto)](guide/tr/20_reports.png)
 
 ![Gecikmeler raporu](guide/tr/21_reports_delays.png)
+
+![Raporun ön izlemesi: yazdırılacak hâli](guide/tr/21_reports_preview.png)
 
 > **İpucu:** Excel dosyası bitmiş bir rapordur: başlık, göstergeler, renkli tablo, grafik sayfası, yatay baskı ve
 > sayfa numarası hazırdır. Doğrudan yazdırıp toplantıya götürebilirsiniz.

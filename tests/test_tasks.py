@@ -1067,6 +1067,42 @@ def test_report_files_csv_pdf_and_saved_versions(org):
             s.get(ReportSnapshot, sid).title = "Değiştirildi"
 
 
+def test_report_period_unit_and_printable_document(org):
+    """A report can be of one period (the tasks alive in it: opened, worked on or finished then) and of one unit;
+    every output says which. The printable document (preview / print) carries the same rows, data escaped."""
+    from operix.services import report_files, reports
+    eng, u, _ = org
+    with session_scope(eng) as s:
+        _new(s, u["mudur"], u["ali"], start=-6, end=-2, title="Kompresör <b>bakımı</b>")
+        _new(s, u["umudur"], u["emre"], start=3, end=9, title="Gelecek iş")
+        allr = reports.build(s, u["admin"], "delays")
+        assert reports.scope(allr) == "" and allr["about"] and allr["meta"]["period"] == "all"
+        bakim = next(i for i, n in departments.names(s) if n == "Bakım")
+        one = reports.build(s, u["admin"], "owner", "month", bakim)
+        assert one["meta"]["department"] == "Bakım" and one["meta"]["tasks"] == 1      # only Bakım's task
+        assert "Bu ay (" in reports.scope(one) and "Birim: Bakım" in reports.scope(one)
+        with pytest.raises(tasks.TaskError, match="dönem"):
+            reports.build(s, u["admin"], "owner", "decade")
+        row = lambda **k: {"created_at": None, "plan_start": None, "actual_start": None, "actual_end": None,
+                           "status": tasks.IN_PROGRESS, "updated_at": None} | k
+        start, end = TODAY - timedelta(days=30), TODAY - timedelta(days=20)
+        assert reports.in_period(row(plan_start=TODAY - timedelta(days=40)), start, end)          # open: still alive
+        assert not reports.in_period(row(plan_start=TODAY - timedelta(days=40), status=tasks.DONE,
+                                         actual_end=TODAY - timedelta(days=35)), start, end)     # done before
+        assert not reports.in_period(row(plan_start=TODAY), start, end)                          # began after
+        assert [x["label"] for x in reports.kpi_tiles(allr)][0] == "Tamamlanma oranı"
+        doc = report_files.html_doc(one)
+        assert "<p class='h1'>Personel</p>" in doc and "Birim: Bakım" in doc and "Ali" in doc
+        late = report_files.html_doc(reports.build(s, u["admin"], "delays"), web=True)
+        assert "Kompresör &lt;b&gt;bakımı&lt;/b&gt;" in late and "<b>bakımı" not in late    # data never markup
+        assert "/print.js" in late and "id='print'" in late
+        assert b"Kapsam: Bu ay" in report_files.pdf_bytes(one)
+        sid = report_files.save_version(s, u["admin"], "owner", "month", bakim)
+        v = report_files.version(s, u["admin"], sid)
+        assert v["meta"]["department"] == "Bakım" and reports.scope(v) == reports.scope(one)
+        assert "Birim: Bakım" in next(x["title"] for x in report_files.versions(s, u["admin"]) if x["id"] == sid)
+
+
 def test_every_slip_needs_its_reason(org):
     """A late start, a missed follow-up target, a passed deadline and a late finish each need their reason; they are
     kept apart (stage), so a late start never explains a late finish."""

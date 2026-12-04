@@ -3,6 +3,11 @@
 Newest first. "Schema N" means the database is upgraded to version N automatically on the first start, after a backup.
 
 ## 0.1.0 (not released yet)
+- **Reports, restructured** (desktop and web): the reports listed on the left in three sections with what each one
+  answers; a **period** (this month … all time: the tasks alive in it) and a **unit** filter whose scope is written
+  in the report, its files and saved versions; **Preview** shows the printed document page by page (A4 landscape,
+  header row on every page) to print or save as PDF — on the web in a new tab printed by the browser; Excel / CSV /
+  PDF under one **Export** menu. The four figures come from the report engine for every output.
 - **Panelim, tidier** (desktop and web): the to-do list in two columns on a wide screen; *Waiting for my decision*
   grouped into plan approvals, closing approvals and requests, a request with the person's name and its whole
   reason (no longer cut after 60 characters), no repeated finish date; for a manager the notifications and the

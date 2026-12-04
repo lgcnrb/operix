@@ -185,9 +185,12 @@ def report(s, user, p):
     """Every report table comes from the report engine (services/reports.py): the same numbers as the desktop."""
     from . import reports
     try:
-        return reports.build(s, user, p.get("key", "department"))
-    except tasks.TaskError:
-        raise PageError("Bilinmeyen rapor") from None
+        rep = reports.build(s, user, p.get("key", "department"), p.get("period") or "all", _oi(p, "department_id"))
+    except tasks.TaskError as e:
+        raise PageError(str(e)) from None
+    names = dict(reports.REPORTS)                         # the list on the left, the same as the desktop
+    return rep | {"sections": [[title, [[k, names[k], reports.ABOUT[k]] for k in keys]] for title, keys in reports.SECTIONS],
+                  "periods": reports.PERIODS, "tiles": reports.kpi_tiles(rep)}
 
 
 # ================================================================ tasks
@@ -366,7 +369,11 @@ def task_decide(s, user, p):
 @write("report_save", "reports")
 def report_save(s, user, p):
     from . import report_files
-    sid = report_files.save_version(s, user, str(p.get("key", "department")))
+    try:
+        sid = report_files.save_version(s, user, str(p.get("key", "department")), str(p.get("period") or "all"),
+                                        _oi(p, "department_id"))
+    except tasks.TaskError as e:
+        raise PageError(str(e)) from None
     return {"id": sid, "text": f"Rapor sürümü kaydedildi: #{sid}"}
 
 
@@ -764,7 +771,8 @@ def export_file(s, name: str, p: dict, user: dict | None = None) -> tuple[str, b
             if not can(user.get("role", ""), "reports"):
                 raise PageError(f"Yetkiniz yok: {PERMISSION_LABELS['reports']}")
             key = p.get("key", "department")
-            data = call(s, user, "report", "r", {"key": key})
+            data = call(s, user, "report", "r", {"key": key, "period": p.get("period", ""),
+                                                 "department_id": p.get("department_id", "")})
             from . import report_files
             if p.get("snap"):                                     # a saved version, as it was
                 data = report_files.version(s, user, _i(p, "snap"))
@@ -774,6 +782,8 @@ def export_file(s, name: str, p: dict, user: dict | None = None) -> tuple[str, b
                 return f"{stem}.csv", report_files.csv_bytes(data)
             if fmt_ == "pdf":
                 return f"{stem}.pdf", report_files.pdf_bytes(data)
+            if fmt_ == "html":                                    # the preview: printed by the browser
+                return f"{stem}.html", report_files.html_doc(data, web=True).encode("utf-8")
             excel.report_book(data, str(f))
             fname = f"{stem}.xlsx"
         else:
