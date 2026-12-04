@@ -1527,8 +1527,21 @@ def trend(s: Session, who: dict, weeks: int = 12, rows: list[dict] | None = None
     return {"labels": labels, "created": created, "finished": finished, "late": late, "open": open_at}
 
 
-def timeline(s: Session, who: dict, start: date, end: date, **filters) -> list[dict]:
-    """Tasks that touch [start, end] (calendar / Gantt): the planned span and, if any, the actual span."""
+TIMELINE_GROUPS = {"department": ("department", "Birimi yok"), "owner": ("owner", "Sorumlusu yok"),
+                   "place": ("place", "Hat / bölge yok")}
+
+
+def bar_style(r: dict) -> dict:
+    """How a task's bar looks on the time line (desktop and web alike): tone, hatched (held / suspended), dashed (a
+    proposal not planned yet)."""
+    tone = ("danger" if r["overdue"] else {DONE: "success", CANCELLED: "muted", WAITING: "warning", ON_HOLD: "warning",
+                                            SUSPENDED: "muted", PROPOSED: "muted"}.get(r["status"], "primary"))
+    return {"tone": tone, "hatch": r["status"] in (ON_HOLD, SUSPENDED), "dashed": r["status"] == PROPOSED}
+
+
+def timeline(s: Session, who: dict, start: date, end: date, group: str = "", **filters) -> list[dict]:
+    """Tasks that touch [start, end] (calendar / Gantt): the planned span and, if any, the actual span; each with its
+    bar style. group (department / owner / place): sorted by the group's name ("group"), the ones without one last."""
     out = []
     for r in list_tasks(s, who, view=filters.pop("view", "all"), limit=10 ** 9, **filters):
         a = r["plan_start"] or r["plan_end"]
@@ -1540,8 +1553,13 @@ def timeline(s: Session, who: dict, start: date, end: date, **filters) -> list[d
         hi = max(x for x in (b, ae, today() if r["overdue"] else None) if x)   # late: it runs on until done
         if hi < start or lo > end:
             continue
+        r["bar"] = bar_style(r)
         out.append(r)
-    return sorted(out, key=lambda r: (r["plan_start"] or r["plan_end"], r["id"]))
+    key, none = TIMELINE_GROUPS.get(group, (None, ""))
+    for r in out:
+        r["group"] = (r[key] or none) if key else ""
+    return sorted(out, key=lambda r: (bool(key) and not r[key], r["group"].casefold(), r["plan_start"] or r["plan_end"],
+                                      r["id"]))
 
 
 # ---------------------------------------------------------------- notifications

@@ -172,8 +172,12 @@ def calendar(s, user, p):
         f["department_id"] = _oi(p, "department_id")
     if _oi(p, "owner_id"):
         f["owner_id"] = _oi(p, "owner_id")
-    rows = tasks.timeline(s, user, start, start + timedelta(days=days - 1), **f)
-    return {"start": start, "days": days, "today": tasks.today(), "rows": [_row(r) for r in rows]}
+    group = p.get("group") or ""
+    if group and group not in tasks.TIMELINE_GROUPS:
+        raise PageError("Geçersiz gruplama")
+    rows = tasks.timeline(s, user, start, start + timedelta(days=days - 1), group=group, **f)
+    return {"start": start, "days": days, "today": tasks.today(),
+            "rows": [{**_row(r), "bar": r["bar"], "group": r["group"]} for r in rows]}
 
 
 @read("report", "reports")

@@ -3,7 +3,30 @@
 # SPDX-License-Identifier: MIT
 """English dictionary — user-interface texts (see i18n_en.py for the format)."""
 
-DATA = r"""dk || min
+DATA = r"""Gerçek || Actual
+sorumlu yok || no owner
+geciken || overdue
+{} geciken || {} overdue
+geçti || passed
+devam ediyor || in progress
+beklemede / onay bekliyor || on hold / awaiting approval
+askıda || suspended
+tamamlandı || completed
+gecikme || delay
+takip tarihi || follow-up date
+ilk termin || first deadline
+gecikme nedeni eksik || delay reason missing
+çubuğun içi: ilerleme || inside the bar: progress
+alttaki ince çizgi: gerçekleşen || thin line below: actual
+çift tıklayınca ya da Enter ile iş açılır || double-click or Enter opens the task
+tıklayınca ya da Enter ile iş açılır || click or Enter opens the task
+Gruplama yok || No grouping
+Birime göre || By unit
+Sorumluya göre || By owner
+Hat / bölgeye göre || By line / area
+{n} iş günü gecikti || {n} work days late
+Termine {n} iş günü kaldı. || {n} work days left to the deadline.
+dk || min
 Yedek sunucudaki backups/manual klasörüne kaydedilir. || The backup is saved in the server's backups/manual folder.
 Haftalık Excel raporu || Weekly Excel report
 Gönderim günü || Delivery day
@@ -1000,7 +1023,6 @@ ad.soyad@ornek.com · iş bildirimleri buraya gider (isteğe bağlı) || name.su
 atanmadı || unassigned
 açan {} · {} || opened by {} · {}
 açık · öncelikli / kritik || open · high / critical
-açık çubuk: plan · koyu çubuk: gerçekleşen · kesikli kırmızı: gecikme · kırmızı çizgi: bugün || light bar: plan · dark bar: actual · dashed red: delay · red line: today
 biten işler içinde || among the finished tasks
 biten ve planı olan iş yok || no finished task with a plan
 denetim başarısız || check failed
@@ -1066,7 +1088,6 @@ yönetici değişti || manager changed
 · kişisel bildirimler || · personal notifications
 · {} geciken iş || · {} overdue tasks
 · {} gün geç || · {} days late
-{} iş · <span style='color:{}'>{} geciken</span> &nbsp;·&nbsp; açık çubuk: plan · koyu çubuk: gerçekleşen · kesikli kırmızı: gecikme · kırmızı dikey çizgi: bugün · çift tıklayınca iş açılır || {} tasks · <span style='color:{}'>{} overdue</span> &nbsp;·&nbsp; light bar: plan · dark bar: actual · dashed red: delay · red vertical line: today · double-click to open a task
 Çubuğa veya iş adına çift tıklayınca iş kartı açılır. || Double-click a bar or a task name to open the task card.
 Önce bir dosya seçin || Select a file first
 Önce kalacak yazımı seçin || Select the spelling to keep first
@@ -1765,8 +1786,6 @@ bulgulu iş · || tasks with findings ·
 {} iş · {} işte bulgu || {} tasks · findings on {}
 Hesaplanamadı || Not computable
 {} – {} · süreler iş günü || {} – {} · durations in work days
-açık çubuk: plan · koyu çubuk: gerçekleşen · gri çizgi: ilk termin · kesikli kırmızı: gecikme · kırmızı çizgi: bugün || light bar: plan · dark bar: actual · grey line: first deadline · dashed red: delay · red line: today
-{} iş · <span style='color:{}'>{} geciken</span> &nbsp;·&nbsp; açık çubuk: plan · koyu çubuk: gerçekleşen · gri çizgi: ilk termin · kesikli kırmızı: gecikme · kırmızı dikey çizgi: bugün · çift tıklayınca iş açılır || {} tasks · <span style='color:{}'>{} overdue</span> &nbsp;·&nbsp; light bar: plan · dark bar: actual · grey line: first deadline · dashed red: delay · red vertical line: today · double-click opens the task
 Her iş bir satır: açık renkli çubuk planlanan, koyu çubuk gerçekleşen süredir. Termin revize edildiyse gri çizgi ilk termini gösterir. Kırmızı kesikli çizgi gecikmeyi, dikey çizgi bugünü gösterir. || One row per task: the light bar is the planned span, the dark bar the actual one. If the deadline was revised, a grey line marks the first deadline. The dashed red line is the delay, the vertical line today.
 İlk termin: {} || First deadline: {}
 Aksiyon (örn. Duruş tarihini üretimle teyit et) || Action (e.g. Confirm the stop date with production)

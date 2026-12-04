@@ -45,7 +45,7 @@ def test_every_writing_task_function_checks_the_actor():
     catches a new function that forgot the row-level check."""
     tree = ast.parse((ROOT / "operix" / "services" / "tasks.py").read_text(encoding="utf-8"))
     readonly = {"today", "rate", "facts", "to_dict", "due_soon_days", "reminders", "notify", "manages", "works", "does", "importing", "sees",
-                "actions", "actor", "integrity"}
+                "actions", "actor", "integrity", "bar_style"}
     missing = []
     for n in tree.body:
         if not isinstance(n, ast.FunctionDef) or n.name.startswith("_") or n.name in readonly:

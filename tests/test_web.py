@@ -243,6 +243,10 @@ def test_dashboard_calendar_reports_and_exports(web):
     assert d["attention"]["overdue"][0]["id"] == ids["bakim"] and len(d["trend"]["labels"]) == 12
     cal = admin.req(f"/api/r/calendar?start={(date.today() - timedelta(days=7)).isoformat()}&days=35&view=all")[1]
     assert {r["id"] for r in cal["rows"]} == {ids["bakim"], ids["uretim"]}
+    q = f"/api/r/calendar?start={(date.today() - timedelta(days=7)).isoformat()}&days=35&view=all"
+    grouped = admin.req(q + "&group=department")[1]["rows"]              # grouped like the desktop, with bar styles
+    assert [r["group"] for r in grouped] == ["Bakım", "Üretim"] and all("tone" in r["bar"] for r in grouped)
+    assert admin.req(q + "&group=nope")[0] == 400
     rep = admin.req("/api/r/report?key=department")[1]
     assert {g["key"] for g in rep["rows"]} == {"Bakım", "Üretim"} and rep["heads"][0]["t"] == "Birim"
     for key in ("machine", "delays", "pareto", "quality"):                      # the same engine as the desktop

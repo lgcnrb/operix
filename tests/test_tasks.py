@@ -396,6 +396,17 @@ def test_group_counts_and_timeline(org):
         line = tasks.timeline(s, u["admin"], TODAY - timedelta(days=10), TODAY)
         assert [r["id"] for r in line] == [a]
         assert {r["id"] for r in tasks.timeline(s, u["admin"], TODAY, TODAY + timedelta(days=30))} == {a, b}
+        both = tasks.timeline(s, u["admin"], TODAY - timedelta(days=10), TODAY + timedelta(days=30), group="department")
+        assert [(r["group"], r["id"]) for r in both] == [("Bakım", a), ("Üretim", b)]      # sorted by group name
+        assert both[0]["bar"] == {"tone": "danger", "hatch": False, "dashed": False}       # overdue: red
+        assert both[1]["bar"]["tone"] == "primary" and both[1]["group"] == "Üretim"
+        by_owner = tasks.timeline(s, u["admin"], TODAY - timedelta(days=10), TODAY + timedelta(days=30), group="owner")
+        assert {r["group"] for r in by_owner} == {u["ali"]["full_name"], u["emre"]["full_name"]}
+        style = lambda status, overdue=False: tasks.bar_style({"status": status, "overdue": overdue})
+        assert style(tasks.SUSPENDED) == {"tone": "muted", "hatch": True, "dashed": False}
+        assert style(tasks.ON_HOLD)["hatch"] and style(tasks.ON_HOLD)["tone"] == "warning"
+        assert style(tasks.PROPOSED)["dashed"] and style(tasks.DONE)["tone"] == "success"
+        assert style(tasks.ON_HOLD, overdue=True)["tone"] == "danger"                       # late wins the colour
         tr = tasks.trend(s, u["admin"], weeks=4)
         assert sum(tr["created"]) == 2 and len(tr["labels"]) == 4
 

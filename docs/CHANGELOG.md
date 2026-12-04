@@ -3,6 +3,11 @@
 Newest first. "Schema N" means the database is upgraded to version N automatically on the first start, after a backup.
 
 ## 0.1.0 (not released yet)
+- **Calendar, clearer** (desktop and web): the date row stays on top while the list scrolls and marks today; bars
+  are coloured by state (on hold / suspended hatched, proposals dashed), carry the progress and its percentage, with
+  the actual span as a thin line below; follow-up date ◆, first deadline, ‹ › when a bar runs past the range;
+  priority dot and "N work days late" in the row; grouping by unit, owner or line / area with counts per group;
+  a richer tooltip, a legend with colour samples and arrow keys + Enter on the desktop.
 - **New application** built on the shell of the warehouse app (desktop UI, web UI, users, sessions, audit log,
   backups, email, background jobs); all stock features removed.
 - **Tasks** (schema 1): departments, tasks with owner, priority, category, planned / actual dates and progress;

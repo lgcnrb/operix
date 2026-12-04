@@ -504,9 +504,19 @@ Ekibin bütün resmi tek sayfada. Üstte **dönem** (bu hafta, bu ay, son 3 ay�
 
 ## 15. Takvim
 
-Her iş bir satır: **açık renkli çubuk planı**, **koyu çubuk gerçekleşeni** gösterir. Termin revize edildiyse gri
-çizgi ilk termini, kırmızı kesikli çizgi gecikmeyi, dikey çizgi bugünü gösterir. Haftalık, aylık ya da üç aylık
-görünüm; birim ve sorumluyla daraltın. Çubuğa çift tıklayınca iş kartı açılır.
+Her iş bir satır. **Çubuk planı** gösterir; içindeki koyu kısım ve yüzde **ilerlemeyi**, altındaki ince çizgi
+**gerçekleşeni** (iş sürüyorsa bugüne kadar).
+
+- **Renk durumu söyler:** mavi devam ediyor, sarı beklemede / onay bekliyor, yeşil tamamlandı, kırmızı gecikti.
+  Askıdaki ve beklemedeki işler **taralı**, onay bekleyen öneriler **kesikli** çerçeveyle çizilir.
+- **İşaretler:** ◆ takip tarihi (geçtiyse kırmızı), gri çizgi ilk termin (termin revize edildiyse), kırmızı kesikli
+  çizgi gecikme, kırmızı dikey çizgi ve tarih satırındaki kırmızı gün bugün. Çubuk görünen aralığın dışına
+  taşıyorsa kenarında ‹ › görünür.
+- **Satırın solunda** öncelik noktası (sarı yüksek, kırmızı kritik) ve gecikmişse "N iş günü gecikti" yazar.
+- **Gruplama:** birime, sorumluya ya da hat / bölgeye göre gruplayın; her grubun başında iş ve geciken sayısı durur.
+- Tarih satırı liste kaydırılırken üstte kalır. İki haftalık, aylık ya da üç aylık görünüm; birim ve sorumluyla
+  daraltın. Fareyle satırın üstüne gelince işin özeti (öncelik, ilerleme, sonraki aksiyon, takip tarihi, kalan ya
+  da geciken gün) görünür. Çift tıklayınca ya da ok tuşlarıyla seçip Enter'a basınca iş kartı açılır.
 
 ![Takvim](guide/tr/18_calendar.png)
 

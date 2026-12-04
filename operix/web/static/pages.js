@@ -55,7 +55,12 @@ Object.assign(L, {
   oldV: "Eski", newV: "Yeni", size: "Boyut", addedBy: "Ekleyen", fileH: "Dosya",
   calTitle: "Takvim", w2: "2 hafta", month: "Ay", q3: "3 ay", today2: "Bugün", back: "Geri", fwd: "İleri",
   openOnly: "Açık işler", allTasks2: "Tüm işler", noneInRange: "Bu aralıkta iş yok",
-  legendG: "açık çubuk: plan · koyu çubuk: gerçekleşen · gri çizgi: ilk termin · kesikli kırmızı: gecikme · kırmızı çizgi: bugün",
+  gNone: "Gruplama yok", gDept: "Birime göre", gOwner: "Sorumluya göre", gPlace: "Hat / bölgeye göre",
+  lateWd: "{n} iş günü gecikti", lateG: "Gecikti", leftWd: "Termine {n} iş günü kaldı.", passedG: "geçti",
+  delayMissingG: "gecikme nedeni eksik", planG: "Plan", actualG: "Gerçek",
+  lgRun: "devam ediyor", lgWait: "beklemede / onay bekliyor", lgHold: "askıda", lgDone: "tamamlandı", lgLate: "gecikti",
+  lgProg: "çubuğun içi: ilerleme", lgAct: "alttaki ince çizgi: gerçekleşen", lgFu: "takip tarihi", lgFirst: "ilk termin",
+  lgDelay: "gecikme", lgClick: "tıklayınca ya da Enter ile iş açılır",
   rDept: "Birim", rOwner: "Personel", rCat: "Kategori", rVar: "Plan / gerçek süre", kRate: "Tamamlanma oranı",
   saveVersion: "Sürüm kaydet", saveVersionTip: "Raporun bu hâlini değişmez bir sürüm olarak sakla", versions: "Kayıtlı sürümler",
   versionsNote: "Kaydedildiği andaki hâliyle; sonradan değişen veriler kayıtlı sürümü değiştirmez. Açmak için satıra çift tıklayın.",
@@ -1039,57 +1044,104 @@ ROUTES.calendar = async root => {
   header(root, "calendar");
   const opt = await taskOptions(true);
   const SPAN = { week: 14, month: 35, quarter: 91 }, STEP = { week: 7, month: 28, quarter: 91 };
+  const OPEN = ["PROPOSED", "PLANNED", "IN_PROGRESS", "ON_HOLD", "SUSPENDED", "WAITING_APPROVAL"];
   let mode = "month", anchor = new Date();
-  const range = h("b"), box = h("div", { class: "gantt" }), legend = h("div", { class: "muted small" });
+  const range = h("b"), box = h("div", { class: "gantt" }), legend = h("div", { class: "muted small legend gl" });
   const view = sel([["open", t("openOnly")], ["all", t("allTasks2")], ["mine", t("vMine")]]);
   const dept = sel([["", t("allDepts")], ...opt.departments.map(d => [d.id, d.name])]);
   const owner = sel([["", t("allOwners")], ...opt.users.map(u => [u.id, u.name])]);
+  const group = sel([["", t("gNone")], ["department", t("gDept")], ["owner", t("gOwner")], ["place", t("gPlace")]]);
   const move = n => { anchor = new Date(anchor.getTime() + n * STEP[mode] * 864e5); load(); };
   root.append(h("div", { class: "bar" }, seg([["week", t("w2")], ["month", t("month")], ["quarter", t("q3")]], mode, v => { mode = v; load(); }),
     btn("", "chevron-left", "", () => move(-1), t("back")), btn(t("today2"), "calendar", "", () => { anchor = new Date(); load(); }),
-    btn("", "chevron-right", "", () => move(1), t("fwd")), range, h("span", { class: "grow" }), view, dept, owner),
+    btn("", "chevron-right", "", () => move(1), t("fwd")), range, h("span", { class: "grow" }), view, dept, owner, group),
     card(null, null, null, box, legend));
   root.lastChild.classList.add("fill");
-  for (const x of [view, dept, owner]) x.addEventListener("change", () => load());
+  for (const x of [view, dept, owner, group]) x.addEventListener("change", () => load());
   live(() => load());
+  const sw = (cls, title) => h("span", {}, h("i", { class: "sw " + cls }), " " + title);
   function startOf() {
     const a = new Date(anchor.getFullYear(), anchor.getMonth(), mode === "week" ? anchor.getDate() : 1);
     return new Date(a.getTime() - ((a.getDay() + 6) % 7) * 864e5);
   }
+  const lateText = r => r.late_days ? fill("lateWd", { n: r.late_days }) : t("lateG");
+  function tip(r) {                                             // the row's tooltip: the facts of the task in lines
+    const lines = [`#${r.id} ${r.title}`, `${t("colStatus")}: ${tr(r.status_label)}`, `${t("colOwner")}: ${r.owner || t("noOwner")}`,
+      `${t("colPrio")}: ${tr(r.priority_label)}`, `${t("planG")}: ${day(r.plan_start) || "—"} → ${day(r.plan_end) || "—"}`];
+    if (r.first_due && r.first_due !== r.plan_end) lines.push(`${t("iFirstDue")}: ${day(r.first_due)}`);
+    if (r.actual_start) lines.push(`${t("actualG")}: ${day(r.actual_start)} → ${r.actual_end ? day(r.actual_end) : "…"}`);
+    if (OPEN.includes(r.status)) lines.push(`${t("colProgress")}: %${r.progress || 0}`);
+    if (r.next_action) lines.push(`${t("iNext")}: ${r.next_action}`);
+    if (r.follow_up && OPEN.includes(r.status)) lines.push(`${t("iFollow")}: ${day(r.follow_up)}${r.follow_up_late ? ` (${t("passedG")})` : ""}`);
+    if (r.overdue) lines.push(lateText(r) + (r.delay_missing ? " · " + t("delayMissingG") : ""));
+    else if (r.days_left != null && ["PLANNED", "IN_PROGRESS"].includes(r.status)) lines.push(fill("leftWd", { n: r.days_left }));
+    return lines.join("\n");
+  }
   async function load() {
     const start = startOf(), days = SPAN[mode];
-    const d = await rd("calendar", { start: iso(start), days, view: view.value, department_id: dept.value, owner_id: owner.value });
+    const d = await rd("calendar", { start: iso(start), days, view: view.value, department_id: dept.value, owner_id: owner.value, group: group.value });
     const s0 = new Date(d.start + "T00:00:00").getTime(), pos = v => (new Date(v + "T00:00:00").getTime() - s0) / 864e5 / days * 100;
-    const end = new Date(s0 + (days - 1) * 864e5);
+    const end = new Date(s0 + (days - 1) * 864e5), unit = 100 / days;
     range.textContent = `${day(d.start)} – ${end.toLocaleDateString(loc())}`;
     const head = h("div", { class: "g-head" }), now = pos(d.today);
     for (let i = 0; i < days; i++) {
       const dd = new Date(s0 + i * 864e5), wk = dd.getDay() === 0 || dd.getDay() === 6;
       const first = dd.getDate() === 1;                     // the month's name only on the 1st: never two labels on top
       const near = d2 => d2.getDate() === 1 || d2.getDay() === 1;
-      const next1 = new Date(s0 + (i + 1) * 864e5);
+      const next1 = new Date(s0 + (i + 1) * 864e5), isToday = iso(dd) === d.today;
       const show = first || (days <= 14 ? !near(next1) || i === days - 1 : dd.getDay() === 1 && !first && next1.getDate() !== 1 && new Date(s0 + (i - 1) * 864e5).getDate() !== 1);
-      head.append(h("span", { class: "g-day" + (wk ? " wk" : ""), style: `left:${i / days * 100}%;width:${100 / days}%`,
-        text: show ? (first ? dd.toLocaleDateString(loc(), { month: "short" }) : String(dd.getDate())) : "" }));
+      head.append(h("span", { class: "g-day" + (wk ? " wk" : ""), style: `left:${i * unit}%;width:${unit}%`,
+        text: show && !isToday ? (first ? dd.toLocaleDateString(loc(), { month: "short" }) : String(dd.getDate())) : "" }));
+      if (isToday) head.append(h("b", { class: "g-now", style: `left:${(i + 0.5) * unit}%`, text: String(dd.getDate()) }));
     }
     const clip = (a, b) => [Math.max(0, a), Math.min(100, b)];
-    const rows = d.rows.map(r => {
-      const track = h("div", { class: "g-track" });
+    const taskRow = r => {
+      const track = h("div", { class: "g-track" }), bar = r.bar || { tone: "primary" }, tone = bar.tone;
       const ps = r.plan_start || r.plan_end, pe = r.plan_end;
-      const tone = r.overdue ? "danger" : { DONE: "success", CANCELLED: "muted", WAITING_APPROVAL: "warning" }[r.status] || "primary";
-      if (ps && pe) { const [a, b] = clip(pos(ps), pos(pe) + 100 / days); if (b > a) track.append(h("i", { class: "g-plan " + tone, style: `left:${a}%;width:${b - a}%` })); }
-      const ae = r.actual_end || (r.actual_start && ["PLANNED", "IN_PROGRESS", "WAITING_APPROVAL"].includes(r.status) ? d.today : null);
-      if (r.actual_start && ae) { const [a, b] = clip(pos(r.actual_start), pos(ae) + 100 / days); if (b > a) track.append(h("i", { class: "g-act " + tone, style: `left:${a}%;width:${b - a}%` })); }
-      if (r.overdue && pe) { const [a, b] = clip(pos(pe) + 100 / days, now + 100 / days); if (b > a) track.append(h("i", { class: "g-late", style: `left:${a}%;width:${b - a}%` })); }
-      if (r.first_due && r.first_due !== pe) { const fx = pos(r.first_due) + 100 / days; if (fx > 0 && fx < 100) track.append(h("i", { class: "g-first", title: `${t("iFirstDue")}: ${day(r.first_due)}`, style: `left:${fx}%` })); }
-      return h("div", { class: "g-row", tabindex: 0, title: `#${r.id} ${r.title}\n${r.owner || t("noOwner")} · ${tr(r.status_label)}\n${day(r.plan_start)} → ${day(r.plan_end)}`,
+      if (ps && pe) {
+        const p0 = pos(ps), p1 = pos(pe) + unit, [a, b] = clip(p0, p1);
+        if (b > a) {
+          const cls = ["g-plan", tone, bar.hatch ? "hatch" : "", bar.dashed ? "dashed" : "", p0 < 0 ? "cut-l" : "", p1 > 100 ? "cut-r" : ""];
+          const plan = h("i", { class: cls.filter(Boolean).join(" "), style: `left:${a}%;width:${b - a}%` });
+          const share = r.status === "DONE" ? 100 : (r.progress || 0);
+          if (share && !bar.hatch) {                          // progress inside the plan (of the whole plan, clipped to the view)
+            const f1 = Math.min(b, p0 + (p1 - p0) * share / 100);
+            if (f1 > a) plan.append(h("b", { class: "g-fill", style: `width:${(f1 - a) / (b - a) * 100}%` }));
+            if (f1 >= b - unit * 1.5) plan.classList.add("full");
+          }
+          if (OPEN.includes(r.status) && b - a >= 4) plan.append(h("em", { text: `%${r.progress || 0}` }));   // only on a bar wide enough
+          track.append(plan);
+        }
+      }
+      const ae = r.actual_end || (r.actual_start && OPEN.includes(r.status) ? d.today : null);
+      if (r.actual_start && ae) { const [a, b] = clip(pos(r.actual_start), pos(ae) + unit); if (b > a) track.append(h("i", { class: "g-act " + tone, style: `left:${a}%;width:${b - a}%` })); }
+      if (r.overdue && pe) { const [a, b] = clip(pos(pe) + unit, now + unit); if (b > a) track.append(h("i", { class: "g-late", style: `left:${a}%;width:${b - a}%` })); }
+      if (r.first_due && r.first_due !== pe) { const fx = pos(r.first_due) + unit; if (fx > 0 && fx < 100) track.append(h("i", { class: "g-first", style: `left:${fx}%` })); }
+      if (r.follow_up && OPEN.includes(r.status)) { const fx = pos(r.follow_up) + unit / 2; if (fx > 0 && fx < 100) track.append(h("i", { class: "g-fu" + (r.follow_up_late ? " late" : ""), style: `left:${fx}%` })); }
+      const prio = { CRITICAL: "danger", HIGH: "warning" }[r.priority];
+      const sub = h("span", { class: "muted small" }, `${r.owner || t("noOwner")} · ${tr(r.status_label)}`);
+      if (r.overdue) sub.append(h("span", { class: "danger", text: " · " + lateText(r) }));
+      return h("div", { class: "g-row" + (r.status === "CANCELLED" ? " dim" : ""), tabindex: 0, title: tip(r),
         onclick: () => taskCard(r.id), onkeydown: e => { if (e.key === "Enter") taskCard(r.id); } },
-        h("div", { class: "g-label" }, h("b", { text: `#${r.id} ${r.title}` }), h("span", { class: "muted small", text: `${r.owner || t("noOwner")} · ${tr(r.status_label)}` })), track);
-    });
-    const today_ = now >= 0 && now <= 100 ? h("i", { class: "g-today", style: `left:calc(var(--g-label) + (100% - var(--g-label)) * ${(now + 50 / days) / 100})` }) : null;
-    box.replaceChildren(h("div", { class: "g-row g-top" }, h("div", { class: "g-label" }), head),
+        h("div", { class: "g-label" }, h("b", {}, prio ? h("i", { class: "g-dot " + prio }) : "", `#${r.id} ${r.title}`), sub), track);
+    };
+    const rows = [];
+    let last = null;
+    for (const r of d.rows) {
+      if (group.value && r.group !== last) {                  // a group header: name, how many, how many late
+        last = r.group;
+        const members = d.rows.filter(x => x.group === last), late = members.filter(x => x.overdue).length;
+        rows.push(h("div", { class: "g-group" }, h("b", { text: last }), h("span", { class: "muted", text: fill("nTasks", { n: members.length }) }),
+          late ? h("span", { class: "danger", text: fill("nLate", { n: late }) }) : ""));
+      }
+      rows.push(taskRow(r));
+    }
+    const today_ = now >= 0 && now <= 100 ? h("i", { class: "g-today", style: `left:calc(var(--g-label) + (100% - var(--g-label)) * ${(now + unit / 2) / 100})` }) : null;
+    box.replaceChildren(h("div", { class: "g-row g-top" }, h("div", { class: "g-label muted small", text: fill("nTasks", { n: d.rows.length }) }), head),
       ...(rows.length ? rows : [h("div", { class: "muted", style: "padding:16px", text: t("noneInRange") })]), today_ || "");
-    legend.textContent = `${fill("nTasks", { n: d.rows.length })} · ${fill("nLate", { n: d.rows.filter(r => r.overdue).length })} · ${t("legendG")}`;
+    legend.replaceChildren(h("span", {}, fill("nTasks", { n: d.rows.length }), " · ", h("span", { class: "danger", text: fill("nLate", { n: d.rows.filter(r => r.overdue).length }) })),
+      sw("primary", t("lgRun")), sw("warning", t("lgWait")), sw("muted hatch", t("lgHold")), sw("success", t("lgDone")), sw("danger", t("lgLate")),
+      sw("fill", t("lgProg")), sw("act", t("lgAct")), sw("fu", t("lgFu")), sw("first", t("lgFirst")), sw("late", t("lgDelay")), h("span", { text: t("lgClick") }));
   }
   await load();
 };

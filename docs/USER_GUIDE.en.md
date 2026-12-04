@@ -514,9 +514,19 @@ The whole team on one page. At the top the **period** (this week, this month, th
 
 ## 15. Calendar
 
-One row per task: the **light bar shows the plan**, the **dark bar what really happened**. If the deadline was
-revised, a grey line marks the first deadline, a red dashed line the delay and a vertical line today. Weekly,
-monthly or three-month view; narrow it by unit and owner. Double-click a bar to open the task card.
+One row per task. The **bar shows the plan**; its dark part and the percentage show the **progress**, the thin line
+under it **what really happened** (up to today while the task runs).
+
+- **The colour tells the state:** blue in progress, yellow on hold / waiting for approval, green completed, red
+  overdue. Suspended and on-hold tasks are **hatched**, proposals waiting for approval have a **dashed** outline.
+- **Markers:** ◆ the follow-up date (red once passed), a grey line the first deadline (if the deadline was revised),
+  a red dashed line the delay, the red vertical line and the red day in the date row today. A bar running past the
+  visible range shows ‹ › at its edge.
+- **On the left of the row** a priority dot (yellow high, red critical) and, if late, "N work days late".
+- **Grouping:** group by unit, owner or line / area; each group starts with its number of tasks and overdue tasks.
+- The date row stays on top while the list scrolls. Two-week, monthly or three-month view; narrow it by unit and
+  owner. Hover over a row for a summary of the task (priority, progress, next action, follow-up date, days left or
+  late). Double-click, or pick a row with the arrow keys and press Enter, to open the task card.
 
 ![Calendar](guide/en/18_calendar.png)
 

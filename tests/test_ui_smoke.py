@@ -271,6 +271,17 @@ def test_calendar_reports_departments_and_lists(tmp_path, monkeypatch):
         cal.gantt.mouseDoubleClickEvent(type("E", (), {"position": lambda self: type("P", (), {
             "y": lambda _s: cal.gantt.HEAD_H + 5})()})())
         assert opened == [cal.gantt.rows[0]["id"]]
+        cal.f_group.setCurrentIndex(cal.f_group.findData("department"))      # grouped: a header row above each unit
+        g = cal.gantt
+        heads = [it for it in g.items if it["kind"] == "group"]
+        assert heads and heads[0]["y"] == g.HEAD_H and sum(it["n"] for it in heads) == len(g.rows)
+        assert all(r["bar"]["tone"] for r in g.rows) and "<table" in g._tip(g.rows[0])
+        g.grab()
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtGui import QKeyEvent
+        g.keyPressEvent(QKeyEvent(QKeyEvent.Type.KeyPress, Qt.Key.Key_Down, Qt.KeyboardModifier.NoModifier))
+        g.keyPressEvent(QKeyEvent(QKeyEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier))
+        assert opened[-1] == g.items[1]["row"]["id"]                      # the first task, under its unit's header
         w.go("reports")
         rep = w.pages["reports"]
         for key in ("department", "owner", "category", "variance"):
