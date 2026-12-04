@@ -71,14 +71,37 @@ def _quiet_qt_warnings():
     qInstallMessageHandler(handler)
 
 
+def _splash(text: str):
+    """A small dark card with the mark, the name and what is happening (the demo's first start)."""
+    from PyQt6.QtCore import QRectF, Qt
+    from PyQt6.QtGui import QColor, QFont, QPainter, QPixmap
+    from PyQt6.QtWidgets import QSplashScreen
+    from .ui.app_icon import image
+    pm = QPixmap(440, 240)
+    pm.fill(QColor("#0B1526"))
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.drawImage(QRectF(184, 28, 72, 72), image(144))
+    for y, size, bold, color, line in ((112, 30, True, "#FFFFFF", "OPERIX"), (160, 15, False, "#BECDE6", text)):
+        f = QFont("Segoe UI")
+        f.setPixelSize(size)
+        f.setBold(bold)
+        p.setFont(f)
+        p.setPen(QColor(color))
+        p.drawText(QRectF(0, y, 440, 40), Qt.AlignmentFlag.AlignHCenter, line)
+    p.end()
+    return QSplashScreen(pm)
+
+
 def run(db_url: str | None = None, demo: bool = False, tray: bool = False) -> int:
     """tray=True: Windows start-up — starts with background tasks in the notification area, without a login window."""
+    from .config import INSTANCE
     from .ui.app_icon import app_icon, set_windows_app_id
-    set_windows_app_id()
+    set_windows_app_id(f"lgcnrb.{INSTANCE}")
     if sys.platform == "win32":                 # the installer / uninstaller detects a running app by this name
         import ctypes
         global _MUTEX
-        _MUTEX = ctypes.windll.kernel32.CreateMutexW(None, False, "OPERIX_Running")
+        _MUTEX = ctypes.windll.kernel32.CreateMutexW(None, False, f"{INSTANCE}_Running")
     import os                                    # keep the harmless colour-profile (ICC) warning out of the console
     rules = os.environ.get("QT_LOGGING_RULES", "")
     if "qt.gui.icc" not in rules:
@@ -129,8 +152,12 @@ def run(db_url: str | None = None, demo: bool = False, tray: bool = False) -> in
         from .db import session_scope
         from .services import auth, demo as demo_mod
         with session_scope(engine) as s:
-            if auth.user_count(s) == 0:
+            if auth.user_count(s) == 0:          # first start: a few seconds; say so instead of a blank screen
+                splash = _splash("Örnek veriler hazırlanıyor…")
+                splash.show()
+                app.processEvents()
                 demo_mod.seed_demo(s)
+                splash.close()
     # Backup, backup copy, task reminders and email are background tasks (first round after a few seconds);
     # when the window is closed the app keeps running in the notification area (Settings → Run in background).
     from .ui.background import AppController

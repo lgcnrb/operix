@@ -324,3 +324,14 @@ def test_work_records_take_the_time_from_the_clock():
     with clock.at(datetime.now() + timedelta(days=5)):          # the future cannot have happened
         assert clock.now() <= datetime.now()
     assert abs((clock.now() - datetime.now()).total_seconds()) < 5
+
+
+def test_a_real_installation_keeps_its_windows_names():
+    """The single-instance lock, the start-up entry and the taskbar id stay 'OPERIX' unless OPERIX_INSTANCE says
+    otherwise — only the demo build (tools/demo_entry.py) sets it, so it never replaces a real installation's."""
+    import os
+    from pathlib import Path
+    from operix import autostart, config
+    assert os.environ.get("OPERIX_INSTANCE") is None and config.INSTANCE == "OPERIX" and autostart.NAME == "OPERIX"
+    entry = (Path(__file__).resolve().parents[1] / "tools" / "demo_entry.py").read_text(encoding="utf-8")
+    assert 'os.environ["OPERIX_INSTANCE"] = "OPERIX_Demo"' in entry and "OPERIX_SEAL_KEY_FILE" in entry

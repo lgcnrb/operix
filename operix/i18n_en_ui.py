@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: MIT
 """English dictionary — user-interface texts (see i18n_en.py for the format)."""
 
-DATA = r"""Listeye dön || Back to the list
+DATA = r"""Örnek veriler hazırlanıyor… || Preparing the sample data…
+Listeye dön || Back to the list
 Yapılacak bir şey yok. ✓ || Nothing to do. ✓
 çift tıklayınca tam boyut açılır || double-click to open it full size
 Bu işte kayıtlı risk yok. || No risk recorded for this task.

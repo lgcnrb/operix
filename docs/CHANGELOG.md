@@ -3,6 +3,11 @@
 Newest first. "Schema N" means the database is upgraded to version N automatically on the first start, after a backup.
 
 ## 0.1.0 (not released yet)
+- **Demo package** (`tools/build_demo.py`): a folder / zip with OPERIX_Demo.exe that needs no Python and no
+  installation; it loads the invented sample data at its first start (dated around that day, with a short
+  "preparing" card) and keeps its database, files, backups, logs and settings in its own `veri` folder. It runs
+  beside a real installation without touching it (its own single-instance lock, start-up entry and taskbar id —
+  `OPERIX_INSTANCE`), carries no seal keys, and closing its window ends it.
 - **Fixed (web):** Settings → Statistics failed with "tasks is not iterable" — its to-do card read a list of
   another product; it now shows the user's own to-do list (as on Panelim). Three web buttons showed their text
   key instead of their text ("toList", "excelOut", "noTodo"); a test now checks every key has its text.

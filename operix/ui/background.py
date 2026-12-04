@@ -308,7 +308,8 @@ class SingleInstance(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         from PyQt6.QtNetwork import QLocalServer
-        self.name = f"OPERIX-{getpass.getuser()}"
+        from ..config import INSTANCE
+        self.name = f"{INSTANCE}-{getpass.getuser()}"
         self.server = QLocalServer(self)
         self.server.newConnection.connect(self._incoming)
 

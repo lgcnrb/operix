@@ -8,6 +8,9 @@ APP_NAME = "OPERIX"
 APP_TAGLINE = "Dijital Operasyon Yönetim Platformu"
 APP_ORG = os.environ.get("OPERIX_SETTINGS_ORG", "OPERIX")   # tests use a separate settings key
 VERSION = "0.1.0"
+# this installation's name for Windows: the single-instance lock, the start-up entry, the taskbar id. The demo
+# build (tools/demo_entry.py) uses its own, so it never takes over or replaces a real installation's
+INSTANCE = os.environ.get("OPERIX_INSTANCE", "OPERIX")
 AUTHOR = "Selim Birincioğlu"                  # copyright holder (LICENSE)
 AUTHOR_URL = "https://github.com/lgcnrb"
 

@@ -10,7 +10,9 @@ import sys
 from pathlib import Path
 
 KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-NAME = "OPERIX"
+from .config import INSTANCE
+
+NAME = INSTANCE                                            # "OPERIX"; the demo build its own (never the real entry)
 
 
 def supported() -> bool:
