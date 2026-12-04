@@ -10,7 +10,7 @@ from html import escape
 
 from PyQt6.QtCore import QDate, Qt, QUrl
 from PyQt6.QtGui import QDesktopServices
-from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialog, QFileDialog, QFormLayout, QFrame, QGridLayout,
+from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialog, QFileDialog, QFormLayout, QFrame,
                              QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QProgressBar, QScrollArea,
                              QSlider, QTabWidget, QTextEdit, QVBoxLayout, QWidget)
 
@@ -37,6 +37,15 @@ def _detail_box() -> QLabel:
 
 def _html(text) -> str:
     return escape(str(text or "")).replace("\n", "<br>")
+
+
+def _fit_rows(table, most: int = 5):
+    """A short table as tall as its rows (up to `most`), no empty space under one row."""
+    rows = max(1, min(most, table.rowCount()))
+    h = table.horizontalHeader().height() + sum(table.rowHeight(r) for r in range(rows)) + 2 * table.frameWidth()
+    if table.horizontalScrollBar().isVisible():
+        h += table.horizontalScrollBar().height()
+    table.setFixedHeight(h + 4)
 
 
 def _choose(table, keys: list):
@@ -739,8 +748,11 @@ class TaskDialog(QDialog):
         self.ctx, self.task_id = ctx, task_id
         self.changed = False
         self.t: dict = {}
-        self.setMinimumSize(860, 660)
-        self.resize(980, 760)
+        self.setMinimumSize(900, 620)
+        from PyQt6.QtWidgets import QApplication
+        screen = QApplication.primaryScreen()
+        room = screen.availableGeometry() if screen else None
+        self.resize(min(1240, room.width() - 80) if room else 1240, min(880, room.height() - 60) if room else 880)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(24, 20, 24, 18)
         lay.setSpacing(12)
@@ -761,14 +773,30 @@ class TaskDialog(QDialog):
         self.progress.setFixedHeight(10)
         self.progress.setTextVisible(False)
         lay.addWidget(self.progress)
-        self.info = QGridLayout()
-        self.info.setHorizontalSpacing(24)
-        self.info.setVerticalSpacing(6)
-        lay.addLayout(self.info)
+        # body: the facts in a side panel (grouped, scrolls on its own), the alert and the tabs at full height
+        body = QHBoxLayout()
+        body.setSpacing(16)
+        side = QScrollArea()
+        side.setObjectName("factPanel")
+        side.setWidgetResizable(True)
+        side.setFrameShape(QFrame.Shape.NoFrame)
+        side.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        side.setFixedWidth(300)
+        host = QWidget()
+        host.setObjectName("factHost")
+        self.info = QVBoxLayout(host)
+        self.info.setContentsMargins(14, 12, 14, 12)
+        self.info.setSpacing(4)
+        side.setWidget(host)
+        body.addWidget(side)
+        right = QVBoxLayout()
+        right.setSpacing(10)
         self.alert = label("", wrap=True)
-        lay.addWidget(self.alert)
+        right.addWidget(self.alert)
         self.tabs = QTabWidget()
-        lay.addWidget(self.tabs, 1)
+        right.addWidget(self.tabs, 1)
+        body.addLayout(right, 1)
+        lay.addLayout(body, 1)
         # description and result
         self.desc = QTextEdit()
         self.desc.setReadOnly(True)
@@ -797,18 +825,22 @@ class TaskDialog(QDialog):
         self.holds = make_table(["Başladı", "Tür", "Neden", "Beklenen", "Bitti", "İş günü"], stretch=[2], keep=[0])
         dw = QWidget()
         dl = QVBoxLayout(dw)
-        dl.addWidget(label("Gecikme kayıtları", muted=True))
-        self.delays.setMinimumHeight(100)                # a row stays visible above the detail
-        self.delays.setMaximumHeight(190)
-        self.holds.setMinimumHeight(80)
-        self.holds.setMaximumHeight(170)
-        dl.addWidget(self.delays, 1)
+        dl.setSpacing(8)
+        sub = lambda text: (lambda w: (w.setStyleSheet("font-weight:600;"), w)[1])(label(text))
+        dl.addWidget(sub("Gecikme kayıtları"))
+        self.no_delays = label("Gecikme kaydı yok.", muted=True)
+        dl.addWidget(self.no_delays)
+        dl.addWidget(self.delays)                        # as tall as its rows (_fit_rows), the detail below
         self.delay_detail = _detail_box()               # the chosen record in full: the table cuts long texts
         dl.addWidget(self.delay_detail)
         self.delays.itemSelectionChanged.connect(self._show_delay)
-        self.holds_lbl = label("Bekleme ve askı dönemleri", muted=True)
+        dl.addSpacing(8)
+        self.holds_lbl = sub("Bekleme ve askı dönemleri")
         dl.addWidget(self.holds_lbl)
-        dl.addWidget(self.holds, 1)
+        dl.addWidget(self.holds)
+        self.hold_detail = _detail_box()                # the chosen period in full: its reason is not cut
+        dl.addWidget(self.hold_detail)
+        self.holds.itemSelectionChanged.connect(self._show_hold)
         dl.addStretch(1)
         dscroll = QScrollArea()                          # a short window: the tab scrolls, nothing overlaps
         dscroll.setWidgetResizable(True)
@@ -926,6 +958,12 @@ class TaskDialog(QDialog):
                               for h in t["holds"]], [h["id"] for h in t["holds"]])
         self.holds_lbl.setVisible(bool(t["holds"]))
         self.holds.setVisible(bool(t["holds"]))
+        self.delays.setVisible(bool(t["delays"]))
+        self.no_delays.setVisible(not t["delays"])
+        _fit_rows(self.delays)
+        _fit_rows(self.holds, 4)
+        _choose(self.holds, [h["id"] for h in t["holds"] if not h["ended_at"]] or [h["id"] for h in t["holds"]])
+        self._show_hold()
         self.tabs.setTabText(2, f"Gecikme ve bekleme ({len(t['delays']) + len(t['holds'])})")
         set_rows(self.reqs, [[Cell(fmt.stamp(r["ts"]), num=r["ts"].timestamp(), align="left"), r["label"],
                               r["shown"], r["reason"], r.get("requester") or r["username"],
@@ -971,35 +1009,50 @@ class TaskDialog(QDialog):
         if t["revisions"]:
             due += f"  ({t['revisions']} revizyon)"
         late = (f"{t['late_first']} iş günü" if t["late_first"] else "yok")
-        cells = [("Sorumlu", t["owner"] or "atanmadı"), ("Açan", t["requester"] or dash),
-                 ("İlk termin", fmt.day(t["first_due"]) or dash), ("Güncel termin", due),
-                 ("Plan başlangıç", fmt.day(t["plan_start"]) or dash),
-                 ("Gerçek başlangıç", fmt.day(t["actual_start"]) or (dash if t["status"] in (
-                     tasks.PROPOSED, tasks.PLANNED) else "bilinmiyor")),
-                 ("Gerçek bitiş", fmt.day(t["actual_end"]) or dash),
-                 ("Gecikme (ilk termine göre)", late),
-                 ("Plan süresi", fmt.days(t["plan_days"]) or dash),
-                 ("Gerçek süre", fmt.days(t["actual_days"]) or dash),
-                 ("Sonraki aksiyon", t["next_action"] or dash), ("Takip tarihi", fmt.day(t["follow_up"]) or dash),
-                 ("Kapanış onayı", "gerekli" if t["needs_approval"] else "gerekmez"),
-                 ("Destek", ", ".join(x["name"] for x in t.get("supporters", [])) or dash),
-                 ("Onaylayan", f"{t['approved_by']} · {fmt.stamp(t['approved_at'])}" if t["approved_by"] else dash),
-                 ("İlerleme", f"%{t['progress']}"),
-                 ("Sapma", (f"{t['variance_days']:+d} iş günü" if t["variance_days"] is not None else dash))]
-        for i, (k, v) in enumerate(cells):
-            r, c = divmod(i, 4)
-            box = QVBoxLayout()
-            box.setSpacing(0)
-            kl = label(k, muted=True)
-            vl = label(v)
-            vl.setStyleSheet("font-weight:600;")
-            if (k.startswith("Gecikme") and t["late_first"]) or (k == "Takip tarihi" and t["follow_up_late"]):
-                vl.setStyleSheet(f"font-weight:700; color:{T.c['danger']};")
-            box.addWidget(kl)
-            box.addWidget(vl)
-            w = QWidget()
-            w.setLayout(box)
-            self.info.addWidget(w, r, c)
+        groups = [
+            ("Kişiler", [("Sorumlu", t["owner"] or "atanmadı"), ("Açan", t["requester"] or dash),
+                         ("Destek", ", ".join(x["name"] for x in t.get("supporters", [])) or dash),
+                         ("Onaylayan", f"{t['approved_by']} · {fmt.stamp(t['approved_at'])}" if t["approved_by"]
+                          else dash)]),
+            ("Tarihler", [("İlk termin", fmt.day(t["first_due"]) or dash), ("Güncel termin", due),
+                          ("Plan başlangıç", fmt.day(t["plan_start"]) or dash),
+                          ("Gerçek başlangıç", fmt.day(t["actual_start"]) or (dash if t["status"] in (
+                              tasks.PROPOSED, tasks.PLANNED) else "bilinmiyor")),
+                          ("Gerçek bitiş", fmt.day(t["actual_end"]) or dash)]),
+            ("Süreler", [("Plan süresi", fmt.days(t["plan_days"]) or dash),
+                         ("Gerçek süre", fmt.days(t["actual_days"]) or dash),
+                         ("Gecikme (ilk termine göre)", late),
+                         ("Sapma", (f"{t['variance_days']:+d} iş günü" if t["variance_days"] is not None else dash)),
+                         ("İlerleme", f"%{t['progress']}")]),
+            ("Takip", [("Sonraki aksiyon", t["next_action"] or dash), ("Takip tarihi", fmt.day(t["follow_up"]) or dash),
+                       ("Kapanış onayı", "gerekli" if t["needs_approval"] else "gerekmez")]),
+        ]
+        long_ = {"Sonraki aksiyon", "Destek", "Onaylayan"}             # long texts: under their name, wrapped
+        for g, (title, cells) in enumerate(groups):
+            head = label(title, muted=True)
+            head.setStyleSheet(f"font-size:11px; font-weight:700; color:{T.c['muted']};"
+                               f" padding-top:{10 if g else 0}px;")
+            self.info.addWidget(head)
+            for k, v in cells:
+                red = (k.startswith("Gecikme") and t["late_first"]) or (k == "Takip tarihi" and t["follow_up_late"])
+                vl = label(v, wrap=k in long_ and v != dash)
+                vl.setStyleSheet(f"font-weight:{700 if red else 600};" + (f" color:{T.c['danger']};" if red else ""))
+                vl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                kl = label(k, muted=True)
+                if k in long_ and v != dash:
+                    self.info.addWidget(kl)
+                    self.info.addWidget(vl)
+                    continue
+                row = QHBoxLayout()
+                row.setSpacing(8)
+                row.addWidget(kl, 1)
+                vl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                row.addWidget(vl)
+                w = QWidget()
+                w.setLayout(row)
+                row.setContentsMargins(0, 2, 0, 2)
+                self.info.addWidget(w)
+        self.info.addStretch(1)
         msg, tone = "", None
         if t["overdue"]:
             msg, tone = ((f"⛔ Termin {t['late_days']} iş günü önce geçti; iş hâlâ bitmedi." if t["late_days"] else
@@ -1160,6 +1213,19 @@ class TaskDialog(QDialog):
                          f"{escape(r.get('decider') or r['decided_by'] or '')} · {fmt.stamp(r['decided_at'])}"
                          + (f" — {_html(r['decision_note'])}" if r["decision_note"] else ""))
         self.req_detail.setText("<br>".join(lines))
+
+    def _show_hold(self):
+        h = next((x for x in self.t.get("holds", []) if x["id"] == selected_key(self.holds)), None)
+        self.hold_detail.setVisible(h is not None)
+        if h is None:
+            return
+        m = lambda k: f"<span style='color:{T.c['muted']}'>{tr_(k)}:</span> "
+        end = fmt.stamp(h["ended_at"]) if h["ended_at"] else tr_("sürüyor")
+        lines = [(f"<b>{escape(tr_(h['label']))}</b> · {fmt.stamp(h['started_at'])} → {escape(end)}"
+                  f" · {tr_('{} iş günü').replace('{}', str(h['days']))}"), m("Neden") + _html(h["reason"])]
+        if h["party"]:
+            lines.append(m("Beklenen") + escape(h["party"]))
+        self.hold_detail.setText("<br>".join(lines))
 
     def _show_delay(self):
         x = next((d for d in self.t.get("delays", []) if d["id"] == selected_key(self.delays)), None)

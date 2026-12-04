@@ -245,6 +245,8 @@ QListWidget#reportNav::item:selected { background: @primary_soft; color: @text; 
 QWidget#panelRow:hover { background: @surface2; }
 QLabel#quote { color: @text; border-left: 3px solid @border2; padding: 1px 0px 1px 8px; }
 QLabel#detailBox { background: @surface2; border: 1px solid @border; border-radius: 8px; padding: 8px 12px; }
+QScrollArea#factPanel { background: @surface2; border: 1px solid @border; border-radius: 10px; }
+QWidget#factHost { background: transparent; }
 QDialog QLabel[muted="true"] { color: @muted; }
 QGroupBox { border: 1px solid @border; border-radius: 8px; margin-top: 14px; padding: 16px 12px 12px 12px; font-weight: 600; }
 QGroupBox::title { subcontrol-origin: margin; left: 14px; padding: 0 6px; color: @muted; }

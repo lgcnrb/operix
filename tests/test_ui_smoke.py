@@ -552,6 +552,14 @@ def test_home_panel_shows_a_new_task_and_opens_it(tmp_path, monkeypatch):
         mc = task_dialogs.TaskDialog(m.ctx, tid)                    # the task card: the open request in full below
         assert not mc.req_detail.isHidden() and reason in mc.req_detail.text() and "Ali" in mc.req_detail.text()
         mc.close()
+        hold = "Üretim yeni ürüne geçiyor; ayar, deneme üretiminden sonra yapılacak, hat boşalınca devam edilecek."
+        with session_scope(eng) as s:                              # a hold: its reason in full beside the table
+            tasks.hold_task(s, ali, tid, hold, "Üretim")
+        mc = task_dialogs.TaskDialog(m.ctx, tid)
+        assert not mc.hold_detail.isHidden() and hold in mc.hold_detail.text()
+        assert mc.no_delays.isVisibleTo(mc.no_delays.parentWidget()) and mc.delays.isHidden()   # no delay: one line
+        assert mc.findChild(QLabel, "") is not None and mc.info.count() > 15    # the facts in the side panel
+        mc.close()
         m.close()
     finally:
         eng.dispose()

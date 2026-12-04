@@ -3,6 +3,10 @@
 Newest first. "Schema N" means the database is upgraded to version N automatically on the first start, after a backup.
 
 ## 0.1.0 (not released yet)
+- **Task card, easier to read:** the facts stand in a side panel grouped as people, dates, durations and follow-up,
+  so the tabs get the full height of the card; the card opens larger on a big screen; an empty delay list is one
+  line instead of an empty table, short tables are as tall as their rows, and the chosen hold / suspension shows
+  in full below its table (start, end, work days, reason, who is awaited).
 - **Flow and bottlenecks, reworked** (desktop, web and the printed report): the stages as cards — the main line
   (plan approval → start → closing approval) with arrows and the stops on the way (blocks, suspensions, requests,
   management decisions) — each with the tasks waiting now, how long, and its share, the bottleneck marked; a

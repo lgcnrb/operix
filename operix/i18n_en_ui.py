@@ -3,7 +3,9 @@
 # SPDX-License-Identifier: MIT
 """English dictionary — user-interface texts (see i18n_en.py for the format)."""
 
-DATA = r"""Sürüm kaydet || Save version
+DATA = r"""Kişiler || People
+Tarihler || Dates
+Sürüm kaydet || Save version
 ort. || avg.
 en uzun || longest
 biten || finished
