@@ -11,6 +11,8 @@ from datetime import date, datetime
 from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from . import clock
+
 
 class Base(DeclarativeBase):
     pass
@@ -23,7 +25,7 @@ class Department(Base):
     name: Mapped[str] = mapped_column(String(80), unique=True)
     manager_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"), nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=clock.now)
 
 
 class PickValue(Base):
@@ -35,7 +37,7 @@ class PickValue(Base):
     value: Mapped[str] = mapped_column(String(120))
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_by: Mapped[str] = mapped_column(String(60), default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=clock.now)
 
 
 class PlaceDepartment(Base):
@@ -59,7 +61,7 @@ class User(Base):
     must_change: Mapped[bool] = mapped_column(Boolean, default=False)
     failed_count: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=clock.now)
     last_login: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     pages_json: Mapped[str | None] = mapped_column(Text, nullable=True)   # pages chosen by the admin (None = role default)
     web_access: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")   # may sign in to the web UI
@@ -91,8 +93,8 @@ class Task(Base):
     approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     cancel_reason: Mapped[str] = mapped_column(String(200), default="", server_default="")
     created_by: Mapped[str] = mapped_column(String(40), default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=clock.now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=clock.now)
     # where the task came from when it was imported ("<file>#<row>"): importing the same file again adds nothing twice
     import_ref: Mapped[str] = mapped_column(String(160), default="", server_default="", index=True)
     first_due: Mapped[date | None] = mapped_column(Date, nullable=True)                    # T0: never changes
@@ -113,7 +115,7 @@ class TaskDelay(Base):
     __tablename__ = "task_delay"
     id: Mapped[int] = mapped_column(primary_key=True)
     task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
-    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=clock.now)
     username: Mapped[str] = mapped_column(String(40), default="")
     reason: Mapped[str] = mapped_column(String(4))                    # G01…G16
     # what was missed: START (began after the planned start), TARGET (the follow-up date / next step), DUE (the
@@ -138,7 +140,7 @@ class TaskHold(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
     kind: Mapped[str] = mapped_column(String(10))                     # HOLD | SUSPEND
-    started_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=clock.now)
     username: Mapped[str] = mapped_column(String(40), default="")
     reason: Mapped[str] = mapped_column(String(200), default="")
     party: Mapped[str] = mapped_column(String(120), default="")       # who / what it waits for
@@ -154,7 +156,7 @@ class TaskRequest(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
     kind: Mapped[str] = mapped_column(String(10))                     # DUE | TRANSFER
-    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=clock.now)
     username: Mapped[str] = mapped_column(String(40), default="")
     value: Mapped[str] = mapped_column(String(40), default="")        # ISO date | user id
     reason: Mapped[str] = mapped_column(Text, default="")
@@ -170,7 +172,7 @@ class TaskRisk(Base):
     __tablename__ = "task_risk"
     id: Mapped[int] = mapped_column(primary_key=True)
     task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
-    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=clock.now)
     username: Mapped[str] = mapped_column(String(40), default="")
     title: Mapped[str] = mapped_column(String(200))
     category: Mapped[str] = mapped_column(String(20), default="")
@@ -185,7 +187,7 @@ class TaskRisk(Base):
     residual_probability: Mapped[int | None] = mapped_column(Integer, nullable=True)
     residual_impact: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(String(12), default="OPEN")     # OPEN | CONTROLLED | OCCURRED | CLOSED
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=clock.now)
 
 
 class TaskAction(Base):
@@ -195,7 +197,7 @@ class TaskAction(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
     risk_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=clock.now)
     username: Mapped[str] = mapped_column(String(40), default="")
     text: Mapped[str] = mapped_column(String(200))
     owner_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -213,7 +215,7 @@ class TaskDecision(Base):
     __tablename__ = "task_decision"
     id: Mapped[int] = mapped_column(primary_key=True)
     task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
-    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=clock.now)
     username: Mapped[str] = mapped_column(String(40), default="")
     question: Mapped[str] = mapped_column(String(200))
     authority: Mapped[str] = mapped_column(String(120), default="")
@@ -232,7 +234,7 @@ class TaskSupport(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id"), index=True)
-    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=clock.now)
     username: Mapped[str] = mapped_column(String(40), default="")
 
 
@@ -241,7 +243,7 @@ class ReportSnapshot(Base):
     data version. Never changed or deleted: a later computation is a new version."""
     __tablename__ = "report_snapshot"
     id: Mapped[int] = mapped_column(primary_key=True)
-    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=clock.now, index=True)
     username: Mapped[str] = mapped_column(String(40), default="")
     key: Mapped[str] = mapped_column(String(20))
     title: Mapped[str] = mapped_column(String(80), default="")
@@ -261,7 +263,7 @@ class TaskLink(Base):
     after_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
     kind: Mapped[str] = mapped_column(String(2), default="FS")
     lag: Mapped[int] = mapped_column(Integer, default=0)
-    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=clock.now)
     username: Mapped[str] = mapped_column(String(40), default="")
 
 
@@ -270,7 +272,7 @@ class TaskLog(Base):
     __tablename__ = "task_log"
     id: Mapped[int] = mapped_column(primary_key=True)
     task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
-    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=clock.now, index=True)
     username: Mapped[str] = mapped_column(String(40), default="")
     field: Mapped[str] = mapped_column(String(20))                    # new | status | owner | plan_end | comment | file …
     old: Mapped[str] = mapped_column(String(200), default="")
@@ -283,7 +285,7 @@ class TaskComment(Base):
     __tablename__ = "task_comment"
     id: Mapped[int] = mapped_column(primary_key=True)
     task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
-    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=clock.now)
     username: Mapped[str] = mapped_column(String(40), default="")
     text: Mapped[str] = mapped_column(Text)
 
@@ -294,7 +296,7 @@ class TaskFile(Base):
     __tablename__ = "task_file"
     id: Mapped[int] = mapped_column(primary_key=True)
     task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), index=True)
-    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=clock.now)
     username: Mapped[str] = mapped_column(String(40), default="")
     name: Mapped[str] = mapped_column(String(160))                    # original file name (shown)
     stored: Mapped[str] = mapped_column(String(80), unique=True)      # file name on disk (unique, never reused)
@@ -310,7 +312,7 @@ class Notification(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id"), index=True)
     task_id: Mapped[int | None] = mapped_column(ForeignKey("task.id"), nullable=True)
-    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=clock.now, index=True)
     kind: Mapped[str] = mapped_column(String(20))                     # ASSIGNED | DUE_SOON | OVERDUE | APPROVAL | …
     text: Mapped[str] = mapped_column(String(200), default="")
     dedup: Mapped[str] = mapped_column(String(80))
@@ -321,7 +323,7 @@ class Notification(Base):
 class AuditLog(Base):
     __tablename__ = "audit_log"
     id: Mapped[int] = mapped_column(primary_key=True)
-    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=clock.now, index=True)
     username: Mapped[str] = mapped_column(String(40), default="")
     action: Mapped[str] = mapped_column(String(40))
     detail: Mapped[str] = mapped_column(String(300), default="")
@@ -337,8 +339,8 @@ class UserSession(Base):
     platform: Mapped[str] = mapped_column(String(10))                    # desktop | web
     device: Mapped[str] = mapped_column(String(120), default="")
     ip: Mapped[str] = mapped_column(String(60), default="")
-    started_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
-    last_seen: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=clock.now)
+    last_seen: Mapped[datetime] = mapped_column(DateTime, default=clock.now)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     end_reason: Mapped[str] = mapped_column(String(80), default="")
 
@@ -348,7 +350,7 @@ class WebAccessLog(Base):
     Page files (js / css / icons) are not logged. Kept for web_log.RETENTION_DAYS days."""
     __tablename__ = "web_access_log"
     id: Mapped[int] = mapped_column(primary_key=True)
-    ts: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=clock.now, index=True)
     username: Mapped[str] = mapped_column(String(40), default="", index=True)
     ip: Mapped[str] = mapped_column(String(45), default="")
     device: Mapped[str] = mapped_column(String(60), default="")       # e.g. "Android · Chrome"

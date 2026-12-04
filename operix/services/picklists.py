@@ -11,12 +11,11 @@ groups in the reports.
 - Similar names already in the data can be merged into one spelling (`similar_groups` / `merge`)."""
 import difflib
 import re
-from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import authz
+from .. import authz, clock
 from ..errors import DomainError
 from ..models import PickValue
 
@@ -145,7 +144,7 @@ def canonical(s: Session, kind: str, text: str, department_id: int | None = None
 
 
 def _insert(s: Session, kind: str, name: str, actor: str):
-    s.add(PickValue(kind=kind, value=name, created_by=actor, created_at=datetime.now()))
+    s.add(PickValue(kind=kind, value=name, created_by=actor, created_at=clock.now()))
     s.flush()
 
 
@@ -203,7 +202,7 @@ def set_active(s: Session, kind: str, name: str, active: bool, actor: str = ""):
     if row is None:
         if name not in _builtin(kind):
             raise PickListError("Kayıt bulunamadı")
-        row = PickValue(kind=kind, value=name, created_by=actor, created_at=datetime.now())
+        row = PickValue(kind=kind, value=name, created_by=actor, created_at=clock.now())
         s.add(row)
     row.active = bool(active)
     _audit(s, actor, f"{_label(kind)} {'aktif' if active else 'pasif'}: {name}")

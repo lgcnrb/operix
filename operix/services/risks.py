@@ -15,11 +15,12 @@ Rules
     be met as planned. A plan is never moved silently.
   - Early warnings (§9.2) are signals, not predictions of a delay.
 Every change goes to the task's history (TaskLog) in the same transaction."""
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import clock
 from ..models import Task, TaskAction, TaskDecision, TaskLink, TaskRisk, User
 from . import tasks
 from .tasks import TaskError
@@ -94,7 +95,7 @@ def add_risk(s: Session, who: dict, task_id: int, title: str, category: str, pro
                  probability=_scale(probability, "Olasılık"), impact=_scale(impact, "Etki"),
                  rationale=(rationale or "").strip()[:4000], owner_id=_user_id(s, owner_id) or t.owner_id,
                  prevention=_text(prevention, 200), fallback=_text(fallback, 200), due=due, follow_up=follow_up,
-                 updated_at=datetime.now())
+                 updated_at=clock.now())
     s.add(r)
     s.flush()
     tasks._log_change(s, t, u, "risk", "", f"{title} · {level(r.probability, r.impact)}")
@@ -130,7 +131,7 @@ def update_risk(s: Session, who: dict, risk_id: int, *, status: str | None = Non
         r.prevention = _text(prevention, 200)
     if follow_up != "":
         r.follow_up = follow_up
-    r.updated_at = datetime.now()
+    r.updated_at = clock.now()
     tasks._log_change(s, t, u, "risk", old, f"{RISK_STATUS[r.status]} · {level(r.probability, r.impact)}"
                       + (f" · {note.strip()}" if note.strip() else ""))
 
@@ -184,13 +185,13 @@ def set_action(s: Session, who: dict, action_id: int, status: str, note: str = "
             raise TaskError("Bu aksiyonu yalnız sorumlusu veya işin yöneticisi tamamlayabilir")
         if a.status != "OPEN":
             raise TaskError("Yalnız açık aksiyon tamamlanır")
-        a.status, a.done_at, a.done_note = "DONE", datetime.now(), _text(note, 200)
+        a.status, a.done_at, a.done_note = "DONE", clock.now(), _text(note, 200)
     elif status == "VERIFIED":
         if not manager:
             raise TaskError("Aksiyonu yalnız işin yöneticisi doğrular")
         if a.status != "DONE":
             raise TaskError("Önce aksiyonun yapıldığı bildirilmeli")
-        a.status, a.verified_by, a.verified_at = "VERIFIED", u.username, datetime.now()
+        a.status, a.verified_by, a.verified_at = "VERIFIED", u.username, clock.now()
     elif status == "CANCELLED":
         if not manager:
             raise TaskError("Aksiyonu yalnız işin yöneticisi iptal eder")
@@ -240,7 +241,7 @@ def decide(s: Session, who: dict, decision_id: int, decision: str):
     decision = (decision or "").strip()
     if len(decision) < 3:
         raise TaskError("Verilen kararı yazın")
-    d.status, d.decision, d.decided_by, d.decided_at = "DECIDED", decision[:4000], u.username, datetime.now()
+    d.status, d.decision, d.decided_by, d.decided_at = "DECIDED", decision[:4000], u.username, clock.now()
     tasks._log_change(s, t, u, "decision", d.question, decision[:200])
 
 

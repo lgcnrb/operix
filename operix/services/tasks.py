@@ -40,8 +40,8 @@ from pathlib import Path
 from sqlalchemy import event, func, or_, select
 from sqlalchemy.orm import Session
 
+from .. import clock, workdays
 from .. import log as applog
-from .. import workdays
 from ..config import FILES_DIR, can
 from ..errors import DomainError
 from ..models import (Department, Notification, Task, TaskComment, TaskDelay, TaskFile, TaskHold, TaskLog,
@@ -208,7 +208,7 @@ def _bump_versions(session, _flush_context, _instances):
 
 # ---------------------------------------------------------------- facts
 def today() -> date:
-    return date.today()
+    return clock.today()
 
 
 def rate(part: int, whole: int) -> float | None:
@@ -346,7 +346,7 @@ def _seen(s: Session, user_id: int, task_id: int, kind: str | None = None):
     if kind:
         q = q.where(Notification.kind == kind)
     for n in s.scalars(q):
-        n.read_at = datetime.now()
+        n.read_at = clock.now()
 
 
 def _txt(v) -> str:
@@ -381,7 +381,7 @@ def _managers_of(s: Session, t: Task) -> list[int]:
 
 
 def _stamp() -> str:
-    return datetime.now().strftime("%Y%m%d%H%M%S%f")
+    return clock.now().strftime("%Y%m%d%H%M%S%f")
 
 
 # ---------------------------------------------------------------- reading
@@ -471,7 +471,7 @@ def get_task(s: Session, who: dict, task_id: int) -> dict:
     d["holds"] = [{"id": h.id, "kind": h.kind, "label": "Askıya alındı" if h.kind == "SUSPEND" else "Beklemede",
                    "started_at": h.started_at, "ended_at": h.ended_at, "username": h.username, "reason": h.reason,
                    "party": h.party, "end_note": h.end_note,
-                   "days": v.cal.between(h.started_at.date(), (h.ended_at or datetime.now()).date())}
+                   "days": v.cal.between(h.started_at.date(), (h.ended_at or clock.now()).date())}
                   for h in s.scalars(select(TaskHold).where(TaskHold.task_id == t.id).order_by(TaskHold.id.desc()))]
     d["requests"] = [_request_dict(r, v) for r in s.scalars(select(TaskRequest).where(TaskRequest.task_id == t.id)
                                                             .order_by(TaskRequest.id.desc()))]
@@ -611,7 +611,7 @@ def create_task(s: Session, who: dict, *, title: str, description: str = "", cat
              priority=_check_priority(priority), status=PLANNED if manager else PROPOSED,
              plan_start=plan_start, plan_end=plan_end, first_due=plan_end if manager else None,
              needs_approval=bool(needs_approval), next_action=_text(next_action, 200), follow_up=follow_up,
-             created_by=u.username, created_at=datetime.now(), updated_at=datetime.now())
+             created_by=u.username, created_at=clock.now(), updated_at=clock.now())
     s.add(t)
     s.flush()
     _log_change(s, t, u, "new", "", t.title)
@@ -636,7 +636,7 @@ def approve_plan(s: Session, who: dict, task_id: int, note: str = "", version: i
         raise TaskError("Yalnız plan onayı bekleyen bir iş onaylanabilir")
     if t.plan_end is None:
         raise TaskError("Termin girilmeden plan onaylanamaz")
-    t.status, t.first_due, t.updated_at = PLANNED, t.plan_end, datetime.now()
+    t.status, t.first_due, t.updated_at = PLANNED, t.plan_end, clock.now()
     _log_change(s, t, u, "plan_ok", STATUS_LABELS[PROPOSED], STATUS_LABELS[PLANNED])
     if note.strip():
         add_comment(s, who, task_id, note)
@@ -741,7 +741,7 @@ def update_task(s: Session, who: dict, task_id: int, *, reason: str = "", versio
             notify(s, t.owner_id, t, "DUE_CHANGED", f"#{t.id} {t.title} · {_txt(old)} → {_txt(v)}",
                    f"duechg|{t.id}|{_stamp()}")
     if changed:
-        t.updated_at = datetime.now()
+        t.updated_at = clock.now()
     return changed
 
 
@@ -769,7 +769,7 @@ def start_task(s: Session, who: dict, task_id: int, on: date | None = None, vers
                         f"başlamanın nedenini girin")
     t.actual_start = start
     t.status = IN_PROGRESS
-    t.updated_at = datetime.now()
+    t.updated_at = clock.now()
     _log_change(s, t, u, "status", STATUS_LABELS[PLANNED], STATUS_LABELS[IN_PROGRESS])
     _log_change(s, t, u, "actual_start", "", t.actual_start or "bilinmiyor")
     if behind > 0 and late:
@@ -828,7 +828,7 @@ def set_progress(s: Session, who: dict, task_id: int, progress: int, note: str =
     if progress != t.progress:
         _log_change(s, t, u, "progress", f"%{t.progress}", f"%{progress}")
         t.progress = progress
-        t.updated_at = datetime.now()
+        t.updated_at = clock.now()
     if note.strip():
         add_comment(s, who, task_id, note)
     _set_follow_up(s, t, u, next_action, follow_up)
@@ -842,7 +842,7 @@ def _set_follow_up(s: Session, t: Task, u: User, next_action: str | None, follow
     if follow_up != "" and follow_up != t.follow_up:
         _log_change(s, t, u, "follow_up", t.follow_up, follow_up)
         t.follow_up = follow_up
-    t.updated_at = datetime.now()
+    t.updated_at = clock.now()
 
 
 def update_follow_up(s: Session, who: dict, task_id: int, next_action: str, follow_up: date | None, note: str = "",
@@ -901,10 +901,10 @@ def complete_task(s: Session, who: dict, task_id: int, on: date | None = None, n
     t.result, t.solution = result[:TEXT_MAX], solution
     self_approve = manages(u, t) and can(u.role, "task_approve")
     if self_approve or not t.needs_approval:
-        t.status, t.approved_by, t.approved_at = DONE, u.username, datetime.now()
+        t.status, t.approved_by, t.approved_at = DONE, u.username, clock.now()
     else:
         t.status = WAITING
-    t.updated_at = datetime.now()
+    t.updated_at = clock.now()
     _log_change(s, t, u, "actual_end", "", end)
     _log_change(s, t, u, "result", "", result[:200])
     _log_change(s, t, u, "status", STATUS_LABELS[old], STATUS_LABELS[t.status])
@@ -971,13 +971,13 @@ def remove_supporter(s: Session, who: dict, task_id: int, user_id: int):
 def _end_requests(s: Session, t: Task, u: User, note: str):
     """Requests still waiting when the work ends (completed / cancelled) are closed: nothing is left to decide."""
     for r in s.scalars(select(TaskRequest).where(TaskRequest.task_id == t.id, TaskRequest.status == "OPEN")):
-        r.status, r.decided_by, r.decided_at, r.decision_note = "REJECTED", u.username, datetime.now(), note
+        r.status, r.decided_by, r.decided_at, r.decision_note = "REJECTED", u.username, clock.now(), note
     _seen(s, 0, t.id, "REQUEST")
 
 
 def _resolve_delays(s: Session, t: Task):
     for x in s.scalars(select(TaskDelay).where(TaskDelay.task_id == t.id, TaskDelay.resolved_at.is_(None))):
-        x.resolved_at = datetime.now()
+        x.resolved_at = clock.now()
 
 
 def approve_task(s: Session, who: dict, task_id: int, note: str = "", version: int | None = None):
@@ -987,7 +987,7 @@ def approve_task(s: Session, who: dict, task_id: int, note: str = "", version: i
         raise TaskError("Bu işi onaylama yetkiniz yok")
     if t.status != WAITING:
         raise TaskError("Yalnız onay bekleyen bir iş onaylanabilir")
-    t.status, t.approved_by, t.approved_at, t.updated_at = DONE, u.username, datetime.now(), datetime.now()
+    t.status, t.approved_by, t.approved_at, t.updated_at = DONE, u.username, clock.now(), clock.now()
     _log_change(s, t, u, "approved", STATUS_LABELS[WAITING], STATUS_LABELS[DONE])
     _seen(s, 0, t.id, "APPROVAL")               # decided: no other approver is asked any more
     if note.strip():
@@ -1007,7 +1007,7 @@ def return_task(s: Session, who: dict, task_id: int, note: str, version: int | N
     if len((note or "").strip()) < 3:
         raise TaskError("Geri gönderme nedenini yazın")
     old_end = t.actual_end
-    t.status, t.actual_end, t.progress, t.updated_at = IN_PROGRESS, None, min(t.progress, 90), datetime.now()
+    t.status, t.actual_end, t.progress, t.updated_at = IN_PROGRESS, None, min(t.progress, 90), clock.now()
     _log_change(s, t, u, "returned", _txt(old_end), note.strip())
     _seen(s, 0, t.id, "APPROVAL")
     add_comment(s, who, task_id, "Geri gönderildi: " + note.strip())
@@ -1028,7 +1028,7 @@ def cancel_task(s: Session, who: dict, task_id: int, reason: str, notify_owner: 
     if len(reason) < 3:
         raise TaskError("İptal nedenini yazın")
     old = t.status
-    t.status, t.cancel_reason, t.updated_at = CANCELLED, reason[:200], datetime.now()
+    t.status, t.cancel_reason, t.updated_at = CANCELLED, reason[:200], clock.now()
     _log_change(s, t, u, "cancelled", STATUS_LABELS[old], reason)
     _close_hold(s, t, u, "İptal edildi")
     _resolve_delays(s, t)
@@ -1068,7 +1068,7 @@ def reopen_task(s: Session, who: dict, task_id: int, note: str, version: int | N
     if started and not t.actual_start:
         t.actual_start = today()
     t.progress = min(t.progress, 90) if started else 0
-    t.updated_at = datetime.now()
+    t.updated_at = clock.now()
     _log_change(s, t, u, "reopened", STATUS_LABELS[old], note)
     add_comment(s, who, task_id, "Yeniden açıldı: " + note)
     if plan_end is not None and plan_end != t.plan_end:
@@ -1090,7 +1090,7 @@ def _open_hold(s: Session, t: Task) -> TaskHold | None:
 def _close_hold(s: Session, t: Task, u: User, note: str):
     h = _open_hold(s, t)
     if h is not None:
-        h.ended_at, h.end_username, h.end_note = datetime.now(), u.username, note[:200]
+        h.ended_at, h.end_username, h.end_note = clock.now(), u.username, note[:200]
 
 
 def hold_task(s: Session, who: dict, task_id: int, reason: str, party: str = "", follow_up: date | None = None,
@@ -1109,7 +1109,7 @@ def hold_task(s: Session, who: dict, task_id: int, reason: str, party: str = "",
         raise TaskError("Takip tarihi geçmiş bir gün olamaz")
     old = t.status
     s.add(TaskHold(task_id=t.id, kind="HOLD", username=u.username, reason=reason, party=_text(party, 120)))
-    t.status, t.updated_at = ON_HOLD, datetime.now()
+    t.status, t.updated_at = ON_HOLD, clock.now()
     if follow_up:
         t.follow_up = follow_up
     t.next_action = _text(f"Bekleniyor: {party or reason}", 200)
@@ -1133,7 +1133,7 @@ def suspend_task(s: Session, who: dict, task_id: int, reason: str, version: int 
     old = t.status
     _close_hold(s, t, u, "Askıya alındı")
     s.add(TaskHold(task_id=t.id, kind="SUSPEND", username=u.username, reason=reason))
-    t.status, t.updated_at = SUSPENDED, datetime.now()
+    t.status, t.updated_at = SUSPENDED, clock.now()
     _log_change(s, t, u, "suspend", STATUS_LABELS[old], reason)
     if t.owner_id and t.owner_id != u.id:
         notify(s, t.owner_id, t, "SUSPENDED", f"#{t.id} {t.title}: {reason}", f"suspend|{t.id}|{_stamp()}")
@@ -1152,7 +1152,7 @@ def resume_task(s: Session, who: dict, task_id: int, note: str, version: int | N
         raise TaskError("Engelin nasıl çözüldüğünü yazın")
     old = t.status
     _close_hold(s, t, u, note)
-    t.status, t.updated_at = (IN_PROGRESS if t.actual_start else PLANNED), datetime.now()
+    t.status, t.updated_at = (IN_PROGRESS if t.actual_start else PLANNED), clock.now()
     if (t.next_action or "").startswith("Bekleniyor:"):
         t.next_action = ""
     _log_change(s, t, u, "resume", STATUS_LABELS[old], note)
@@ -1203,7 +1203,7 @@ def add_delay(s: Session, who: dict, task_id: int, reason: str, note: str, actio
                   source=_text(source, 120), impact=_text(impact, 200), action=action, stage=stage,
                   action_owner_id=_check_user(s, action_owner_id, "Aksiyon sorumlusu") or t.owner_id,
                   revised_due=revised_due, follow_up=follow_up, due_at_record=missed,
-                  resolved_at=datetime.now() if stage in ("START", "TARGET") else None)
+                  resolved_at=clock.now() if stage in ("START", "TARGET") else None)
     s.add(x)
     s.flush()
     _log_change(s, t, u, "delay", "", f"{DELAY_STAGES[stage]} · {reason} {DELAY_REASONS[reason]}")
@@ -1297,7 +1297,7 @@ def decide_request(s: Session, who: dict, request_id: int, approve: bool, note: 
             update_task(s, who, t.id, priority=r.value)
         elif r.kind == "CANCEL":
             r.status = "APPROVED"                  # decided before the task closes (a closed task's requests end)
-            r.decided_by, r.decided_at, r.decision_note = u.username, datetime.now(), note[:200]
+            r.decided_by, r.decided_at, r.decision_note = u.username, clock.now(), note[:200]
             cancel_task(s, who, t.id, f"Talep ({r.username}): {r.reason}"[:200])
         else:                                      # part / service / stop: the manager arranges it — an action
             from . import risks
@@ -1305,7 +1305,7 @@ def decide_request(s: Session, who: dict, request_id: int, approve: bool, note: 
             risks.add_action(s, who, t.id, f"{REQUEST_LABELS[r.kind]}: {r.value or r.reason}"[:200], u.id, due)
     if r.status == "OPEN":
         r.status = "APPROVED" if approve else "REJECTED"
-        r.decided_by, r.decided_at, r.decision_note = u.username, datetime.now(), note[:200]
+        r.decided_by, r.decided_at, r.decision_note = u.username, clock.now(), note[:200]
     _log_change(s, t, u, "decision", REQUEST_LABELS.get(r.kind, r.kind), "onaylandı" if approve else f"reddedildi: {note}")
     _seen(s, 0, t.id, "REQUEST")
     asker = s.scalar(select(User.id).where(User.username == r.username))
@@ -1724,7 +1724,7 @@ def mark_read(s: Session, who: dict, ids: list[int] | None = None) -> int:
         q = q.where(Notification.id.in_(ids))
     n = 0
     for x in s.scalars(q):
-        x.read_at = datetime.now()
+        x.read_at = clock.now()
         n += 1
     return n
 

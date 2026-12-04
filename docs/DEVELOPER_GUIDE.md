@@ -22,6 +22,7 @@ operix/
   db.py                    engine, guards, migrations, health check, backups, restore
   models.py                tables
   seal.py                  history / audit-log seal
+  clock.py                 the time work records are written with (now; the sample data sets the day)
   fmt.py                   Turkish number / date / rate formats
   help.py                  page help (ⓘ); serves docs/USER_GUIDE.<lang>.html (the short guide as fallback)
   guide.py                 reader of docs/USER_GUIDE.<lang>.md (guide window + tools/guide_build.py)

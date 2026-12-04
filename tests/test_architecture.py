@@ -306,3 +306,21 @@ def test_schema_6_delay_records_get_their_stage(tmp_path, monkeypatch):
     with pytest.raises(Exception, match="değiştirilemez"), eng.begin() as c:
         c.exec_driver_sql("UPDATE task_delay SET stage = 'START'")
     eng.dispose()
+
+
+def test_work_records_take_the_time_from_the_clock():
+    """Task and risk records are written with clock.now() (the demo lives each story on its day); a stray
+    datetime.now() there would stamp a demo event with today and break its order."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "operix"
+    for rel in ("services/tasks.py", "services/risks.py", "services/picklists.py", "models.py"):
+        text = (root / rel).read_text(encoding="utf-8")
+        assert "datetime.now()" not in text and "default=datetime.now" not in text, rel
+    from datetime import datetime, timedelta
+    from operix import clock
+    past = datetime.now() - timedelta(days=30)
+    with clock.at(past):
+        assert clock.now() == past and clock.today() == past.date()
+    with clock.at(datetime.now() + timedelta(days=5)):          # the future cannot have happened
+        assert clock.now() <= datetime.now()
+    assert abs((clock.now() - datetime.now()).total_seconds()) < 5

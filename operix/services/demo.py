@@ -4,14 +4,17 @@
 """Invented sample data (`run.py --demo` into an EMPTY database): a maintenance department with six units, its
 managers and staff, and about 90 tasks over the last twelve weeks and the next two — every state and every event of the
 work (late starts and finishes with their reasons, missed targets, holds, a suspension, returns, a reopening,
-proposals, requests of every kind, support staff, risks, actions, decisions and dependencies). Everything is written
-through the real services, so the history, the seals, the rules and the notifications are what real use would produce.
+proposals, requests of every kind, support staff, risks, actions, decisions, dependencies, notes, attached files,
+saved report versions and the year's fixed public holidays). Everything is written through the real services, so the
+history, the seals, the rules and the notifications are what real use would produce — and every event is written on
+the day it happened (clock.at), so waits, approvals and the history carry believable dates.
 Nothing here is real: names, tasks, machines and places are made up."""
-from datetime import date, datetime, timedelta
+import io
+from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import clock
 from ..models import Task
 from . import auth, departments, picklists, tasks
 
@@ -172,10 +175,38 @@ STEPS = {"Periyodik bakım": ("Filtre ve yağ değişimi, ardından deneme çal�
          "Kurulum / montaj": ("Montajın tamamlanması ve devreye alma", "Montaj yerleri hazırlandı, malzeme sahada."),
          "Temizlik / düzen": ("Son temizlik ve fotoğraflı kayıt", "Bölgenin yarısı temizlendi."),
          "İdari iş": ("Kayıtların sisteme işlenmesi", "Listeler hazırlandı.")}
+# what the task is about, per category ({m}: machine, {p}: line / area)
+DESCRIPTIONS = {
+    "Periyodik bakım": "{m} için bakım planındaki periyodik bakım: yağ ve filtrelerin değişimi, bağlantı ve "
+                       "sızdırmazlık kontrolü, ardından deneme çalıştırması. Bakım formu doldurulup işe eklenecek.",
+    "Arıza / onarım": "{p} bölgesinde {m} arızası: arızanın kaynağı bulunacak, gereken parça değiştirilecek ve "
+                      "fonksiyon testi yapılacak. Üretimle duruş saati önceden konuşulmalı.",
+    "Denetim / kontrol": "{m} için yıllık kontrol: ölçümler alınıp sınır değerlerle karşılaştırılacak, sapma varsa "
+                         "düzeltici iş açılacak. Ölçüm sonuçları işe dosya olarak eklenecek.",
+    "İyileştirme": "{p} için iyileştirme: mevcut durum ölçülecek, yeni ayar / düzen operatörlerle birlikte denenecek "
+                   "ve sonuç bir hafta izlenecek.",
+    "Proje": "{p} kapsamında çok adımlı proje: haftalık ilerleme toplantısı, ilgili birimlerle koordinasyon ve "
+             "devreye alma planı. Adımlar sıradaki aksiyonda izlenir.",
+    "Eğitim": "Ekip için uygulamalı eğitim: konu anlatımı, sahada uygulama ve katılım listesi. Eğitim iki grup "
+              "hâlinde yapılacak.",
+    "İş güvenliği": "{p} bölgesinde iş güvenliği kontrolü: kontrol listesi doldurulacak, eksikler giderilip "
+                    "tutanakla kapatılacak. İş izni ve kilitleme kuralları geçerli.",
+    "Kurulum / montaj": "{p} bölgesine montaj: malzeme hazırlığı, montaj, bağlantılar ve devreye alma testi. Montaj "
+                        "sonrası operatörlere kısa bilgilendirme yapılacak.",
+    "Temizlik / düzen": "{p} bölgesinde temizlik ve düzen çalışması: gereksiz malzeme ayıklanacak, alan işaretlenecek, "
+                        "önce / sonra fotoğrafı eklenecek.",
+    "İdari iş": "Kayıtların güncellenmesi ve ilgili listelerin sisteme işlenmesi.",
+    "Satın alma": "İhtiyacın gerekçesi, teklifler ve teslim süresiyle birlikte satın alma süreci.",
+}
 RESULTS = {"done": "İş planlandığı gibi tamamlandı, deneme çalıştırması sorunsuz.",
            "early": "İş planlanandan önce bitti, kontrol listesi eksiksiz.",
            "late": "İş tamamlandı; gecikmenin nedeni kayıtlı, sistem normal çalışıyor.",
            "temp": "Geçici çözüm uygulandı; kalıcı çözüm için parça siparişi verildi."}
+
+
+def _at(d: date, hour: int = 9, minute: int = 0):
+    """Write as on day `d` at hh:mm (never later than now)."""
+    return clock.at(datetime.combine(d, time(hour, minute % 60)))
 
 
 def seed_demo(s: Session, seed: int = 7) -> dict:
@@ -184,26 +215,29 @@ def seed_demo(s: Session, seed: int = 7) -> dict:
         raise ValueError("Örnek veri yalnız boş veritabanına yüklenir")
     del seed                                        # the stories are fixed: the same data every time
     today = date.today()
+    start_day = today - timedelta(days=100)         # the organisation was set up before the first task
     users, depts = {}, {}
-    users["admin"] = auth.create_user(s, "admin", "Sistem Yöneticisi", "ADMIN", PASSWORD, actor="sistem",
-                                      web_access=True)
-    s.flush()
-    for name in UNITS:
-        depts[name] = departments.create(s, name, None, "sistem")
-    for username, full, role, dept in USERS[1:]:
-        users[username] = auth.create_user(s, username, full, role, PASSWORD, actor="sistem", web_access=True,
-                                           department_id=depts.get(dept))
-    s.flush()
-    for username, _f, role, dept in USERS:
-        if role == "DEPT_MANAGER" and dept:
-            departments.update(s, depts[dept], dept, users[username].id, "sistem")
-    me = {u: auth.user_dict(x) for u, x in users.items()}
+    with _at(start_day, 8):
+        _holidays(s, today)
+        users["admin"] = auth.create_user(s, "admin", "Sistem Yöneticisi", "ADMIN", PASSWORD, actor="sistem",
+                                          web_access=True)
+        s.flush()
+        for name in UNITS:
+            depts[name] = departments.create(s, name, None, "sistem")
+        for username, full, role, dept in USERS[1:]:
+            users[username] = auth.create_user(s, username, full, role, PASSWORD, actor="sistem", web_access=True,
+                                               department_id=depts.get(dept))
+        s.flush()
+        for username, _f, role, dept in USERS:
+            if role == "DEPT_MANAGER" and dept:
+                departments.update(s, depts[dept], dept, users[username].id, "sistem")
+        me = {u: auth.user_dict(x) for u, x in users.items()}
+        for dept, places in PLACES.items():
+            for place in places:
+                picklists.canonical(s, picklists.PLACE, place, depts[dept])
+                picklists.link_place(s, place, depts[dept], True, "sistem")
     manager = {d: me[next(u for u, _f, r, dd in USERS if dd == d and r == "DEPT_MANAGER")] for d in UNITS}
     staff = {d: [me[u] for u, _f, r, dd in USERS if dd == d and r == "STAFF"] for d in UNITS}
-    for dept, places in PLACES.items():
-        for place in places:
-            picklists.canonical(s, picklists.PLACE, place, depts[dept])
-            picklists.link_place(s, place, depts[dept], True, "sistem")
     ids: dict[str, int] = {}
     turn = {d: 0 for d in UNITS}
     for n, (dept, title, cat, machine, place, start_in, length, prio, story) in enumerate(ROUTINE + TASKS):
@@ -213,199 +247,344 @@ def seed_demo(s: Session, seed: int = 7) -> dict:
         turn[dept] += 1
         ids[title] = _story(s, me, n, manager[dept], owner, staff[dept], depts[dept], today, title, cat, machine,
                             place, today + timedelta(days=start_in), length, prio, story)
-    for dept, who, title, cat, place, start_in, length, ok in PROPOSALS:
-        tid = tasks.create_task(s, me[who], title=title, category=cat, place=place,
-                                plan_start=today + timedelta(days=start_in),
-                                plan_end=today + timedelta(days=start_in + length),
-                                description=f"{title}. Önerinin gerekçesi ve kapsamı birim yöneticisine iletildi.")
+    for k, (dept, who, title, cat, place, start_in, length, ok) in enumerate(PROPOSALS):
+        with _at(today - timedelta(days=3 + 2 * k), 10, 15):          # proposed some days ago: it waits
+            tid = tasks.create_task(s, me[who], title=title, category=cat, place=place,
+                                    plan_start=today + timedelta(days=start_in),
+                                    plan_end=today + timedelta(days=start_in + length),
+                                    description=f"{title}. Önerinin gerekçesi: {DESCRIPTIONS.get(cat, '')}"
+                                                .replace("{p}", place).replace("{m}", place))
         if ok:
-            tasks.approve_plan(s, manager[dept], tid, "Uygun, bütçeye alındı.")
+            with _at(today - timedelta(days=1), 11):
+                tasks.approve_plan(s, manager[dept], tid, "Uygun, bütçeye alındı.")
         ids[title] = tid
     _risks_and_links(s, me, manager, ids, today)
-    _spread_times(s, today)
+    _notes_and_files(s, me, manager, ids, today)
+    from . import report_files                      # two saved versions: what a manager keeps for a meeting
+    report_files.save_version(s, me["yonetim"], "department", "quarter")
+    report_files.save_version(s, me["yonetim"], "delays", "month")
     auth.audit(s, "sistem", "DEMO_SEED", f"{len(users)} kullanıcı · {len(depts)} birim · {len(ids)} iş")
     return {"users": len(users), "departments": len(depts), "tasks": len(ids)}
 
 
+def _holidays(s: Session, today: date):
+    """The fixed-date public holidays of this and next year (the moving religious holidays are entered by the
+    administrator: their dates change every year)."""
+    from ..db import set_setting
+    days = [date(y, m, d) for y in (today.year, today.year + 1)
+            for m, d in ((1, 1), (4, 23), (5, 1), (5, 19), (7, 15), (8, 30), (10, 29))]
+    set_setting(s, "holidays", ",".join(d.isoformat() for d in days))
+
+
+SUSPENDED_ONCE = {"Operatör paneli OP-1 yazılım güncellemesi": "Yazılım sürümü üretici onayı bekliyor.",
+                  "Basınç transmitterlerinin doğrulaması": "Referans cihaz başka bir ölçümde kullanılıyor."}
+
+
 def _story(s, me, n, mgr, owner, team, dept_id, today, title, cat, machine, place, start, length, prio, story) -> int:
-    """Creates one task and lives its story through the services (dates in the past where the work happened)."""
+    """Creates one task and lives its story through the services, each step on the day it happened."""
     end = start + timedelta(days=length)
     kind, _p, extra = story.partition("+")
     kind, _c, code = kind.partition(":")
     step, note = STEPS.get(cat, STEPS["Proje"])
-    tid = tasks.create_task(s, mgr, title=title, category=cat, department_id=dept_id, place=place,
-                            machine=machine, owner_id=owner["id"], priority=prio, plan_start=start, plan_end=end,
-                            needs_approval=prio != "LOW" or kind in ("waiting", "returned"),
-                            description=f"{title}. Kapsam, güvenlik önlemleri ve gerekli malzeme sorumluyla "
-                                        f"birlikte planlandı.")
+    day = lambda d: min(today, d)
+    fu = lambda d: today + timedelta(days=d)
+    created = day(start - timedelta(days=2 + n % 5)) if start <= today else today - timedelta(days=1 + n % 4)
+    desc = DESCRIPTIONS.get(cat, "{p}").replace("{m}", machine or place or "Ekipman").replace("{p}", place or "Saha")
+    with _at(created, 9, n):
+        tid = tasks.create_task(s, mgr, title=title, category=cat, department_id=dept_id, place=place,
+                                machine=machine, owner_id=owner["id"], priority=prio, plan_start=start, plan_end=end,
+                                needs_approval=prio != "LOW" or kind in ("waiting", "returned"), description=desc)
     if kind in ("planned", "not_started"):
         return tid
     if kind == "cancel":
-        tasks.cancel_task(s, mgr, tid, "Üretim planı değişti; iş bir sonraki duruşa alınacak, yeniden açılacak.")
+        with _at(day(max(created + timedelta(days=1), start - timedelta(days=1))), 11, n):
+            tasks.cancel_task(s, mgr, tid, "Üretim planı değişti; iş bir sonraki duruşa alınacak, yeniden açılacak.")
         return tid
-    slow = extra == "slow" or kind == "support" and extra == "slow"
-    began = min(today, start + timedelta(days=1 if slow else 0))
+    slow = extra == "slow"
+    began = day(start + timedelta(days=1 if slow else 0))
     why = SLOW[n % len(SLOW)]
-    tasks.start_task(s, owner, tid, began, late={"reason": why[0], "note": why[1]})
-    fu = lambda d: today + timedelta(days=d)
+    with _at(began, 8, 30 + n):
+        tasks.start_task(s, owner, tid, began, late={"reason": why[0], "note": why[1]})
     if kind in ("done", "early", "late", "temp", "reopen", "waiting", "returned"):
-        if end >= today:                               # updated while it ran
-            tasks.set_progress(s, owner, tid, 60, note, next_action=step, follow_up=min(end, fu(2)))
         finish = {"early": end - timedelta(days=2), "late": end + timedelta(days=3 + n % 4)}.get(kind, end)
-        finish = max(began, min(finish, today - timedelta(days=1) if kind in ("waiting", "returned") else today))
+        finish = max(began, min(finish, today - timedelta(days=1 + n % 4) if kind in ("waiting", "returned")
+                                else today))        # waiting for the closing approval for one to four days
+        mid = min(began + (finish - began) / 2, max(began, end))     # before the deadline: no reason needed yet
+        if (finish - began).days >= 2:              # an update half way, as the owner writes it
+            with _at(mid, 14, n):
+                tasks.set_progress(s, owner, tid, 50, note, next_action=step, follow_up=max(mid, min(finish, end)))
+        if kind == "late" and code in ("G01", "G03") and (finish - began).days >= 4:
+            with _at(began + timedelta(days=1), 10, n):       # waited for the part, then went on
+                tasks.hold_task(s, owner, tid, "Yedek parça bekleniyor", "Tedarikçi")
+            with _at(began + timedelta(days=3), 9, n):
+                tasks.resume_task(s, owner, tid, "Parça geldi, işe devam edildi.")
+        if title in SUSPENDED_ONCE and (finish - began).days >= 3:
+            with _at(began + timedelta(days=1), 11, n):
+                tasks.suspend_task(s, mgr, tid, SUSPENDED_ONCE[title])
+            with _at(began + timedelta(days=2), 9, n):
+                tasks.resume_task(s, mgr, tid, "Engel kalktı, iş devam ediyor.")
         delay = ({"reason": code or "G07", "note": REASONS.get(code or "G07"),
                   "source_kind": "IN" if (code or "G07") in ("G06", "G07", "G09") else "OUT"}
                  if finish > end else None)
-        st = tasks.complete_task(s, owner, tid, finish, result=RESULTS.get(kind, RESULTS["done"]),
-                                 solution="TEMPORARY" if kind == "temp" else "PERMANENT", delay=delay)
+        with _at(finish, 16, n):
+            st = tasks.complete_task(s, owner, tid, finish, result=RESULTS.get(kind, RESULTS["done"]),
+                                     solution="TEMPORARY" if kind == "temp" else "PERMANENT", delay=delay)
         if kind == "returned":
-            tasks.return_task(s, mgr, tid, "Test kaydı eksik; haberleşme testinin sonucunu ekleyip tekrar gönderin.")
-            tasks.add_comment(s, owner, tid, "Test tekrarlanacak, sonuç fotoğrafla eklenecek.")
+            with _at(day(finish + timedelta(days=1)), 10, n):
+                tasks.return_task(s, mgr, tid, "Test kaydı eksik; haberleşme testinin sonucunu ekleyip tekrar "
+                                               "gönderin.")
+                tasks.add_comment(s, owner, tid, "Test tekrarlanacak, sonuç fotoğrafla eklenecek.")
         elif kind != "waiting" and st == tasks.WAITING:
-            tasks.approve_task(s, mgr, tid, "Kontrol edildi, uygun.")
+            with _at(day(finish + timedelta(days=n % 4)), 11 + n % 5, n):   # approved the same day or a bit later
+                tasks.approve_task(s, mgr, tid, "Kontrol edildi, uygun.")
         if kind == "reopen":
-            tasks.reopen_task(s, mgr, tid, "İki armatür tekrar arızalandı; sürücü kartları kontrol edilecek.",
-                              plan_end=today + timedelta(days=2))
-            st = tasks.complete_task(s, owner, tid, today, result="Arızalı sürücü kartları değiştirildi, test edildi.",
-                                     solution="PERMANENT",
-                                     delay={"reason": "G09", "note": "İlk onarım kalıcı olmadı, sürücü kartı "
-                                                                     "değişti."})
-            if st == tasks.WAITING:
-                tasks.approve_task(s, mgr, tid, "Bu sefer kalıcı.")
+            with _at(day(finish + timedelta(days=3)), 9, n):
+                tasks.reopen_task(s, mgr, tid, "İki armatür tekrar arızalandı; sürücü kartları kontrol edilecek.",
+                                  plan_end=today + timedelta(days=2))
+            with _at(today, 15, n):
+                st = tasks.complete_task(s, owner, tid, today, solution="PERMANENT",
+                                         result="Arızalı sürücü kartları değiştirildi, test edildi.",
+                                         delay={"reason": "G09", "note": "İlk onarım kalıcı olmadı, sürücü kartı "
+                                                                         "değişti."})
+                if st == tasks.WAITING:
+                    tasks.approve_task(s, mgr, tid, "Bu sefer kalıcı.")
         return tid
     if kind in ("due", "due_open"):                    # the deadline passed while the work went on
+        pd = day(began + timedelta(days=1))
+        with _at(pd, 15, n):
+            tasks.set_progress(s, owner, tid, 40, note, next_action=step, follow_up=end if end >= pd else None)
         if kind == "due":
             code = {"CRITICAL": "G01", "HIGH": "G04"}.get(prio, "G03" if n % 2 else "G02")
-            tasks.add_delay(s, owner, tid, code, REASONS[code], action="Parça / servis gelince montaj ve test",
-                            follow_up=fu(2), source_kind="OUT", source="Tedarikçi" if code != "G04" else "Servis firması",
-                            impact="Hat planlı duruşa kaydı")
-            tasks.set_progress(s, owner, tid, 70, "Kalan iş parçaya bağlı; diğer hazırlıklar tamam.")
+            with _at(day(end + timedelta(days=1)), 10, n):
+                tasks.add_delay(s, owner, tid, code, REASONS[code], action="Parça / servis gelince montaj ve test",
+                                follow_up=fu(2), source_kind="OUT",
+                                source="Tedarikçi" if code != "G04" else "Servis firması",
+                                impact="Hat planlı duruşa kaydı")
+            with _at(today, 9, n):
+                tasks.set_progress(s, owner, tid, 70, "Kalan iş parçaya bağlı; diğer hazırlıklar tamam.")
         return tid
-    tasks.set_progress(s, owner, tid, {"going": 40, "support": 30, "hold": 50, "suspend": 20}.get(kind, 45), note,
-                       next_action=step, follow_up=fu(-2) if kind.startswith("target") else fu(1 + n % 3))
+    target = kind.startswith("target")
+    with _at(today - timedelta(days=4) if target else day(began + timedelta(days=1 + length // 3)), 14, n):
+        tasks.set_progress(s, owner, tid, {"going": 40, "support": 30, "hold": 50, "suspend": 20}.get(kind, 45),
+                           note, next_action=step, follow_up=fu(-2) if target else fu(1 + n % 3))
     if kind == "target":
-        tasks.update_follow_up(s, owner, tid, step, fu(2), late={"reason": "G07",
-                                                                 "note": "Acil arıza işi araya girdi."})
+        with _at(today, 10, n):
+            tasks.update_follow_up(s, owner, tid, step, fu(2), late={"reason": "G07",
+                                                                     "note": "Acil arıza işi araya girdi."})
     elif kind == "support":
         helper = next((x for x in team if x["id"] != owner["id"]), None)
         if helper:
-            tasks.add_supporter(s, mgr, tid, helper["id"])
+            with _at(day(began + timedelta(days=1)), 9, n):
+                tasks.add_supporter(s, mgr, tid, helper["id"])
     elif kind == "hold":
-        tasks.hold_task(s, owner, tid, "Yedek parça bekleniyor", "Tedarikçi", fu(3))
+        with _at(today - timedelta(days=1 + n % 3), 13, n):
+            tasks.hold_task(s, owner, tid, "Yedek parça bekleniyor", "Tedarikçi", fu(3))
     elif kind == "suspend":
-        tasks.suspend_task(s, mgr, tid, "Üretim yeni ürüne geçiyor; ayar, deneme üretiminden sonra yapılacak.")
+        with _at(today - timedelta(days=2), 11, n):
+            tasks.suspend_task(s, mgr, tid, "Üretim yeni ürüne geçiyor; ayar, deneme üretiminden sonra yapılacak.")
     return tid
 
 
 def _risks_and_links(s: Session, me: dict, manager: dict, ids: dict, today: date):
-    """Requests of every kind, risks with actions, management decisions and a chain of dependent tasks."""
+    """Requests of every kind (decided and open, a deadline revision among them), risks with actions, management
+    decisions and a chain of dependent tasks — each on its day."""
     from . import risks
     fu = lambda d: today + timedelta(days=d)
+    ago = lambda d, h=10: _at(today - timedelta(days=d), h, d * 7)
     owner_of = lambda title: me[next(u for u, x in me.items() if x["id"] == s.get(Task, ids[title]).owner_id)]
     m = manager
     # requests: decided and open
-    t = ids["Pres 1 kalıp bağlama civatalarının yenilenmesi"]
-    r = tasks.request_change(s, owner_of("Pres 1 kalıp bağlama civatalarının yenilenmesi"), t, "PART",
-                             "M16 civata, 24 adet", "Stoktaki civatalar standart dışı; acil sipariş gerekli.")
-    tasks.decide_request(s, m["Mekanik"], r, True, "Satın almaya iletildi.")
-    t = ids["Paketleme hattı sensör kalibrasyonu"]
-    tasks.request_change(s, owner_of("Paketleme hattı sensör kalibrasyonu"), t, "DUE", fu(5).isoformat(),
-                         "Referans sensör kalibrasyondan dönmedi; dönünce iki günde biter.")
-    t = ids["Kazan KZ-1 brülör ayarı"]
-    tasks.request_change(s, owner_of("Kazan KZ-1 brülör ayarı"), t, "SERVICE", "Brülör yetkili servisi",
-                         "Yanma analizi için yetkili servis cihazı gerekiyor.")
-    t = ids["Atölye havalandırma fanı montajı"]
-    r = tasks.request_change(s, owner_of("Atölye havalandırma fanı montajı"), t, "PRIORITY", "HIGH",
-                             "Yaz gelmeden bitmeli, atölye çok ısınıyor.")
-    tasks.decide_request(s, m["Atölye ve imalat"], r, False, "Şu an kritik işler öncelikli; mevcut öncelik kalsın.")
-    t = ids["Pompa istasyonu vana revizyonu"]
+    T = "Pres 1 kalıp bağlama civatalarının yenilenmesi"
+    with ago(9):
+        r = tasks.request_change(s, owner_of(T), ids[T], "PART", "M16 civata, 24 adet",
+                                 "Stoktaki civatalar standart dışı; acil sipariş gerekli.")
+    with ago(8, 14):
+        tasks.decide_request(s, m["Mekanik"], r, True, "Satın almaya iletildi.")
+    T = "Paketleme hattı sensör kalibrasyonu"
+    with ago(1, 15):
+        tasks.request_change(s, owner_of(T), ids[T], "DUE", fu(5).isoformat(),
+                             "Referans sensör kalibrasyondan dönmedi; dönünce iki günde biter.")
+    T = "Kazan KZ-1 brülör ayarı"
+    with ago(3, 11):
+        tasks.request_change(s, owner_of(T), ids[T], "SERVICE", "Brülör yetkili servisi",
+                             "Yanma analizi için yetkili servis cihazı gerekiyor.")
+    T = "Atölye havalandırma fanı montajı"
+    with ago(7):
+        r = tasks.request_change(s, owner_of(T), ids[T], "PRIORITY", "HIGH", "Yaz gelmeden bitmeli, atölye çok "
+                                                                            "ısınıyor.")
+    with ago(5, 16):
+        tasks.decide_request(s, m["Atölye ve imalat"], r, False, "Şu an kritik işler öncelikli; mevcut öncelik "
+                                                                 "kalsın.")
+    T = "Pompa istasyonu vana revizyonu"
     helper = next(x for x in me.values() if x["username"] == "kerem.a")
-    owner = owner_of("Pompa istasyonu vana revizyonu")
-    if helper["id"] != owner["id"]:
-        tasks.request_change(s, owner, t, "SUPPORT", str(helper["id"]), "Vana sökümü için ikinci kişi gerekli.")
-    t = ids["Elektrikçi çapraz eğitim planı"]
-    owner = owner_of("Elektrikçi çapraz eğitim planı")
+    if helper["id"] != owner_of(T)["id"]:
+        with ago(2, 9):
+            tasks.request_change(s, owner_of(T), ids[T], "SUPPORT", str(helper["id"]),
+                                 "Vana sökümü için ikinci kişi gerekli.")
+    T = "Elektrikçi çapraz eğitim planı"
+    owner = owner_of(T)
     other = next(x for x in me.values() if x["username"] in ("emre.s", "selin.c") and x["id"] != owner["id"])
-    r = tasks.request_change(s, owner, t, "TRANSFER", str(other["id"]), "Bu ay saha işlerim yoğun; eğitimi o yürütsün.")
-    tasks.decide_request(s, m["Elektrik"], r, True, "Uygun.")
+    with ago(12):
+        r = tasks.request_change(s, owner, ids[T], "TRANSFER", str(other["id"]), "Bu ay saha işlerim yoğun; eğitimi "
+                                                                                  "o yürütsün.")
+    with ago(11, 9):
+        tasks.decide_request(s, m["Elektrik"], r, True, "Uygun.")
+    T = "Hat 2 robot hücresi güvenlik kapısı arızası"              # a deadline revision: first and current differ
+    with ago(2, 16):
+        r = tasks.request_change(s, owner_of(T), ids[T], "DUE", fu(5).isoformat(),
+                                 "Kapı sensörü üreticiden geliyor; montaj ve güvenlik testi üç gün sürer.")
+    with ago(1, 9):
+        tasks.decide_request(s, m["Otomasyon"], r, True, "Uygun; geçici çözüm olarak hücre kilitli kalsın.")
     # risks, actions, decisions
     T = "Pres 1 kalıp bağlama civatalarının yenilenmesi"
     t = ids[T]
-    k = risks.add_risk(s, m["Mekanik"], t, "Pres hattı duruşunun uzaması", "PRODUCTION", 4, 5,
-                       "Civatalar gelmezse pres tek kalıpla çalışır, kapasite yarıya iner.",
-                       prevention="Acil sipariş ve ikinci tedarikçi", fallback="Eski civatalarla sınırlı tonajda çalışma",
-                       follow_up=fu(2))
-    risks.add_action(s, m["Mekanik"], t, "İkinci tedarikçiden fiyat ve termin al", owner_of(T)["id"], fu(1), risk_id=k)
-    risks.ask_decision(s, m["Mekanik"], t, "Hat duruşu hafta sonuna mı alınsın?", "Bakım müdürü", fu(2))
+    with ago(10):
+        k = risks.add_risk(s, m["Mekanik"], t, "Pres hattı duruşunun uzaması", "PRODUCTION", 4, 5,
+                           "Civatalar gelmezse pres tek kalıpla çalışır, kapasite yarıya iner.",
+                           prevention="Acil sipariş ve ikinci tedarikçi",
+                           fallback="Eski civatalarla sınırlı tonajda çalışma", follow_up=fu(2))
+        risks.add_action(s, m["Mekanik"], t, "İkinci tedarikçiden fiyat ve termin al", owner_of(T)["id"], fu(1),
+                         risk_id=k)
+    with ago(4, 15):
+        risks.ask_decision(s, m["Mekanik"], t, "Hat duruşu hafta sonuna mı alınsın?", "Bakım müdürü", fu(2))
     T = "Pres hattı yağlama planının güncellenmesi"
     t = ids[T]
-    k = risks.add_risk(s, m["Mekanik"], t, "Yağ tedarikinde gecikme", "SUPPLY", 3, 3,
-                       "Yeni yağ tipi tek tedarikçide.", prevention="Üç aylık stok", follow_up=fu(5))
-    a = risks.add_action(s, m["Mekanik"], t, "Üç aylık yağ stoku için sipariş aç", owner_of(T)["id"], fu(-3),
-                         risk_id=k)
-    risks.set_action(s, owner_of(T), a, "DONE", "Sipariş açıldı.")
-    risks.set_action(s, m["Mekanik"], a, "VERIFIED")
+    with ago(9):
+        k = risks.add_risk(s, m["Mekanik"], t, "Yağ tedarikinde gecikme", "SUPPLY", 3, 3,
+                           "Yeni yağ tipi tek tedarikçide.", prevention="Üç aylık stok", follow_up=fu(5))
+        a = risks.add_action(s, m["Mekanik"], t, "Üç aylık yağ stoku için sipariş aç", owner_of(T)["id"], fu(-3),
+                             risk_id=k)
+    with ago(5, 16):
+        risks.set_action(s, owner_of(T), a, "DONE", "Sipariş açıldı.")
+    with ago(4, 9):
+        risks.set_action(s, m["Mekanik"], a, "VERIFIED")
     T = "Hat 1 ana pano kompanzasyon arızası"
     t = ids[T]
-    k = risks.add_risk(s, m["Elektrik"], t, "Kondansatör grubunda aşırı ısınma", "ISG", 3, 5,
-                       "Termal ölçümde iki kondansatör sınırın üstünde.", prevention="Grup devre dışı, alan kapatıldı",
-                       fallback="Kompanzasyon olmadan çalışma (ceza bedeli)", follow_up=fu(1))
-    risks.add_action(s, m["Elektrik"], t, "Kondansatör grubunu enerjisiz bırak ve etiketle", owner_of(T)["id"],
-                     fu(-1), risk_id=k)
+    with ago(8, 11):
+        k = risks.add_risk(s, m["Elektrik"], t, "Kondansatör grubunda aşırı ısınma", "ISG", 3, 5,
+                           "Termal ölçümde iki kondansatör sınırın üstünde.",
+                           prevention="Grup devre dışı, alan kapatıldı",
+                           fallback="Kompanzasyon olmadan çalışma (ceza bedeli)", follow_up=fu(1))
+        risks.add_action(s, m["Elektrik"], t, "Kondansatör grubunu enerjisiz bırak ve etiketle", owner_of(T)["id"],
+                         fu(-1), risk_id=k)
     t = ids["Enerji izleme sistemi kurulumu"]
-    risks.add_risk(s, m["Otomasyon"], t, "Elektrik panolarındaki işe bağımlılık", "DEPENDENCY", 3, 3,
-                   "Ölçüm noktaları için pano kesintisi gerekiyor.", prevention="Kesintiler hafta sonuna planlandı")
-    d = risks.ask_decision(s, m["Otomasyon"], t, "Yazılım lisansı yıllık mı, kalıcı mı alınsın?", "Üst yönetim",
-                           fu(-1))
-    risks.decide(s, m["Otomasyon"], d, "Üst yönetim kalıcı lisansı onayladı; bütçe ayrıldı.")
-    risks.ask_decision(s, m["Otomasyon"], t, "İkinci faz (Hat 3) bu yıl mı yapılsın?", "Üst yönetim", fu(6))
+    with ago(14):
+        risks.add_risk(s, m["Otomasyon"], t, "Elektrik panolarındaki işe bağımlılık", "DEPENDENCY", 3, 3,
+                       "Ölçüm noktaları için pano kesintisi gerekiyor.", prevention="Kesintiler hafta sonuna planlandı")
+        d = risks.ask_decision(s, m["Otomasyon"], t, "Yazılım lisansı yıllık mı, kalıcı mı alınsın?", "Üst yönetim",
+                               fu(-1))
+    with ago(6, 15):
+        risks.decide(s, m["Otomasyon"], d, "Üst yönetim kalıcı lisansı onayladı; bütçe ayrıldı.")
+    with ago(3, 10):
+        risks.ask_decision(s, m["Otomasyon"], t, "İkinci faz (Hat 3) bu yıl mı yapılsın?", "Üst yönetim", fu(6))
     t = ids["Su yumuşatma ünitesi reçine değişimi"]
-    k = risks.add_risk(s, m["Yardımcı tesisler"], t, "Reçinenin geç gelmesi", "SUPPLY", 4, 3,
-                       "Tedarikçi stokta yok dedi.", prevention="Alternatif tedarikçi araştırması", follow_up=fu(2))
-    risks.update_risk(s, m["Yardımcı tesisler"], k, status="OCCURRED",
-                      note="Teslim bir hafta kaydı; kazan suyu geçici kimyasalla şartlandırılıyor.")
+    with ago(6):
+        k = risks.add_risk(s, m["Yardımcı tesisler"], t, "Reçinenin geç gelmesi", "SUPPLY", 4, 3,
+                           "Tedarikçi stokta yok dedi.", prevention="Alternatif tedarikçi araştırması",
+                           follow_up=fu(2))
+    with ago(2, 14):
+        risks.update_risk(s, m["Yardımcı tesisler"], k, status="OCCURRED",
+                          note="Teslim bir hafta kaydı; kazan suyu geçici kimyasalla şartlandırılıyor.")
     T = "Kazan KZ-1 brülör ayarı"
     t = ids[T]
-    k = risks.add_risk(s, m["Yardımcı tesisler"], t, "Brülör ayarı sırasında alev sönmesi", "ISG", 2, 5,
-                       "Ayar sırasında kazan devrede kalacak.", prevention="Yetkili servis ve iş izni")
-    a = risks.add_action(s, m["Yardımcı tesisler"], t, "Sıcak çalışma izni ve gözcü ataması", owner_of(T)["id"],
-                         fu(0), risk_id=k)
-    risks.set_action(s, owner_of(T), a, "DONE", "İzin alındı, gözcü belli.")
+    with ago(9, 11):
+        k = risks.add_risk(s, m["Yardımcı tesisler"], t, "Brülör ayarı sırasında alev sönmesi", "ISG", 2, 5,
+                           "Ayar sırasında kazan devrede kalacak.", prevention="Yetkili servis ve iş izni")
+        a = risks.add_action(s, m["Yardımcı tesisler"], t, "Sıcak çalışma izni ve gözcü ataması", owner_of(T)["id"],
+                             fu(0), risk_id=k)
+    with ago(1, 16):
+        risks.set_action(s, owner_of(T), a, "DONE", "İzin alındı, gözcü belli.")
     t = ids["Pres hattı basınç göstergelerinin kalibrasyonu"]
-    k = risks.add_risk(s, m["Kalibrasyon ve ölçüm"], t, "Hatalı basınç okumasıyla ürün kalitesinin bozulması",
-                       "QUALITY", 3, 4, "İki gösterge son kalibrasyonda sınırdaydı.",
-                       prevention="Kritik göstergeler önce kalibre edilecek", follow_up=fu(3))
-    risks.update_risk(s, m["Kalibrasyon ve ölçüm"], k, status="CONTROLLED", residual_probability=2,
-                      residual_impact=3, note="Kritik iki gösterge kalibre edildi.")
+    with ago(5):
+        k = risks.add_risk(s, m["Kalibrasyon ve ölçüm"], t, "Hatalı basınç okumasıyla ürün kalitesinin bozulması",
+                           "QUALITY", 3, 4, "İki gösterge son kalibrasyonda sınırdaydı.",
+                           prevention="Kritik göstergeler önce kalibre edilecek", follow_up=fu(3))
+    with ago(2, 15):
+        risks.update_risk(s, m["Kalibrasyon ve ölçüm"], k, status="CONTROLLED", residual_probability=2,
+                          residual_impact=3, note="Kritik iki gösterge kalibre edildi.")
     t = ids["Atölye havalandırma fanı montajı"]
-    k = risks.add_risk(s, m["Atölye ve imalat"], t, "Fan fiyatının bütçeyi aşması", "COST", 2, 2,
-                       "Teklifler bütçeye yakın.")
-    risks.update_risk(s, m["Atölye ve imalat"], k, status="CLOSED", note="Teklif bütçe içinde onaylandı.")
+    with ago(11):
+        k = risks.add_risk(s, m["Atölye ve imalat"], t, "Fan fiyatının bütçeyi aşması", "COST", 2, 2,
+                           "Teklifler bütçeye yakın.")
+    with ago(8, 14):
+        risks.update_risk(s, m["Atölye ve imalat"], k, status="CLOSED", note="Teklif bütçe içinde onaylandı.")
     # dependencies: a planned chain and a link between units
     admin = me["admin"]
-    risks.link(s, admin, ids["Pres hattı yağlama planının güncellenmesi"], ids["Pres 2 hidrolik hortum değişimi"])
-    risks.link(s, admin, ids["Enerji izleme sistemi kurulumu"], ids["Paketleme makinesi HMI ekran değişimi"], "FS", 1)
-    risks.link(s, admin, ids["Paketleme makinesi HMI ekran değişimi"], ids["Hat 3 acil stop devresi kontrolü"], "SS")
-    risks.link(s, admin, ids["Hat 3 bakım platformu imalatı"], ids["Hat 3 acil stop devresi kontrolü"])
-    # notes on a few tasks, as people write them
-    for title, _who, text in (
-            ("Kompresör K-2 yağ ve filtre değişimi", None, "Filtreler geldi, yarın sabah duruşta değiştirilecek."),
-            ("Enerji izleme sistemi kurulumu", None, "Ölçüm noktalarının yarısı bağlandı; veri akışı test edildi."),
-            ("Hat 3 bakım platformu imalatı", None, "Profil kesimleri bitti, kaynak işlemine geçildi."),
-            ("Kalibrasyon planının yıllık güncellenmesi", None, "Cihaz listesi güncellendi, 12 yeni cihaz eklendi.")):
-        tasks.add_comment(s, owner_of(title), ids[title], text)
+    with ago(6, 17):
+        risks.link(s, admin, ids["Pres hattı yağlama planının güncellenmesi"], ids["Pres 2 hidrolik hortum değişimi"])
+        risks.link(s, admin, ids["Enerji izleme sistemi kurulumu"], ids["Paketleme makinesi HMI ekran değişimi"],
+                   "FS", 1)
+        risks.link(s, admin, ids["Paketleme makinesi HMI ekran değişimi"], ids["Hat 3 acil stop devresi kontrolü"],
+                   "SS")
+        risks.link(s, admin, ids["Hat 3 bakım platformu imalatı"], ids["Hat 3 acil stop devresi kontrolü"])
 
 
-def _spread_times(s: Session, today: date):
-    """The records were written just now; the 'last change' times are moved to the task's own dates so the dashboard's
-    weekly flow and 'latest changes' look like real use. Task history is append-only and sealed: it keeps its
-    real write time (only the task row is adjusted)."""
-    for t in s.scalars(select(Task)):
-        last = t.actual_end or t.actual_start or t.plan_start or today
-        made = (t.plan_start or today) - timedelta(days=2 + t.id % 12 if t.status != tasks.PROPOSED else 0)
-        t.created_at = datetime.combine(min(made, today), datetime.min.time()) + timedelta(hours=9, minutes=t.id % 50)
-        t.updated_at = min(datetime.now(), datetime.combine(last, datetime.min.time()) + timedelta(hours=15))
-        if t.approved_at and t.actual_end:           # approved a day or two after the work ended, as it happens
-            t.approved_at = min(datetime.now(), datetime.combine(t.actual_end + timedelta(days=t.id % 3),
-                                                                 datetime.min.time()) + timedelta(hours=16))
-    s.flush()
+# notes as people write them: title, days ago, hour, who ('owner' / 'manager'), text
+NOTES = [
+    ("Kompresör K-2 yağ ve filtre değişimi", 3, 10, "owner", "Filtreler geldi, yarın sabah duruşta değiştirilecek."),
+    ("Kompresör K-2 yağ ve filtre değişimi", 2, 16, "manager", "Duruş 07:00–09:00 arası, vardiya amiriyle konuşuldu."),
+    ("Enerji izleme sistemi kurulumu", 6, 11, "owner", "Ölçüm noktalarının yarısı bağlandı; veri akışı test edildi."),
+    ("Enerji izleme sistemi kurulumu", 2, 15, "manager", "Hat 1 panosu için cumartesi kesinti izni alındı."),
+    ("Hat 3 bakım platformu imalatı", 4, 14, "owner", "Profil kesimleri bitti, kaynak işlemine geçildi."),
+    ("Kalibrasyon planının yıllık güncellenmesi", 5, 9, "owner", "Cihaz listesi güncellendi, 12 yeni cihaz eklendi."),
+    ("Pres 1 kalıp bağlama civatalarının yenilenmesi", 3, 9, "owner",
+     "Tedarikçi civataları yarın sevk ediyor; gelince ilk vardiyada montaj."),
+    ("Pres 1 kalıp bağlama civatalarının yenilenmesi", 3, 11, "manager",
+     "Montajdan sonra tork değerlerini kayda geçirin, kalite de görmek istiyor."),
+    ("Hat 2 konveyör bant gerginlik ayarı", 1, 15, "owner", "Yeni bant gerdirme makarası siparişte, tahmini 3 gün."),
+    ("Kamera K-2 görüntü işleme parametre ayarı", 1, 10, "manager",
+     "Deneme üretimi pazartesi; ayar o gün akşam vardiyasında yapılacak."),
+    ("Motor M-7 sargı izolasyon ölçümü", 2, 13, "owner", "Ölçümlerin yarısı alındı, değerler sınırlar içinde."),
+]
+# files attached while the work went on: title, file name, kind ('xlsx' measurements, 'csv' checklist, 'txt' permit)
+FILES = [
+    ("Termometre setinin karşılaştırmalı ölçümü", "karsilastirmali_olcum.xlsx", "xlsx"),
+    ("Trafo merkezi topraklama ölçümü", "topraklama_olcumleri.xlsx", "xlsx"),
+    ("Motor M-7 sargı izolasyon ölçümü", "izolasyon_olcumu_ara_sonuc.xlsx", "xlsx"),
+    ("Yangın dolabı ve hortum kontrolü", "kontrol_listesi.csv", "csv"),
+    ("Atölye yangın söndürücü kontrolü", "kontrol_listesi.csv", "csv"),
+    ("Kazan KZ-1 brülör ayarı", "sicak_calisma_izni.txt", "txt"),
+    ("Pres hattı basınç göstergelerinin kalibrasyonu", "kalibrasyon_sonuclari.xlsx", "xlsx"),
+]
+
+
+def _notes_and_files(s: Session, me: dict, manager: dict, ids: dict, today: date):
+    """A few conversations on the tasks, and the measurement sheets / checklists / permits people attach."""
+    task_of = lambda title: s.get(Task, ids[title])
+    by_id = {x["id"]: x for x in me.values()}
+    for title, days, hour, who, text in NOTES:
+        t = task_of(title)
+        person = by_id[t.owner_id] if who == "owner" else next(x for x in manager.values()
+                                                                if x["department_id"] == t.department_id)
+        with _at(today - timedelta(days=days), hour, days * 9):
+            tasks.add_comment(s, person, t.id, text)
+    for title, name, kind in FILES:
+        t = task_of(title)
+        if kind == "xlsx":
+            data = _sheet(t.title, t.machine or t.place)
+        elif kind == "csv":
+            data = ("\ufeffMadde;Durum;Not\r\nErişim yolu açık;Uygun;\r\nEtiket / işaret;Uygun;\r\n"
+                    "Basınç / dolum;Uygun;Göstergeler yeşil bölgede\r\nHasar / korozyon;Eksik;Bir hortum "
+                    "değişecek\r\n").encode("utf-8")
+        else:
+            data = (f"SICAK ÇALIŞMA İZNİ\r\nİş: {t.title}\r\nYer: {t.place}\r\nÖnlemler: yangın söndürücü hazır, "
+                    "gözcü atandı, alan kapatıldı.\r\nGeçerlilik: tek vardiya.\r\n").encode("utf-8")
+        with _at(today - timedelta(days=1), 13, len(name)):
+            tasks.add_file(s, by_id[t.owner_id], t.id, name, data)
+
+
+def _sheet(title: str, where: str) -> bytes:
+    """A small measurement sheet (invented values) as an Excel file."""
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Ölçümler"
+    ws.append([title])
+    ws.append([f"Yer / ekipman: {where}"])
+    ws.append([])
+    ws.append(["Nokta", "Ölçülen", "Sınır", "Sonuç"])
+    for i, (v, lim) in enumerate(((42.5, 60), (47.1, 60), (58.9, 60), (39.8, 60), (61.2, 60)), start=1):
+        ws.append([f"N{i}", v, lim, "Uygun" if v <= lim else "Sınır üstü"])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()

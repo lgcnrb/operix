@@ -22,7 +22,8 @@ class _WrapLabel(QLabel):
 
     def _fit(self):
         if self.wordWrap() and self.width() > 0:
-            self.setMinimumHeight(self.heightForWidth(self.width()))
+            need = self.heightForWidth(self.width())          # -1: no text, nothing to ask for
+            self.setMinimumHeight(max(0, need))
 
     def setText(self, text):                         # noqa: N802
         super().setText(text)

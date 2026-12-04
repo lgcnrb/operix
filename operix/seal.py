@@ -125,7 +125,8 @@ def install(model_cls, chain: Chain | None = None):
     @event.listens_for(model_cls, "before_insert")
     def _before_insert(_mapper, conn, target):
         if target.ts is None:
-            target.ts = datetime.now()
+            from . import clock
+            target.ts = clock.now()
         target.ts = target.ts.replace(tzinfo=None)
         target.seal = compute(_tail(conn, chain), target, chain)
         conn.info[chain.tail_key] = target.seal

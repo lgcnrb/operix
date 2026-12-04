@@ -3,6 +3,13 @@
 Newest first. "Schema N" means the database is upgraded to version N automatically on the first start, after a backup.
 
 ## 0.1.0 (not released yet)
+- **Sample data (`--demo`), richer and believable:** every event is written on the day it happened, so the
+  history, holds, requests, decisions and approvals carry real-looking dates and the flow report shows real waits;
+  finished holds and suspensions, an approved deadline revision, more notes between owners and managers, attached
+  measurement sheets / checklists / a work permit, two saved report versions, the fixed public holidays and task
+  descriptions written per category. A small clock (`operix/clock.py`) gives the work records their time; only
+  the sample data sets it.
+- **Fixed:** a warning flood ("Negative sizes") in the console from wrapped labels without text.
 - **Easier to read everywhere** (desktop and web): the web task card got the same side panel as the desktop one
   (tabs first on a phone); in the task card's risk tab an empty list is one line, the tables fit their rows and the
   chosen risk / action / decision shows in full; the Risks page shows the chosen row in full below its table and
