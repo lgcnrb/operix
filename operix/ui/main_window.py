@@ -107,8 +107,8 @@ class MainWindow(QMainWindow):
         logo = QLabel()
         logo.setFixedSize(40, 40)
         logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        from .app_icon import pixmap as app_pixmap
-        logo.setPixmap(app_pixmap(40))
+        from .app_icon import bind_logo
+        bind_logo(logo, 40)                                   # in the accent colour, follows the theme
         brand.addWidget(logo)
         self.brand_text = QWidget()
         col = QVBoxLayout(self.brand_text)
@@ -506,8 +506,7 @@ class MainWindow(QMainWindow):
             with self.ctx.scope() as s:
                 mine_late = len(tasks.list_tasks(s, self.ctx.user, view="overdue", owner_id=self.ctx.user["id"]))
                 late = len(tasks.list_tasks(s, self.ctx.user, view="overdue"))
-                waiting = [r for r in tasks.list_tasks(s, self.ctx.user, view="waiting")
-                           if self.ctx.can("task_approve")]
+                waiting = tasks.to_decide(s, self.ctx.user)
         except Exception:  # noqa: BLE001 — a banner must never stop the window
             import logging
             logging.getLogger("operix.ui").exception("task banner could not be refreshed")
@@ -537,7 +536,7 @@ class MainWindow(QMainWindow):
 
     def toggle_theme(self):
         from .theme import COUNTERPART
-        name = COUNTERPART.get(T.name, "dark")                # light ↔ dark counterpart (VS Light ↔ VS Dark …)
+        name = COUNTERPART.get(T.name, "light" if T.is_dark else "dark")   # light ↔ dark (VS Light ↔ VS Dark …)
         apply_theme(self.app, name)
         QSettings(APP_ORG, "OPERIX").setValue("theme", name)
 

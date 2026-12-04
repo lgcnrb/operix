@@ -470,7 +470,9 @@ Tema ve vurgu rengi bu bilgisayarda hatırlanır || Theme, accent colour and lan
 Tema || Theme
 Bu tema kendi vurgu rengini kullanır || This theme uses its own accent colour
 Vurgu rengi || Accent colour
-Office: Word'ün mavi düzeni · VS Açık / Koyu: Visual Studio'nun renk düzeni. Üst çubuktaki ay / güneş düğmesi açık ↔ koyu karşılığına geçer. || Office: Word's blue scheme · VS Light / Dark: Visual Studio's colour scheme. The moon / sun button in the top bar switches to the light ↔ dark counterpart.
+Windows ile aynı: açık / koyu ve vurgu rengi Windows'un Kişiselleştirme → Renkler ayarından gelir ve değişince program da değişir · Office: Word'ün mavi düzeni · VS Açık / Koyu: Visual Studio'nun renk düzeni. Üst çubuktaki ay / güneş düğmesi açık ↔ koyu karşılığına geçer. || Same as Windows: light / dark and the accent colour come from Windows' Personalisation → Colours and the program changes with them · Office: Word's blue look · VS Light / Dark: Visual Studio's colours. The moon / sun button in the top bar switches to the light ↔ dark counterpart.
+Windows ile aynı || Same as Windows
+Vurgu rengi Windows'un renk ayarından gelir || The accent colour comes from Windows' colour settings
 Animasyonlar (sayfa geçişi, grafik ve sayaçlar) || Animations (page transitions, charts and counters)
 Veri tutarlılığı || Data consistency
 Yedekleme || Backup
@@ -856,7 +858,6 @@ Kapsam, yapılacaklar, dikkat edilecekler (isteğe bağlı) || Scope, steps, poi
 Kategoriyi düzelt || Correct the category
 Kayıt bulunamadı || Record not found
 Kayıtlar silinemez ve değiştirilemez; mühür ile korunur. || Records cannot be deleted or changed; they are protected by a seal.
-Kendi biriminde iş oluşturur, sorumlu atar, takip eder; tamamlanan işi onaylar veya geri gönderir. || Creates tasks in their own unit, assigns owners, follows them up; approves or returns completed tasks.
 Kendi işlerini görme ve güncelleme || Seeing and updating one's own tasks
 Kendisine atanan işleri görür; başlatır, ilerlemesini, notunu ve dosyasını ekler, tamamlandı bildirir. || Sees the tasks assigned to them; starts them, adds progress, notes and files, reports them completed.
 Kim, hangi işte, ne zaman || Who, on which task, when
@@ -915,7 +916,6 @@ Satıra çift tıklayın: durum, tarihler, süreler, notlar, dosyalar ve değiş
 Seçili kategoriyi kullanan son işler || The latest tasks using the selected category
 Sistem bilgisi + işlem günlükleri + hata kayıtları (.zip) || System information + operation logs + error records (.zip)
 Sistem yöneticisi || System administrator
-Sistem yöneticisi her şeyi yapar. Üst yönetim tüm işleri ve raporları görür. Birim yöneticisi kendi biriminde iş açar, atar ve onaylar. Personel yalnız kendine atanan işleri görür ve günceller. || The system administrator does everything. Top management sees every task and report. A unit manager opens, assigns and approves tasks in their unit. Staff see and update only the tasks assigned to them.
 Size atanmış iş yok. || No tasks are assigned to you.
 Size iş atandı || A task was assigned to you
 Son değişen işler || Recently changed tasks
@@ -944,7 +944,6 @@ Tutarlılığı kontrol et || Check consistency
 Tüm birimler || All units
 tüm birimler || all units
 Tüm birimlerin işlerini görme || Seeing every unit's tasks
-Tüm birimlerin işlerini, raporları ve denetim kaydını görüntüler. İş oluşturmaz. || Views every unit's tasks, the reports and the audit log. Does not create tasks.
 Tüm işlemler, uyarılar ve hatalar: logs/operix.log || All operations, warnings and errors: logs/operix.log
 Tüm işler || All tasks
 Tüm işlerin dağılımı || Breakdown of all tasks
@@ -1607,14 +1606,19 @@ Per || Thu
 Cum || Fri
 Cmt || Sat
 Paz || Sun
-Süreler ve gecikmeler iş günüyle sayılır. Termine bu kadar iş günü kalan açık işler 'Yaklaşan' sayılır; geciken iş belirtilen iş günü sayısında birim yöneticisine, sonra üst yönetime bildirilir (0 = kapalı). || Durations and delays are counted in work days. Open tasks this many work days before their deadline count as 'Due soon'; an overdue task is reported to the unit manager, then to top management, after the given number of work days (0 = off).
 İş kuralları kaydedildi || Task rules saved
 Yöneticiye || To the manager
-Üst yönetime || To top management
 Çalışma günleri || Work days
 Pazartesi – Cuma || Monday – Friday
 Pazartesi – Cumartesi || Monday – Saturday
 Her gün || Every day
+İş oluşturur, sorumlu atar, takip eder; tamamlanan işi onaylar veya geri gönderir. Bütün işleri, Yönetim panelini, raporları ve denetim kaydını görür. || Creates tasks, assigns owners, follows them up; approves or returns completed tasks. Sees every task, the management dashboard, the reports and the audit log.
+Sistem yöneticisi her şeyi yapar. Birim yöneticisi iş açar, atar ve onaylar; bütün işleri, Yönetim panelini, raporları ve denetim kaydını görür. Personel yalnız kendine atanan işleri görür ve günceller. || The system administrator does everything. The unit manager opens, assigns and approves tasks, and sees every task, the management dashboard, the reports and the audit log. Staff see and update only the tasks assigned to them.
+Süreler ve gecikmeler iş günüyle sayılır. Termine bu kadar iş günü kalan açık işler 'Yaklaşan' sayılır; geciken iş belirtilen iş günü sayısında birim yöneticisine, sonra bütün yöneticilere bildirilir (0 = kapalı). || Durations and delays are counted in work days. Open tasks this many work days before their deadline count as 'Due soon'; an overdue task is reported to the unit manager, then to every manager, after the given number of work days (0 = off).
+Bütün yöneticilere || To every manager
+Bütün yöneticilere gecikme uyarısı || Delay alert to every manager
+Bütün işleri görmek || See every task
+Yönetim paneli, raporlar, denetim kaydı || Management dashboard, reports, audit log
 Tatil günleri — her satıra bir tarih: 01.01.2027 || Holidays — one date per line: 01.01.2027
 {} iş günü önce || {} work days before
 iş günü önce || work days before
@@ -1622,7 +1626,6 @@ iş kuralları: yaklaşan {} iş günü, uyarı {}/{} iş günü, çalışma gü
 Tatil günleri (iş günü sayılmaz) || Holidays (not work days)
 Her satıra bir tarih: 01.01.2027 || One date per line: 01.01.2027
 Birim yöneticisine gecikme uyarısı || Delay alert to the unit manager
-Üst yönetime gecikme uyarısı || Delay alert to top management
 iş günü gecikince (0 = kapalı) || work days late (0 = off)
 Tarih okunamadı: {} (gg.aa.yyyy yazın) || Date not readable: {} (write dd.mm.yyyy)
 Gecikme kaydı yok. || No delay record.
@@ -2154,8 +2157,6 @@ Başlatmak, güncellemek, bekletmek, tamamlamak || Start, update, put on hold, c
 kendi işi || own tasks
 Gecikme nedeni girmek, talep açmak || Enter a delay reason, make a request
 Onaylamak, geri göndermek, askıya almak, iptal etmek, yeniden açmak || Approve, return, suspend, cancel, reopen
-Bütün birimlerin işlerini görmek || See the tasks of every unit
-Yönetim paneli ve raporlar || Management dashboard and reports
 Birimler, kullanıcılar, ayarlar, yedekleme || Units, users, settings, backup
 Plan başlangıcından sonra 'Başlat' denince || When 'Start' is pressed after the planned start
 Neden kodu ve açıklama || Reason code and explanation

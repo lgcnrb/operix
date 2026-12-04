@@ -40,6 +40,14 @@ Newest first. "Schema N" means the database is upgraded to version N automatical
   glossary. On the desktop it opens in a window of the program (chapters with search on the left, the chapter with
   its pictures on the right, previous / next); the web and "Open in the browser / print" show one self-contained
   file with a sidebar, section search, light / dark theme and print / PDF. The short guide stays as a fallback.
+- **One manager role** (schema 8): top management and the unit manager are one role, "Birim yöneticisi". Every
+  manager sees every task, the management dashboard, the reports and the audit log; a manager with a unit opens,
+  assigns and approves that unit's tasks, a manager without a unit every unit's. Top management accounts become
+  managers without a unit on the first start. The second delay alert (15 work days) goes to every manager.
+- **Same as Windows** ("Windows ile aynı", the new default theme on the desktop): light / dark and the accent colour
+  come from Windows' Personalisation → Colours and follow it while the program runs. The app icon is drawn in the
+  accent colour (Windows' default blue in the files and on the web); the user guide, Excel reports and the web tab
+  colour moved from green to the Windows 11 blue.
 - Fixed: the request dialog of the task card could not be saved. English UI: "Cancel task" (was "Cancel order"),
   "— no owner —", "— no category —", weekday names on My panel, "1 work day" in the singular.
 - **No loose ends in the workflow:**

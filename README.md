@@ -23,8 +23,8 @@ available in **Turkish and English** (Settings → General → Language).
   rates, weekly flow, departments and people, the tasks that need attention.
 - **Calendar.** A Gantt time line of the planned and actual spans and the delays.
 - **Reports.** Per department, person and category; plan versus actual duration; Excel export.
-- **Roles.** System administrator, top management (sees everything, changes nothing), department manager (own
-  department), staff (own tasks). The services check every rule again — the screen only hides buttons.
+- **Roles.** System administrator; unit manager (sees every task, the dashboard, reports and the audit log; manages
+  their unit, or every unit when they have none); staff (own tasks). The services check every rule again — the screen only hides buttons.
 - **Attachments and notes.** Photos and documents as proof of work, notes on every task.
 - **Web UI.** A built-in HTTPS server (standard library, a local certificate authority installed once per device)
   serves the same pages to phones and browsers on the LAN, with a per-user web permission and an access log.

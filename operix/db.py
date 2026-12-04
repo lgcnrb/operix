@@ -326,6 +326,17 @@ def _migrate_7(engine):
 
 MIGRATIONS.append((7, "Delay records tell what was missed: the start, a target, the deadline or the finish",
                    _migrate_7))
+
+
+def _migrate_8(engine):
+    """Top management and the unit manager are one role: the top management users become unit managers (without a
+    unit they see and manage every unit)."""
+    _add_missing_columns(engine)
+    with engine.begin() as c:
+        c.exec_driver_sql("UPDATE app_user SET role = 'DEPT_MANAGER' WHERE role = 'MANAGEMENT'")
+
+
+MIGRATIONS.append((8, "Top management and the unit manager become one role", _migrate_8))
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 

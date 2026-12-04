@@ -32,7 +32,7 @@ def web(tmp_path, monkeypatch):
         mgr = auth.create_user(s, "mudur", "Ayşe Müdür", "DEPT_MANAGER", PW, web_access=True, department_id=d1)
         ali = auth.create_user(s, "ali", "Ali Personel", "STAFF", PW, web_access=True, department_id=d1)
         auth.create_user(s, "veli", "Veli", "STAFF", PW, department_id=d2)                   # no web access
-        auth.create_user(s, "top", "Üst Yönetim", "MANAGEMENT", PW, web_access=True)
+        auth.create_user(s, "top", "Üst Yönetim", "DEPT_MANAGER", PW, web_access=True)
         s.flush()
         departments.update(s, d1, "Bakım", mgr.id)
         a = auth.user_dict(admin)
@@ -158,7 +158,7 @@ def test_staff_sees_only_own_tasks_and_works_on_them(web):
     assert ali.req("/api/w/task_complete", {"id": ids["bakim"], "date": future})[0] == 400   # already waiting
 
 
-def test_manager_approves_returns_and_management_only_reads(web):
+def test_manager_approves_returns_and_a_manager_without_a_unit_manages_all(web):
     srv, eng, ids, _ = web
     ali, mgr, top = Client(srv), Client(srv), Client(srv)
     ali.login("ali")
@@ -175,11 +175,12 @@ def test_manager_approves_returns_and_management_only_reads(web):
     ali.req("/api/w/task_complete", {"id": ids["bakim"], "note": "Bitti, kontrol edildi", "reason": "G01",
                                      "why": "Parça geç geldi"})
     assert mgr.req("/api/w/task_approve", {"id": ids["bakim"], "note": "Tamam"})[0] == 200
-    # the manager of Bakım does not see Üretim; management sees everything but changes nothing
-    assert {r["id"] for r in mgr.req("/api/r/tasks?view=all")[1]["rows"]} == {ids["bakim"]}
+    # every manager sees every task; the manager of Bakım decides for Bakım, a manager without a unit for every unit
+    assert {r["id"] for r in mgr.req("/api/r/tasks?view=all")[1]["rows"]} == {ids["bakim"], ids["uretim"]}
     assert {r["id"] for r in top.req("/api/r/tasks?view=all")[1]["rows"]} == {ids["bakim"], ids["uretim"]}
-    assert top.req("/api/w/task_cancel", {"id": ids["uretim"], "note": "deneme"})[0] == 400
-    assert top.req("/api/w/task_create", {"title": "Yönetim işi", "plan_end": date.today().isoformat()})[0] == 400
+    assert mgr.req("/api/w/task_cancel", {"id": ids["uretim"], "note": "deneme"})[0] == 400
+    assert top.req("/api/w/task_create", {"title": "Yönetim işi", "department_id": ids["d2"],
+                                          "plan_end": date.today().isoformat()})[0] == 200
     with session_scope(eng) as s:
         t = s.get(Task, ids["bakim"])
         assert t.status == "DONE" and t.approved_by == "mudur"

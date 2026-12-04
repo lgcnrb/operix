@@ -18,7 +18,7 @@ from . import auth, departments, picklists, tasks
 PASSWORD = "Demo1234"
 USERS = [  # username, name, role, unit
     ("admin", "Sistem Yöneticisi", "ADMIN", None),
-    ("yonetim", "Deniz Aksoy", "MANAGEMENT", None),
+    ("yonetim", "Deniz Aksoy", "DEPT_MANAGER", None),
     ("bakim.mudur", "Ayşe Yılmaz", "DEPT_MANAGER", "Mekanik"),
     ("uretim.mudur", "Murat Demir", "DEPT_MANAGER", "Elektrik"),
     ("idari.mudur", "Elif Kaya", "DEPT_MANAGER", "Otomasyon"),
@@ -195,7 +195,7 @@ def seed_demo(s: Session, seed: int = 7) -> dict:
                                            department_id=depts.get(dept))
     s.flush()
     for username, _f, role, dept in USERS:
-        if role == "DEPT_MANAGER":
+        if role == "DEPT_MANAGER" and dept:
             departments.update(s, depts[dept], dept, users[username].id, "sistem")
     me = {u: auth.user_dict(x) for u, x in users.items()}
     manager = {d: me[next(u for u, _f, r, dd in USERS if dd == d and r == "DEPT_MANAGER")] for d in UNITS}

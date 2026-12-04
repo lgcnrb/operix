@@ -1,11 +1,11 @@
-:root{--brand:#1F6B52;--brand2:#2E8B6C;--brand-ink:#fff;--bg:#eef2f1;--paper:#fff;--side:#f7f9f8;--ink:#1c2430;
---muted:#5d6876;--line:#e1e6ea;--soft:#f3f6f5;--chip:#e5f1ec;--chip-ink:#1F6B52;--link:#1d6b51;--code:#eef2f4;
---tip:#1e7a46;--tipbg:#e8f5ee;--warn:#a5650f;--warnbg:#fdf3e1;--rule:#1f5fa8;--rulebg:#e9f1fb;--note:#4f5b69;
---notebg:#f1f3f6;--ex:#6b46c1;--exbg:#f2edfc;--shadow:0 2px 12px rgba(20,40,30,.06);--hero1:#1F6B52;--hero2:#2a8466}
-[data-theme=dark]{--bg:#0d1412;--paper:#141d1a;--side:#101815;--ink:#e3ebe7;--muted:#9aa8a1;--line:#24312c;
---soft:#18231f;--chip:#1d3a30;--chip-ink:#9be0c1;--link:#7fd4ae;--code:#1c2925;--tip:#8fe0b4;--tipbg:#15291f;
---warn:#f0c070;--warnbg:#2c2414;--rule:#9cc3f3;--rulebg:#15233a;--note:#b6c0cb;--notebg:#1a2320;--ex:#c6b2f5;
---exbg:#221b36;--shadow:0 2px 14px rgba(0,0,0,.35);--hero1:#123d30;--hero2:#1b5a45}
+:root{--brand:#005FB8;--brand2:#0078D4;--brand-ink:#fff;--bg:#F3F3F3;--paper:#fff;--side:#F9F9F9;--ink:#1B1B1B;
+--muted:#5F5F5F;--line:#E5E5E5;--soft:#F7F7F7;--chip:#DCEBF8;--chip-ink:#005FB8;--link:#005FB8;--code:#F0F0F0;
+--tip:#0F7B0F;--tipbg:#DFF6DD;--warn:#9D5D00;--warnbg:#FFF4CE;--rule:#005FB8;--rulebg:#DCEBF8;--note:#5F5F5F;
+--notebg:#F3F3F3;--ex:#744DA9;--exbg:#EEE7F7;--shadow:0 2px 12px rgba(0,0,0,.06);--hero1:#0067C0;--hero2:#0091F8}
+[data-theme=dark]{--bg:#202020;--paper:#2B2B2B;--side:#1C1C1C;--ink:#FFFFFF;--muted:#C5C5C5;--line:#3A3A3A;
+--soft:#323232;--chip:#24404F;--chip-ink:#99EBFF;--link:#60CDFF;--code:#323232;--tip:#6CCB5F;--tipbg:#2A3A24;
+--warn:#FCE100;--warnbg:#433519;--rule:#60CDFF;--rulebg:#24404F;--note:#C5C5C5;--notebg:#323232;--ex:#C3A6FF;
+--exbg:#3A3150;--shadow:0 2px 14px rgba(0,0,0,.35);--hero1:#003E92;--hero2:#0067C0}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:76px}
 body{margin:0;font:15.5px/1.65 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;color:var(--ink);background:var(--bg)}
 a{color:var(--link)}code{background:var(--code);padding:1px 6px;border-radius:6px;font:13.5px Consolas,monospace}
@@ -60,7 +60,7 @@ text-transform:uppercase;color:var(--brand);margin-bottom:8px}[data-theme=dark] 
 .ch li{margin:4px 0}.ch ol>li::marker{color:var(--brand);font-weight:700}
 .ch hr{border:0;border-top:1px solid var(--line);margin:24px 0}
 figure{margin:18px 0 22px;text-align:center}
-figure img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 24px rgba(20,40,30,.12);
+figure img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.12);
 background:#fff}figcaption{color:var(--muted);font-size:13px;margin-top:8px}
 .tbl{overflow-x:auto;margin:10px 0 18px;border:1px solid var(--line);border-radius:12px}
 table{border-collapse:collapse;width:100%;font-size:14.5px}th{background:var(--brand);color:#fff;text-align:left;

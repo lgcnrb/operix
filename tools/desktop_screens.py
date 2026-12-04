@@ -24,7 +24,7 @@ def main() -> int:
     ap.add_argument("pages", nargs="*", help="page keys (default: all)")
     ap.add_argument("--db", help="a database to COPY (default: a new invented sample)")
     ap.add_argument("--user", default="admin")
-    ap.add_argument("--theme", choices=["dark", "light", "both"], default="both")
+    ap.add_argument("--theme", choices=["dark", "light", "windows", "both"], default="both")
     ap.add_argument("--size", default="1440x900")
     ap.add_argument("--out", default="desktop_screens")
     a = ap.parse_args()

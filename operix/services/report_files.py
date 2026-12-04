@@ -8,7 +8,7 @@
     repeated on every page, page numbers 'Sayfa i / n' — written by hand (no Qt, no extra package: the web server
     runs without Qt);
   - versions: a report can be saved as a version (JSON, with the formula and data version); a saved version never
-    changes, a new computation is a new version. Everyone sees their own versions, administrators and top management
+    changes, a new computation is a new version. Everyone sees their own versions, administrators and managers
     all of them."""
 import csv
 import io
@@ -233,7 +233,7 @@ def save_version(s: Session, who: dict, key: str) -> int:
 
 
 def _may_see(u, snap: ReportSnapshot) -> bool:
-    return snap.username == u.username or u.role in ("ADMIN", "MANAGEMENT")
+    return snap.username == u.username or u.role in ("ADMIN", "DEPT_MANAGER")
 
 
 def versions(s: Session, who: dict, key: str | None = None) -> list[dict]:

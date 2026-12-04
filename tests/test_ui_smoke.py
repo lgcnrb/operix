@@ -101,8 +101,9 @@ def test_all_pages_open(tmp_path, theme, monkeypatch):
 
 @pytest.mark.parametrize("username, visible, hidden", [
     ("ali.k", {"home", "tasks", "calendar"}, {"dashboard", "reports", "departments", "picklists", "users", "settings"}),
-    ("bakim.mudur", {"home", "dashboard", "tasks", "calendar", "reports", "picklists"}, {"departments", "users", "settings"}),
-    ("yonetim", {"dashboard", "tasks", "calendar", "reports", "audit_log"}, {"departments", "picklists", "users"}),
+    ("bakim.mudur", {"home", "dashboard", "tasks", "calendar", "reports", "picklists", "audit_log"},
+     {"departments", "users", "settings"}),
+    ("yonetim", {"home", "dashboard", "tasks", "calendar", "reports", "audit_log", "picklists"}, {"departments", "users"}),
     ("admin", {"departments", "users", "settings", "picklists"}, set()),
 ])
 def test_role_navigation(tmp_path, monkeypatch, username, visible, hidden):
@@ -520,3 +521,31 @@ def test_every_task_dialog_can_save():
     assert td.RequestDialog in found and len(found) >= 8
     assert all(callable(getattr(c, "save", None)) for c in found), [c.__name__ for c in found
                                                                       if not hasattr(c, "save")]
+
+
+def test_same_as_windows_theme_and_the_icon_follow_windows(monkeypatch):
+    """'Windows ile aynı' (the default): light / dark and the accent come from Windows and follow it while the program
+    runs; the app icon is drawn in that accent; the moon / sun button goes to the explicit opposite."""
+    from PyQt6.QtWidgets import QApplication
+    from operix.ui import app_icon, theme
+    app = QApplication.instance() or QApplication([])
+    purple = ("#E6D6FF", "#C9A8FF", "#A374F0", "#8A4FD8", "#6F35B8", "#4E1F8A", "#2E0F5C")
+    look = {"v": (False, purple)}
+    monkeypatch.setattr(theme, "windows_look", lambda: look["v"])
+    assert theme.DEFAULT_THEME == theme.SYSTEM and theme.DESKTOP_THEMES[0][0] == theme.SYSTEM
+    try:
+        theme.apply_theme(app, theme.SYSTEM)
+        c = theme.T.c
+        assert theme.T.name == theme.SYSTEM and not theme.T.is_dark and c["fixed_accent"]
+        assert theme.contrast(c["primary"], c["surface"]) >= 4.5 and c["primary"].upper() == purple[4]
+        assert app_icon.colors() == (purple[3], purple[5], purple[0])
+        timer = theme.follow_windows(app, seconds=60)
+        look["v"] = (True, purple)                        # Windows switched to dark
+        app.applicationStateChanged.emit(app.applicationState())
+        assert theme.T.is_dark and theme.T.name == theme.SYSTEM
+        assert theme.contrast(theme.T.c["primary"], theme.T.c["surface"]) >= 4.5
+        timer.stop()
+        theme.apply_theme(app, "light", "mavi")
+        assert app_icon.colors() == app_icon.DEFAULT_TONE                 # Windows' default blue
+    finally:
+        theme.apply_theme(app, "light")

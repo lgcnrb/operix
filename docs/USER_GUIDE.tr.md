@@ -69,26 +69,30 @@ listesi, o an sizi bekleyen her şeyi önce yapılacak sırayla söyler; satıra
   *Kayıtlar* (Raporlar, Denetim kaydı), *Tanımlar* (Birimler, Listeler), *Sistem* (Kullanıcılar, Ayarlar). Yalnız
   rolünüzün açabildiği sayfaları görürsünüz. [[Ctrl+B]] menüyü daraltır.
 - **Üst çubuk:** genel arama ([[Ctrl+K]]), bugünün tarihi, **bildirim zili** (okunmamış sayısıyla) ve açık / koyu tema.
+- **Renkler:** program ilk açılışta **Windows ile aynı** görünür: açık / koyu ve vurgu rengi (program simgesi dahil)
+  Windows'un *Kişiselleştirme → Renkler* ayarından gelir ve orada değiştirince program da değişir. Başka bir tema
+  isterseniz *Ayarlar → Genel → Tema*.
 - **Sayfa başlığı:** sağda sayfanın düğmeleri ve **ⓘ** (o sayfanın kısa yardımı).
 - **Sol alt:** adınız ve rolünüz; tıklayınca *Ayarlar, tema, klavye kısayolları, Kullanım kılavuzu, Parola
   değiştir, Çıkış yap*.
 
 ### Roller — kim ne yapabilir?
 
-| | Personel | Birim yöneticisi | Üst yönetim | Sistem yöneticisi |
-|---|---|---|---|---|
-| İş açmak | öneri | ✓ | — | ✓ |
-| Sorumlu atamak, planı ve termini değiştirmek | — | ✓ (kendi birimi) | — | ✓ |
-| Başlatmak, güncellemek, bekletmek, tamamlamak | kendi işi | kendi işi | — | kendi işi |
-| Gecikme nedeni girmek, talep açmak | kendi işi | kendi işi | — | kendi işi |
-| Onaylamak, geri göndermek, askıya almak, iptal etmek, yeniden açmak | — | ✓ | — | ✓ |
-| Hangi işleri görür | kendine atanan ve destek verdiği | kendi birimininkiler | hepsi | hepsi |
-| Yönetim paneli ve raporlar | — | ✓ | ✓ | ✓ |
-| Listeler (kategori, hat, makine) | — | ✓ | — | ✓ |
-| Birimler, kullanıcılar, ayarlar, yedek | — | — | — | ✓ |
+| | Personel | Birim yöneticisi | Sistem yöneticisi |
+|---|---|---|---|
+| İş açmak | öneri | ✓ | ✓ |
+| Sorumlu atamak, planı ve termini değiştirmek | — | ✓ | ✓ |
+| Başlatmak, güncellemek, bekletmek, tamamlamak | kendi işi | kendi işi | kendi işi |
+| Gecikme nedeni girmek, talep açmak | kendi işi | kendi işi | kendi işi |
+| Onaylamak, geri göndermek, askıya almak, iptal etmek, yeniden açmak | — | ✓ | ✓ |
+| Hangi işleri görür | kendine atanan ve destek verdiği | hepsi | hepsi |
+| Yönetim paneli, raporlar, denetim kaydı | — | ✓ | ✓ |
+| Listeler (kategori, hat, makine) | — | ✓ | ✓ |
+| Birimler, kullanıcılar, ayarlar, yedek | — | — | ✓ |
 
-> **Not:** Rolü ve birimi sistem yöneticisi belirler. Sistem yöneticisi bir kullanıcıya hangi sayfaları
-> açacağını ayrıca da seçebilir.
+> **Not:** Rolü ve birimi sistem yöneticisi belirler. Birim yöneticisi bütün işleri görür; birimi seçiliyse o birimin
+> işlerini, birimi boşsa bütün birimlerin işlerini yönetir (açar, atar, onaylar). Sistem yöneticisi bir kullanıcıya
+> hangi sayfaları açacağını ayrıca da seçebilir.
 
 ## 3. Temel kavramlar
 
@@ -226,7 +230,7 @@ tarihi**.
 ![Termin geçtiğinde güncelleme](guide/tr/14_update_late.png)
 
 > **Dikkat:** Nedeni girilmemiş gecikme yönetim panelinde ve raporlarda kırmızı görünür; 7 iş gününden sonra birim
-> yöneticisine, 15 iş gününden sonra üst yönetime uyarı gider (Ayarlar'dan değiştirilebilir).
+> yöneticisine, 15 iş gününden sonra bütün yöneticilere uyarı gider (Ayarlar'dan değiştirilebilir).
 
 ### 7 · Tamamlandı
 
@@ -265,7 +269,7 @@ dosyaları kontrol eder:
 
 ## 5. Panelim
 
-Program her açılışta Panelim'le gelir (üst yönetim Yönetim paneliyle açılır). Panelim yalnız sizi ilgilendirenleri
+Program her açılışta Panelim'le gelir. Panelim yalnız sizi ilgilendirenleri
 gösterir ve rolünüze göre düzenlenir.
 
 **Yapmanız gerekenler** — en üstteki liste. Her satırda bir sayı, ne olduğu ve **ne yapacağınız tek cümleyle**
@@ -577,7 +581,7 @@ BAKIM*) birleştirilebilir; o adı kullanan işler tek yazılışa geçer.
 ### 4 · İş kuralları
 
 **Ayarlar → İş kuralları ve güvenlik**: çalışma günleri, **resmî tatiller**, yaklaşan termin uyarısı, gecikme
-uyarılarının birim yöneticisine ve üst yönetime gideceği gün sayısı, kapanış kanıtı kuralı.
+uyarılarının birim yöneticisine ve bütün yöneticilere gideceği gün sayısı, kapanış kanıtı kuralı.
 
 ![İş kuralları](guide/tr/25_settings_rules.png)
 
@@ -634,7 +638,7 @@ tarayıcıdan açılır. Aynı veriler, aynı kurallar. Yalnız **web erişimi**
 | Her gün | Birim yöneticisi | *Atadığım işler*: işi henüz görmeyenler |
 | Her hafta | Birim yöneticisi | Yönetim paneli: geciken işler, haftalık faaliyet, iş yükü |
 | Her hafta | Birim yöneticisi | Risk ve aksiyon: geciken aksiyonlar, doğrulanacak aksiyonlar, bekleyen kararlar |
-| Her ay | Üst yönetim | Raporlar: gecikme nedenleri (Pareto), kapanış kalitesi, akış ve darboğaz; bir sürüm kaydedin |
+| Her ay | Birim yöneticisi | Raporlar: gecikme nedenleri (Pareto), kapanış kalitesi, akış ve darboğaz; bir sürüm kaydedin |
 | Her ay | Sistem yöneticisi | Veri kalitesi raporu; ayrılan / gelen personel; yedeğin ikinci diskte olduğu |
 | Her yıl başı | Sistem yöneticisi | Resmî tatiller; listelerin (kategori, hat, makine) temizliği |
 

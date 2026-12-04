@@ -22,7 +22,7 @@ from ...db import backup_database, get_setting, set_setting
 from ...services import auth
 from ..base import Page
 from ..login import ChangePasswordDialog
-from ..theme import ACCENTS, THEMES, T, apply_theme
+from ..theme import ACCENTS, DESKTOP_THEMES, SYSTEM, T, apply_theme
 from ..widgets import Badge, Card, Segmented, button, flow_host, label
 
 SECTIONS = [("general", "Genel", "user"), ("rules", "İş kuralları ve güvenlik", "shield"),
@@ -124,7 +124,7 @@ class SettingsPage(Page):
         g = QFormLayout()
         g.setVerticalSpacing(12)
         from ... import i18n
-        self.theme = Segmented([(k, i18n.tx("tema", v)) for k, v in THEMES], T.name)
+        self.theme = Segmented([(k, i18n.tx("tema", v)) for k, v in DESKTOP_THEMES], T.name)
         self.theme.changed.connect(self.set_theme)
         g.addRow("Tema", self.theme)
         self.lang = Segmented(list(i18n.LANGS.items()), i18n.LANG)
@@ -151,8 +151,10 @@ class SettingsPage(Page):
         aw.setLayout(self.accent_row)
         self.accent_row.setContentsMargins(0, 0, 0, 0)
         g.addRow("Vurgu rengi", aw)
-        self.theme_hint = label("Office: Word'ün mavi düzeni · VS Açık / Koyu: Visual Studio'nun renk düzeni. Üst "
-                                "çubuktaki ay / güneş düğmesi açık ↔ koyu karşılığına geçer.", muted=True, wrap=True)
+        self.theme_hint = label("Windows ile aynı: açık / koyu ve vurgu rengi Windows'un Kişiselleştirme → Renkler "
+                                "ayarından gelir ve değişince program da değişir · Office: Word'ün mavi düzeni · VS Açık "
+                                "/ Koyu: Visual Studio'nun renk düzeni. Üst çubuktaki ay / güneş düğmesi açık ↔ koyu "
+                                "karşılığına geçer.", muted=True, wrap=True)
         g.addRow("", self.theme_hint)
         from .. import motion
         self.anim = QCheckBox("Animasyonlar (sayfa geçişi, grafik ve sayaçlar)")
@@ -189,7 +191,8 @@ class SettingsPage(Page):
                 eff = QGraphicsOpacityEffect(sw)
                 eff.setOpacity(0.3)
                 sw.setGraphicsEffect(eff)
-        self.accent_note.setText(t("Bu tema kendi vurgu rengini kullanır") if fixed else t(ACCENTS[cur][0]))
+        self.accent_note.setText(t("Vurgu rengi Windows'un renk ayarından gelir") if T.name == SYSTEM else
+                                 t("Bu tema kendi vurgu rengini kullanır") if fixed else t(ACCENTS[cur][0]))
         if self.theme.current != T.name:                      # may have been changed from the top bar
             self.theme.set_current(T.name, emit=False)
 
@@ -227,7 +230,7 @@ class SettingsPage(Page):
 
         due = Card("İş kuralları", "Süreler ve gecikmeler iş günüyle sayılır. Termine bu kadar iş günü kalan açık "
                                    "işler 'Yaklaşan' sayılır; geciken iş belirtilen iş günü sayısında birim "
-                                   "yöneticisine, sonra üst yönetime bildirilir (0 = kapalı).")
+                                   "yöneticisine, sonra bütün yöneticilere bildirilir (0 = kapalı).")
         from ..widgets import flow_host
         dr_host = flow_host(8)              # a narrow window: the fields go on in the next line
         dr = dr_host.layout()
@@ -250,7 +253,7 @@ class SettingsPage(Page):
             box.setEnabled(admin)
         dr.addWidget(label("Yöneticiye", muted=True))
         dr.addWidget(self.esc)
-        dr.addWidget(label("Üst yönetime", muted=True))
+        dr.addWidget(label("Bütün yöneticilere", muted=True))
         dr.addWidget(self.esc_top)
         due.body.addWidget(dr_host)
         wr = QHBoxLayout()
@@ -478,14 +481,14 @@ class SettingsPage(Page):
         from PyQt6.QtCore import PYQT_VERSION_STR, QT_VERSION_STR
         from PyQt6.QtWidgets import QFrame
         from ...db import SCHEMA_VERSION
-        from ..app_icon import pixmap as app_pixmap
         hero = self.about_hero = QFrame()
         hero.setObjectName("aboutHero")
         h = QHBoxLayout(hero)
         h.setContentsMargins(24, 22, 24, 22)
         h.setSpacing(20)
         logo = QLabel()
-        logo.setPixmap(app_pixmap(84))
+        from ..app_icon import bind_logo
+        bind_logo(logo, 84)
         logo.setFixedSize(84, 84)
         h.addWidget(logo, 0, Qt.AlignmentFlag.AlignTop)
         col = QVBoxLayout()

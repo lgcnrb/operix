@@ -111,11 +111,11 @@ def todo(s: Session, who: dict, panel: dict | None = None) -> list[dict]:
         for key, n in (("plan", plans), ("closing", closing), ("requests", len(p["requests"]))):
             if n:
                 out.append(_item(key, n))
-    if can(u.role, "task_create") or can(u.role, "task_all"):
+    if can(u.role, "task_create"):
         team = [r for r in tasks.list_tasks(s, who, view="open", limit=10 ** 9) if r["owner_id"] != u.id]
         managed = {t.id for t in s.scalars(select(Task).where(Task.id.in_([r["id"] for r in team])))
                    if tasks.manages(u, t)} if team else set()
-        n = sum(r["delay_missing"] for r in team)
+        n = sum(r["delay_missing"] for r in team if r["id"] in managed)     # their own unit (no unit: all)
         if n:
             out.append(_item("team_reason", n))
         n = sum(1 for r in team if not r["owner_id"] and r["id"] in managed)
@@ -148,7 +148,7 @@ def setup(s: Session) -> list[dict]:
     people = list(s.scalars(select(User).where(User.active.is_(True), User.role != "ADMIN")))
     if not people:
         out.append(_item("users", 1))
-    n = sum(1 for x in people if x.role in ("STAFF", "DEPT_MANAGER") and not x.department_id)
+    n = sum(1 for x in people if x.role == "STAFF" and not x.department_id)
     if n:
         out.append(_item("no_unit", n))
     year = str(tasks.today().year)

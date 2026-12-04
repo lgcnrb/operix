@@ -121,5 +121,5 @@ def test_phone_address_comes_first(tmp_path, monkeypatch, main, urls, other):
 
 
 def test_web_uses_the_application_icon():
-    from operix.ui.app_icon import SVG
-    assert (server.static_dir() / "icon.svg").read_text(encoding="utf-8").strip() == SVG.strip()
+    from operix.ui.app_icon import DEFAULT_TONE, svg
+    assert (server.static_dir() / "icon.svg").read_text(encoding="utf-8").strip() == svg(DEFAULT_TONE).strip()

@@ -2,6 +2,7 @@
 # OPERIX — Digital Operations Management Platform. See LICENSE.
 # SPDX-License-Identifier: MIT
 """Theme system: light / dark colour palettes and the global QSS."""
+import sys
 import tempfile
 from functools import lru_cache
 from pathlib import Path
@@ -80,6 +81,37 @@ ACCENTS = {
     "turuncu": ("Turuncu", ("#C04F00", "#CC5F12", "#FCEADB"), ("#FF9C63", "#E68C59", "#4A3122")),
 }
 DEFAULT_ACCENT = "mavi"
+
+# "Windows ile aynı": light / dark and the accent colour come from Windows' own settings (Personalisation → Colours)
+# and follow them while the program runs. Desktop only — the web follows the device's light / dark by itself.
+SYSTEM = "windows"
+DESKTOP_THEMES = [(SYSTEM, "Windows ile aynı")] + THEMES
+DEFAULT_THEME = SYSTEM
+# Windows' default accent palette (blue): Light3, Light2, Light1, Accent, Dark1, Dark2, Dark3
+WINDOWS_PALETTE = ("#99EBFF", "#4CC2FF", "#0091F8", "#0078D4", "#0067C0", "#003E92", "#001A68")
+
+
+def windows_look() -> tuple[bool, tuple[str, ...]]:
+    """(dark, accent palette) of the signed-in Windows user; the default light blue look elsewhere."""
+    dark, palette = False, WINDOWS_PALETTE
+    if sys.platform != "win32":
+        return dark, palette
+    import winreg
+    base = r"Software\Microsoft\Windows\CurrentVersion"
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, base + r"\Themes\Personalize") as k:
+            dark = winreg.QueryValueEx(k, "AppsUseLightTheme")[0] == 0
+    except OSError:
+        pass
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, base + r"\Explorer\Accent") as k:
+            raw = bytes(winreg.QueryValueEx(k, "AccentPalette")[0])
+        if len(raw) >= 28:
+            palette = tuple("#%02X%02X%02X" % (raw[i], raw[i + 1], raw[i + 2]) for i in range(0, 28, 4))
+    except (OSError, TypeError):
+        pass
+    return dark, palette
+
 
 QSS = """
 * { font-size: 13px; }
@@ -297,17 +329,45 @@ def apply_theme(app, name: str = "light", accent: str | None = None):
     T.changed.emit()
 
 
+def follow_windows(app, seconds: int = 3):
+    """While the theme is "Windows ile aynı", a change in Windows' light / dark or accent colour is applied at once
+    (checked every few seconds and whenever the program comes to the front)."""
+    from PyQt6.QtCore import QTimer
+
+    def check(*_):
+        if T.name == SYSTEM and windows_look() != (T.is_dark, T.c.get("windows_palette")):
+            apply_theme(app, SYSTEM)
+    timer = QTimer(app)
+    timer.setInterval(seconds * 1000)
+    timer.timeout.connect(check)
+    timer.start()
+    app.applicationStateChanged.connect(check)
+    app._operix_follow = timer
+    return timer
+
+
 def palette_for(name: str, accent: str = DEFAULT_ACCENT) -> dict:
     """Shared accessible palette for native and web controls."""
-    c = dict(PRESETS[name] if name in PRESETS else DARK if name == "dark" else LIGHT)
     accent = accent if accent in ACCENTS else DEFAULT_ACCENT
-    if name not in PRESETS:
+    if name == SYSTEM:                       # Windows' own light / dark and accent (like Windows 11's own apps)
+        dark, pal = windows_look()
+        c = dict(DARK if dark else LIGHT, name=SYSTEM, dark=dark, fixed_accent=True, windows_palette=pal)
+        if dark:                             # Windows 11: Light2 on dark, Dark1 on light
+            c["primary"], c["primary_hover"] = pal[1], _mix(pal[1], "#000000", .1)
+            c["primary_soft"] = _mix(c["surface"], pal[3], .3)
+        else:
+            c["primary"], c["primary_hover"] = pal[4], _mix(pal[4], "#FFFFFF", .1)
+            c["primary_soft"] = _mix("#FFFFFF", pal[3], .15)
+        c["chart"] = [pal[3]] + [x for x in c["chart"] if x not in ("#0078D4", "#60CDFF")]
+    else:
+        c = dict(PRESETS[name] if name in PRESETS else DARK if name == "dark" else LIGHT)
+    if name not in PRESETS and name != SYSTEM:
         c["primary"], c["primary_hover"], c["primary_soft"] = ACCENTS[accent][2 if name == "dark" else 1]
     c["accent"] = accent
     _desktop_colors(c)
     c.setdefault("nav_active", c["primary"])
     c.setdefault("nav_active_text", on_color(c["nav_active"]))
-    c["nav_indicator"] = c["primary"] if name in ("light", "dark") else c.get("nav_indicator", c["primary"])
+    c["nav_indicator"] = c["primary"] if name in ("light", "dark", SYSTEM) else c.get("nav_indicator", c["primary"])
     c.setdefault("sidebar_section", c["sidebar_text"])
     c.setdefault("sidebar_strong", "#FFFFFF")
     return c

@@ -12,7 +12,7 @@ from datetime import date, datetime
 
 from .. import fmt
 
-BRAND, INK, MUTED, LINE, STRIPE = "1F6B52", "1F2937", "6B7280", "D0D7E2", "F4F7F6"
+BRAND, INK, MUTED, LINE, STRIPE = "005FB8", "1F2937", "6B7280", "D0D7E2", "F4F7F6"
 TONES = {"danger": "B42318", "warning": "B54708", "success": "067647"}
 HEAD_ROW = 4                       # title, facts, empty row, then the table (task lists and plain tables)
 
@@ -326,8 +326,8 @@ def report_book(rep: dict, path: str) -> str:
     return path
 
 
-_SERIES = {"Tamamlanan": "1F6B52", "Tamamlandı": "1F6B52", "Açık": "3B82F6", "Devam / bekleme": "3B82F6",
-           "Geciken": "D92D20", "Onay bekliyor": "F79009", "Başlanmamış": "98A2B3", "Geciken iş": "1F6B52",
+_SERIES = {"Tamamlanan": "0F7B0F", "Tamamlandı": "0F7B0F", "Açık": "0078D4", "Devam / bekleme": "0078D4",
+           "Geciken": "D92D20", "Onay bekliyor": "F79009", "Başlanmamış": "98A2B3", "Geciken iş": BRAND,
            "Kümülatif %": "D92D20"}
 
 

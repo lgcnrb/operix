@@ -69,26 +69,29 @@ the app opens on, tells you everything that waits for you, first things first; j
   only the pages your role may open. [[Ctrl+B]] collapses the menu.
 - **Top bar:** search ([[Ctrl+K]]), today's date, the **notification bell** (with the unread count) and the light /
   dark theme.
+- **Colours:** at first the app looks **Same as Windows**: light / dark and the accent colour (the app icon too) come
+  from Windows' *Personalisation → Colours* and change with it. For another theme, *Settings → General → Theme*.
 - **Page title:** the page's buttons on the right and **ⓘ** (a short help for that page).
 - **Bottom left:** your name and role; click it for *Settings, theme, keyboard shortcuts, User guide, Change
   password, Sign out*.
 
 ### Roles — who may do what?
 
-| | Staff | Unit manager | Top management | System administrator |
-|---|---|---|---|---|
-| Open a task | propose | ✓ | — | ✓ |
-| Assign the owner, change the plan and deadline | — | ✓ (own unit) | — | ✓ |
-| Start, update, hold, complete | own task | own task | — | own task |
-| Enter a delay reason, open a request | own task | own task | — | own task |
-| Approve, return, suspend, cancel, reopen | — | ✓ | — | ✓ |
-| Which tasks they see | assigned to them and those they support | their unit's | all | all |
-| Management dashboard and reports | — | ✓ | ✓ | ✓ |
-| Lists (category, line, machine) | — | ✓ | — | ✓ |
-| Units, users, settings, backup | — | — | — | ✓ |
+| | Staff | Unit manager | System administrator |
+|---|---|---|---|
+| Open a task | propose | ✓ | ✓ |
+| Assign the owner, change the plan and deadline | — | ✓ | ✓ |
+| Start, update, hold, complete | own task | own task | own task |
+| Enter a delay reason, open a request | own task | own task | own task |
+| Approve, return, suspend, cancel, reopen | — | ✓ | ✓ |
+| Which tasks they see | assigned to them and those they support | all | all |
+| Management dashboard, reports, audit log | — | ✓ | ✓ |
+| Lists (category, line, machine) | — | ✓ | ✓ |
+| Units, users, settings, backup | — | — | ✓ |
 
-> **Note:** The system administrator sets each person's role and unit, and can also choose which pages a user may
-> open.
+> **Note:** The system administrator sets each person's role and unit. A unit manager sees every task; with a unit
+> chosen they manage (open, assign, approve) that unit's tasks, without a unit every unit's. The system administrator
+> can also choose which pages a user may open.
 
 ## 3. Key ideas
 
@@ -231,7 +234,7 @@ When the deadline passes the task becomes **Overdue** and *Delay reason missing*
 ![Updating after the deadline](guide/en/14_update_late.png)
 
 > **Caution:** A delay without a reason shows red on the management dashboard and in the reports; after 7 work
-> days the unit manager is warned, after 15 work days top management (changeable in Settings).
+> days the unit manager is warned, after 15 work days every manager (changeable in Settings).
 
 ### 7 · Completed
 
@@ -270,7 +273,7 @@ the notes and the files:
 
 ## 5. My panel
 
-The app opens on My panel every time (top management opens on the Management dashboard). My panel shows only what
+The app opens on My panel every time. My panel shows only what
 concerns you and is laid out for your role.
 
 **Your to-do** — the list at the top. Each row has a count, what it is, and **one sentence on what to do**; click
@@ -589,7 +592,7 @@ BAKIM*) can be merged; the tasks using that name move to the single spelling.
 ### 4 · Task rules
 
 **Settings → Task rules and security**: work days, **public holidays**, the due-soon warning, after how many days
-delay warnings go to the unit manager and to top management, and the closing-evidence rule.
+delay warnings go to the unit manager and to every manager, and the closing-evidence rule.
 
 ![Task rules](guide/en/25_settings_rules.png)
 
@@ -649,7 +652,7 @@ network, in the browser. The same data, the same rules. Only users given **web a
 | Every day | Unit manager | *Tasks I assigned*: who has not seen their task yet |
 | Every week | Unit manager | Management dashboard: overdue tasks, weekly activity, workload |
 | Every week | Unit manager | Risks and actions: overdue actions, actions to verify, decisions waiting |
-| Every month | Top management | Reports: delay reasons (Pareto), closing quality, flow and bottlenecks; save a version |
+| Every month | Unit manager | Reports: delay reasons (Pareto), closing quality, flow and bottlenecks; save a version |
 | Every month | System administrator | Data quality report; staff who left / joined; the backup is on a second disk |
 | Start of every year | System administrator | Public holidays; tidy the lists (category, line, machine) |
 

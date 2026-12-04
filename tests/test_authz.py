@@ -35,7 +35,7 @@ def test_matrix_every_guarded_function_every_role():
             with authz.acting(role, "x"), pytest.raises(DomainError, match="Yetkiniz yok"):
                 f(*([None] * nargs))
             checked += 1
-    assert checked > 30
+    assert checked > 20                          # three roles since top management joined the unit manager
     with authz.acting("STAFF", "p"):                          # staff: no management function at all
         assert not any(authz.allowed(p) for p in set(authz.REGISTRY.values()))
 
@@ -65,7 +65,7 @@ def eng(tmp_path):
         s.flush()
         d = departments.create(s, "Bakım")
         p = auth.create_user(s, "ali", "Ali", "STAFF", "Parola1234", department_id=d)
-        top = auth.create_user(s, "top", "Yönetim", "MANAGEMENT", "Parola1234")
+        top = auth.create_user(s, "top", "Yönetim", "DEPT_MANAGER", "Parola1234")
         s.flush()
         tid = tasks.create_task(s, auth.user_dict(a), title="Kompresör bakımı", department_id=d, owner_id=p.id,
                                 plan_end=date.today())
@@ -123,13 +123,33 @@ def test_ui_context_carries_role(eng):
     from operix.ui.base import Context
     QApplication.instance() or QApplication([])
     e, u, _tid = eng
-    ctx = Context(e, u["top"])                                 # management: reads, never creates
+    ctx = Context(e, u["top"])                                 # a manager: no unit management
     with pytest.raises(DomainError, match="Yetkiniz yok"):
         with ctx.scope() as s:
             departments.create(s, "Kalite")
     assert authz.actor() is None                               # the role context is cleared when the block ends
-    from operix.ui.task_dialogs import TaskFormDialog
-    form = TaskFormDialog(ctx)                                  # even if the form were opened, saving is refused
-    form.title.setText("Yetkisiz iş")
-    form.save()
-    assert "oluşturma yetkiniz" in form.err.text() and not form.result()
+    with pytest.raises(DomainError, match="Yetkiniz yok"):
+        with ctx.scope() as s:
+            auth.create_user(s, "x.y", "X Y", "STAFF", "Parola1234")      # users: the administrator only
+
+
+def test_top_management_becomes_the_unit_manager(tmp_path):
+    """Schema 8: top management and the unit manager are one role. An old top management account becomes a unit
+    manager without a unit: sees and manages every unit; the step can run twice."""
+    from operix.db import _migrate_8
+    from operix.models import User
+    from operix.services import tasks
+    e = make_engine(f"sqlite:///{(tmp_path / 'm.db').as_posix()}")
+    init_db(e)
+    with session_scope(e) as s:
+        auth.create_user(s, "eski", "Eski Yönetim", "STAFF", "Parola1234")
+    with e.begin() as c:
+        c.exec_driver_sql("UPDATE app_user SET role = 'MANAGEMENT' WHERE username = 'eski'")
+    _migrate_8(e)
+    _migrate_8(e)
+    with session_scope(e) as s:
+        u = s.scalar(select(User).where(User.username == "eski"))
+        assert u.role == "DEPT_MANAGER" and u.department_id is None
+        assert "MANAGEMENT" not in ROLES and can("MANAGEMENT", "audit") and can("DEPT_MANAGER", "task_all")
+        assert tasks.manages(u, type("T", (), {"department_id": 99, "created_by": "x"})())
+    e.dispose()

@@ -136,8 +136,8 @@ HELP: dict[str, tuple[str, list[tuple[str, str]]]] = {
         ("Benzer adlar", "Aynı şeyin farklı yazılışları birleştirilir; o kategoriyi kullanan işler tek yazılışa geçer."),
     ]),
     "UsersPage": ("Kullanıcılar", [
-        ("Roller", "Sistem yöneticisi her şeyi yapar. Üst yönetim tüm işleri ve raporları görür. Birim yöneticisi "
-         "kendi biriminde iş açar, atar ve onaylar. Personel yalnız kendine atanan işleri görür ve günceller."),
+        ("Roller", "Sistem yöneticisi her şeyi yapar. Birim yöneticisi iş açar, atar ve onaylar; bütün işleri, "
+         "Yönetim panelini, raporları ve denetim kaydını görür. Personel yalnız kendine atanan işleri görür ve günceller."),
         ("Birim ve e-posta", "Kullanıcının birimi hangi işleri göreceğini belirler; e-posta adresine iş "
          "bildirimleri gider."),
         ("Silme", "İş kayıtlarında geçen kullanıcı silinmez, pasife alınır."),
@@ -187,11 +187,6 @@ ROLES_GUIDE = [
         "'Atadığım işler'de sorumlunun işi görüp görmediğini izleyin.",
         "Tamamlanan işi kontrol edin: onaylayın ya da nedenini yazarak geri gönderin.",
         "Haftada bir Yönetim paneli ve Raporlar'a bakın: gecikmeler, nedenleri, iş yükü."]),
-    ("Üst yönetim", "Bütün birimleri izleyen kişi.", [
-        "Yönetim paneli ile açılır: açık, geciken, yaklaşan işler ve önceki dönemle farkı.",
-        "Gecikme nedenleri (Pareto) raporuyla en sık nedeni görün.",
-        "Risk ve aksiyon sayfasında kritik riskleri ve bekleyen kararları izleyin.",
-        "Raporları Excel, CSV veya PDF olarak alın; bir sürümü kaydedip sonra karşılaştırın."]),
     ("Sistem yöneticisi", "Programı kuran ve ayakta tutan kişi.", [
         "Birimler: birimleri açın ve her birime bir birim yöneticisi seçin.",
         "Kullanıcılar: yöneticileri ve personeli ekleyin, birimini ve rolünü seçin.",
@@ -214,17 +209,17 @@ FLOW_GUIDE = [
 ]
 FLOW_MAIN = ["Planlandı", "Devam ediyor", "Onay bekliyor", "Tamamlandı"]
 FLOW_SIDE = ["Plan onayı bekliyor", "Beklemede", "Askıda", "İptal"]
-# Who does what: (what, staff, unit manager, management, administrator)
+# Who does what: (what, staff, unit manager, administrator)
 MATRIX_GUIDE = [
-    ("İş açmak", "öneri", "✓", "—", "✓"),
-    ("Sorumlu atamak, planı ve termini değiştirmek", "—", "✓", "—", "✓"),
-    ("Başlatmak, güncellemek, bekletmek, tamamlamak", "kendi işi", "kendi işi", "—", "kendi işi"),
-    ("Gecikme nedeni girmek, talep açmak", "kendi işi", "kendi işi", "—", "kendi işi"),
-    ("Onaylamak, geri göndermek, askıya almak, iptal etmek, yeniden açmak", "—", "✓", "—", "✓"),
-    ("Bütün birimlerin işlerini görmek", "—", "kendi birimi", "✓", "✓"),
-    ("Yönetim paneli ve raporlar", "—", "✓", "✓", "✓"),
-    ("Listeler (kategori, hat, makine)", "—", "✓", "—", "✓"),
-    ("Birimler, kullanıcılar, ayarlar, yedekleme", "—", "—", "—", "✓"),
+    ("İş açmak", "öneri", "✓", "✓"),
+    ("Sorumlu atamak, planı ve termini değiştirmek", "—", "✓", "✓"),
+    ("Başlatmak, güncellemek, bekletmek, tamamlamak", "kendi işi", "kendi işi", "kendi işi"),
+    ("Gecikme nedeni girmek, talep açmak", "kendi işi", "kendi işi", "kendi işi"),
+    ("Onaylamak, geri göndermek, askıya almak, iptal etmek, yeniden açmak", "—", "✓", "✓"),
+    ("Bütün işleri görmek", "—", "✓", "✓"),
+    ("Yönetim paneli, raporlar, denetim kaydı", "—", "✓", "✓"),
+    ("Listeler (kategori, hat, makine)", "—", "✓", "✓"),
+    ("Birimler, kullanıcılar, ayarlar, yedekleme", "—", "—", "✓"),
 ]
 # Every slip has its reason: (what slipped, when it is asked, what is asked)
 SLIPS_GUIDE = [
@@ -261,7 +256,7 @@ FAQ = [
 ]
 
 _CSS = """
-:root{--brand:#1F6B52;--brand2:#2E8B6C;--ink:#1d2530;--muted:#5d6876;--line:#e3e7ec;--soft:#f4f7f6;--paper:#fff;
+:root{--brand:#005FB8;--brand2:#0078D4;--ink:#1d2530;--muted:#5d6876;--line:#e3e7ec;--soft:#f4f7f6;--paper:#fff;
 --warn:#b7791f;--warnbg:#fdf3e1;--bad:#c0392b;--badbg:#fbeaea;--info:#1f5fa8;--infobg:#e9f1fb;--ok:#1e7a46;--okbg:#e6f4ec}
 *{box-sizing:border-box}body{margin:0;font:15px/1.55 "Segoe UI",Arial,sans-serif;color:var(--ink);background:#eef2f1}
 .wrap{max-width:1040px;margin:0 auto;padding:0 20px 60px}
@@ -386,7 +381,7 @@ def builtin_html() -> str:
                + "".join(f"<tr><td><span class='chip {_tone(a)}'>{e(a)}</span></td><td>{e(b)}</td><td>{e(c)}</td></tr>"
                          for a, b, c in FLOW_GUIDE) + "</table></section>")
     # 4 who
-    heads = ["Ne", "Personel", "Birim yöneticisi", "Üst yönetim", "Sistem yöneticisi"]
+    heads = ["Ne", "Personel", "Birim yöneticisi", "Sistem yöneticisi"]
     out.append(f"<section id='who' data-s><h2>{e('Kim ne yapar')}</h2>"
                f"<p class='lead'>{e('İşi yapan kişi işin alanlarını doldurur; yönetici planlar, karar verir ve onaylar.')}</p>"
                "<table><tr>" + "".join(f"<th>{e(x)}</th>" for x in heads) + "</tr>"

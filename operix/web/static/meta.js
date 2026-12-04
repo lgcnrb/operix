@@ -456,7 +456,7 @@ const META = {
    "help": [
     [
      "Roller",
-     "Sistem yöneticisi her şeyi yapar. Üst yönetim tüm işleri ve raporları görür. Birim yöneticisi kendi biriminde iş açar, atar ve onaylar. Personel yalnız kendine atanan işleri görür ve günceller."
+     "Sistem yöneticisi her şeyi yapar. Birim yöneticisi iş açar, atar ve onaylar; bütün işleri, Yönetim panelini, raporları ve denetim kaydını görür. Personel yalnız kendine atanan işleri görür ve günceller."
     ],
     [
      "Birim ve e-posta",
@@ -593,7 +593,6 @@ const META = {
   "Karar talebi",
   "Kategori",
   "Kayıt",
-  "Kendi biriminde iş oluşturur, sorumlu atar, takip eder; tamamlanan işi onaylar veya geri gönderir.",
   "Kendi işini önerme (yönetici onayıyla)",
   "Kendisine atanan işleri görür; başlatır, bekletir, gecikme bildirir, tamamlandı bildirir. Kendi işini önerir; plan ve kapanış birim yöneticisinin onayına gider.",
   "Kilit açtı",
@@ -666,7 +665,6 @@ const META = {
   "Turkuaz",
   "Turuncu",
   "Tüm birimlerin işlerini görme",
-  "Tüm birimlerin işlerini, raporları ve denetim kaydını görüntüler. İş oluşturmaz.",
   "VS Açık",
   "VS Koyu",
   "Web girişi",
@@ -684,7 +682,6 @@ const META = {
   "Çıkış",
   "Öncelik",
   "Örnek veri yüklendi",
-  "Üst yönetim",
   "İdari iş",
   "İlerleme",
   "İptal",
@@ -701,6 +698,7 @@ const META = {
   "İş iptal edildi",
   "İş oluşturma ve atama",
   "İş oluşturuldu",
+  "İş oluşturur, sorumlu atar, takip eder; tamamlanan işi onaylar veya geri gönderir. Bütün işleri, Yönetim panelini, raporları ve denetim kaydını görür.",
   "İş onaylama ve iptal",
   "İş yeniden açıldı",
   "İşiniz geri gönderildi",

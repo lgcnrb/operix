@@ -10,7 +10,7 @@ Object.assign(L, {
   accentName: "Vurgu rengi", companyName: "Firma adı", dueSoonName: "Yaklaşan iş uyarısı",
   daysBefore: "iş günü önce", evidenceName: "Kapanış kanıtı (fotoğraf / belge)", workWeek: "Çalışma günleri", holidaysName: "Tatil günleri (iş günü sayılmaz)",
   holidaysPh: "Her satıra bir tarih: 01.01.2027", escalateName: "Birim yöneticisine gecikme uyarısı",
-  escalateTopName: "Üst yönetime gecikme uyarısı", lateWorkDays: "iş günü gecikince (0 = kapalı)", idleName: "Oturum zaman aşımı", minutes: "dk", stockChecks: "Veri tutarlılığı",
+  escalateTopName: "Bütün yöneticilere gecikme uyarısı", lateWorkDays: "iş günü gecikince (0 = kapalı)", idleName: "Oturum zaman aşımı", minutes: "dk", stockChecks: "Veri tutarlılığı",
   backupName: "Yedek al", manualBackup: "Yedek sunucudaki backups/manual klasörüne kaydedilir.",
   weeklyReport: "Haftalık Excel raporu", reportDay: "Gönderim günü", enabled: "Açık", disabled: "Kapalı",
   mon: "Pazartesi", tue: "Salı", wed: "Çarşamba", thu: "Perşembe", fri: "Cuma", sat: "Cumartesi", sun: "Pazar",

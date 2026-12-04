@@ -20,10 +20,11 @@ Deadlines (the standard's §1, §5)
     "reason missing"; finishing after T0 needs a delay reason.
 
 Who may do what (row level, on top of the role permissions in config.PERMISSIONS)
-  - sees:    administrators / management: every task; a unit manager: their unit + tasks they own or created;
-             staff: the tasks they own or proposed.
-  - manages: (edit the plan, approve, return, suspend, cancel, reopen, decide requests) administrators; the manager
-             of the task's unit; whoever created it while they keep the create permission.
+  - sees:    administrators and unit managers: every task (one maintenance department); staff: the tasks they own,
+             proposed or support.
+  - manages: (edit the plan, approve, return, suspend, cancel, reopen, decide requests) administrators; a unit
+             manager: the tasks of their unit, every task when they have no unit (top management and the unit
+             manager are one role), and what they created.
   - works:   (start, update, hold, report a delay, complete, comment, attach) the owner, and anyone who manages it.
              Someone who works on a task but does not manage it asks for a new deadline or a transfer (TaskRequest).
 
@@ -132,7 +133,8 @@ def manages(u: User, t: Task) -> bool:
         return True
     if not can(u.role, "task_create"):
         return False
-    return (u.department_id is not None and t.department_id == u.department_id) or t.created_by == u.username
+    # a manager without a unit manages every unit (top management and the unit manager are one role)
+    return u.department_id is None or t.department_id == u.department_id or t.created_by == u.username
 
 
 def works(u: User, t: Task) -> bool:
@@ -552,7 +554,7 @@ def _check_dept(s: Session, u: User, department_id: int | None) -> int | None:
     d = s.get(Department, department_id)
     if d is None or not d.active:
         raise TaskError("Birim bulunamadı veya kullanımda değil")
-    if u.role != "ADMIN" and d.id != u.department_id:
+    if u.role != "ADMIN" and u.department_id is not None and d.id != u.department_id:   # no unit: every unit
         raise TaskError("Yalnız kendi biriminize iş açabilirsiniz")
     return d.id
 
@@ -1310,6 +1312,15 @@ def decide_request(s: Session, who: dict, request_id: int, approve: bool, note: 
                ("onaylandı" if approve else f"reddedildi — {note}"), f"decided|{r.id}")
 
 
+def to_decide(s: Session, who: dict) -> list[dict]:
+    """Plans and closings waiting for this user's approval: what they see and manage (a manager sees every unit but
+    decides for their own)."""
+    u = actor(s, who)
+    if not can(u.role, "task_approve"):
+        return []
+    return [r for r in list_tasks(s, who, view="waiting") if manages(u, s.get(Task, r["id"]))]
+
+
 def open_requests(s: Session, who: dict) -> list[dict]:
     """Requests waiting for this user's decision."""
     u = actor(s, who)
@@ -1539,14 +1550,14 @@ def reminders(s: Session, on: date | None = None) -> int:
     reminds again); the thresholds are settings:
       - 'due soon' (work days before the deadline) → the owner;
       - overdue → the owner and the unit manager; 'delay reason missing' → the owner;
-      - overdue for `escalate_days` work days (7) → the unit manager again; for `escalate_top_days` (15) → management;
+      - overdue for `escalate_days` work days (7) → the unit manager again; for `escalate_top_days` (15) → every manager and administrator;
       - a critical task overdue → the unit manager at once (with the overdue message);
       - follow-up date passed → the owner and whoever owns the delay action.
     Returns how many were written."""
     v = View(s, on)
     on = v.on
     esc, esc_top = _int_setting(s, "escalate_days", 7), _int_setting(s, "escalate_top_days", 15)
-    top = list(s.scalars(select(User.id).where(User.role == "MANAGEMENT", User.active.is_(True))))
+    top = list(s.scalars(select(User.id).where(User.role.in_(("DEPT_MANAGER", "ADMIN")), User.active.is_(True))))
     n = 0
     for t in s.scalars(select(Task).where(Task.status.in_(ACTIVE), Task.plan_end.is_not(None))):
         f = facts(t, v)
@@ -1636,7 +1647,7 @@ def my_panel(s: Session, who: dict) -> dict:
     mine.sort(key=_my_order)
     approve = []
     if can(u.role, "task_approve"):
-        approve = list_tasks(s, who, view="waiting")
+        approve = to_decide(s, who)
         approve.sort(key=lambda r: (r["status"] != PROPOSED, r["actual_end"] or r["created_at"].date()))
     requests = open_requests(s, who) if can(u.role, "task_create") else []
     assigned = []

@@ -64,6 +64,5 @@ def pages_for(user: dict) -> list[str]:
 
 
 def start_page(user: dict) -> str:
-    """Where the app opens: the user's own panel; top management, who is given no tasks, the management dashboard."""
-    mine = pages_for(user)
-    return "dashboard" if user.get("role") == "MANAGEMENT" and "dashboard" in mine else "home"
+    """Where the app opens: the user's own panel ('Yapmanız gerekenler' says what to do)."""
+    return "home"

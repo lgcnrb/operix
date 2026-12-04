@@ -28,7 +28,7 @@ def org(engine, tmp_path, monkeypatch):
         users = {"admin": admin}
         for name, role, dept in (("mudur", "DEPT_MANAGER", bakim), ("umudur", "DEPT_MANAGER", uretim),
                                  ("ali", "STAFF", bakim), ("ayse", "STAFF", bakim), ("emre", "STAFF", uretim),
-                                 ("top", "MANAGEMENT", None)):
+                                 ("top", "DEPT_MANAGER", None)):
             users[name] = auth.create_user(s, name, name.title(), role, PW, department_id=dept)
         s.flush()
         departments.update(s, bakim, "Bakım", users["mudur"].id)
@@ -213,13 +213,13 @@ def test_visibility_by_role(org):
         p = _new(s, u["umudur"], u["emre"], title="Üretim işi")
         seen = {k: {r["id"] for r in tasks.list_tasks(s, u[k], view="all")} for k in u}
     assert seen["ali"] == {b} and seen["ayse"] == {b2} and seen["emre"] == {p}
-    assert seen["mudur"] == {b, b2} and seen["umudur"] == {p}
-    assert seen["top"] == seen["admin"] == {b, b2, p}
+    # every manager sees every task (top management and the unit manager are one role)
+    assert seen["mudur"] == seen["umudur"] == seen["top"] == seen["admin"] == {b, b2, p}
     with session_scope(eng) as s:
         with pytest.raises(tasks.TaskError, match="görme yetkiniz"):
             tasks.get_task(s, u["ali"], p)
-        with pytest.raises(tasks.TaskError, match="görme yetkiniz"):
-            tasks.get_task(s, u["mudur"], p)
+        assert tasks.get_task(s, u["mudur"], p)["can"]["approve"] is False      # sees it, decides for his unit only
+        assert tasks.get_task(s, u["top"], p)["can"]["edit"] is True            # no unit: manages every unit
     del d
 
 
@@ -229,8 +229,7 @@ def test_what_each_role_may_do(org):
         tid = _new(s, u["mudur"], u["ali"])
         own = _new(s, u["ali"], u["ayse"])                                 # staff: a proposal, for oneself
         assert s.get(Task, own).status == tasks.PROPOSED and s.get(Task, own).owner_id == u["ali"]["id"]
-        with pytest.raises(tasks.TaskError, match="oluşturma yetkiniz"):
-            _new(s, u["top"], u["ali"])
+        assert s.get(Task, _new(s, u["top"], u["emre"], department_id=d["uretim"])).department_id == d["uretim"]
         with pytest.raises(tasks.TaskError, match="kendi biriminize"):
             _new(s, u["mudur"], u["emre"], department_id=d["uretim"])
         with pytest.raises(tasks.TaskError, match="planını değiştirme"):
@@ -240,7 +239,7 @@ def test_what_each_role_may_do(org):
         tasks.complete_task(s, u["ali"], tid, result="Yapıldı, kontrol edildi")
         with pytest.raises(tasks.TaskError, match="onaylama yetkiniz"):
             tasks.approve_task(s, u["ali"], tid)
-        with pytest.raises(tasks.TaskError, match="görme yetkiniz"):
+        with pytest.raises(tasks.TaskError, match="yetkiniz"):
             tasks.approve_task(s, u["umudur"], tid)                          # another department's manager
         tasks.approve_task(s, u["admin"], tid)                               # the administrator may
         assert tasks.actions(s.get(auth.User, u["ali"]["id"]), s.get(Task, tid)) == {
@@ -1043,7 +1042,7 @@ def test_report_files_csv_pdf_and_saved_versions(org):
         sid = report_files.save_version(s, u["mudur"], "owner")
         assert [v["id"] for v in report_files.versions(s, u["mudur"])] == [sid]
         assert [v["id"] for v in report_files.versions(s, u["admin"])] == [sid]   # administrators see all
-        assert report_files.versions(s, u["umudur"]) == []                       # another manager: not his
+        assert [v["id"] for v in report_files.versions(s, u["umudur"])] == [sid]   # every manager sees them
         v = report_files.version(s, u["mudur"], sid)
         assert v["rows"] == rep["rows"] and v["saved"]["id"] == sid and v["meta"]["formula_version"] == reports.FORMULA_VERSION
     from operix.errors import DataGuardError

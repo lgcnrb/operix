@@ -102,7 +102,7 @@ def hosted(user: dict) -> dict[str, str]:
 @read("shell")
 def shell(s, user, p):
     late = tasks.list_tasks(s, user, view="overdue")
-    waiting = tasks.list_tasks(s, user, view="waiting") if can(user["role"], "task_approve") else []
+    waiting = tasks.to_decide(s, user)
     return {"badges": {"tasks": len(late)}, "overdue": len(late),
             "overdue_mine": sum(1 for r in late if r["owner_id"] == user["id"]), "waiting": len(waiting),
             "unread": tasks.unread_count(s, user),
@@ -218,7 +218,7 @@ def task_options(s, user, p):
     """What the task form and the filters offer."""
     me = tasks.actor(s, user)
     depts = departments.names(s)
-    if me.role != "ADMIN" and not can(me.role, "task_all"):
+    if me.role != "ADMIN" and me.department_id is not None:              # a manager without a unit: every unit
         own = [d for d in depts if d[0] == me.department_id]
     else:
         own = depts

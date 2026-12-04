@@ -369,7 +369,7 @@ def template(path: str | Path) -> str:
     ws.title = "İş planı"
     ws.append(TEMPLATE_HEADERS)
     for c in ws[1]:
-        c.font, c.fill = Font(name="Arial", bold=True, color="FFFFFF"), PatternFill("solid", fgColor="1F6B52")
+        c.font, c.fill = Font(name="Arial", bold=True, color="FFFFFF"), PatternFill("solid", fgColor="005FB8")
         c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
     for i, w in enumerate((6, 48, 22, 20, 20, 12, 13, 15, 17, 15, 40), start=1):
         ws.column_dimensions[get_column_letter(i)].width = w

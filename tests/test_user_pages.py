@@ -15,7 +15,7 @@ def test_admin_chooses_pages_and_menus_follow(tmp_path):
         auth.create_user(s, "ali", "Ali", "DEPT_MANAGER", "parola1234")
         uid = s.scalar(select(User.id).where(User.username == "ali"))
         u = auth.user_dict(s.get(User, uid))
-        assert pages_for(u) == ["home", "dashboard", "tasks", "calendar", "risks", "reports", "picklists"]   # role default
+        assert pages_for(u) == ["home", "dashboard", "tasks", "calendar", "risks", "reports", "audit_log", "picklists"]   # role default
         with authz.acting("ADMIN", "admin"):
             auth.set_user_pages(s, uid, ["tasks", "picklists", "users"], "admin")   # users: role may not → dropped
         u = auth.user_dict(s.get(User, uid))
@@ -32,8 +32,8 @@ def test_staff_menu_is_short():
     assert pages_for({"role": "STAFF", "pages": None}) == ["home", "tasks", "calendar", "risks"]   # no management dashboard
     assert start_page({"role": "STAFF", "pages": None}) == "home"
     assert start_page({"role": "DEPT_MANAGER", "pages": None}) == "home"
-    assert start_page({"role": "MANAGEMENT", "pages": None}) == "dashboard"
-    assert "audit_log" in pages_for({"role": "MANAGEMENT", "pages": None})
+    assert start_page({"role": "MANAGEMENT", "pages": None}) == "home"         # old top management: now a manager
+    assert "audit_log" in pages_for({"role": "DEPT_MANAGER", "pages": None})
 
 
 def test_pages_inside_other_pages_only_when_both_are_open():
@@ -41,7 +41,7 @@ def test_pages_inside_other_pages_only_when_both_are_open():
     in the menu (or is not offered at all)."""
     admin = hosted_for({"role": "ADMIN", "pages": None})
     assert set(admin) == {"audit_log", "web_admin"}
-    management = hosted_for({"role": "MANAGEMENT", "pages": None})
+    management = hosted_for({"role": "DEPT_MANAGER", "pages": None})
     assert management == {}                                           # no Users page: Audit log in the menu
-    assert [n["key"] for n in web_pages.nav({"role": "MANAGEMENT", "pages": None})].count("audit_log") == 1
+    assert [n["key"] for n in web_pages.nav({"role": "DEPT_MANAGER", "pages": None})].count("audit_log") == 1
     assert web_pages.hosted({"role": "ADMIN", "pages": None})["audit_log"] == "#/users/audit"

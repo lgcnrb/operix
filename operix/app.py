@@ -99,7 +99,12 @@ def run(db_url: str | None = None, demo: bool = False, tray: bool = False) -> in
     log = applog.setup()
     for note in paths.migration_notes:           # one-time move to the English data folder names (paths.py)
         log.info("DATA FOLDER MIGRATION | %s", note)
-    apply_theme(app, QSettings(APP_ORG, "OPERIX").value("theme", "light"))
+    from .ui.theme import DEFAULT_THEME, follow_windows
+    apply_theme(app, QSettings(APP_ORG, "OPERIX").value("theme", DEFAULT_THEME))
+    follow_windows(app)                          # "Windows ile aynı": Windows' light / dark and accent, live
+    from .ui.app_icon import follow_theme
+    follow_theme(app)
+    app.setWindowIcon(app_icon())
     engine = make_engine(db_url)
     from .config import VERSION
     log.info("APP STARTED | version=%s | database=%s%s", VERSION, engine.url.database,
