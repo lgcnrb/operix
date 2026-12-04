@@ -865,6 +865,12 @@ class TaskDialog(QDialog):
         self.files = make_table(["Dosya", "Boyut", "Ekleyen", "Zaman"], stretch=[0], keep=[3])
         self.files.doubleClicked.connect(lambda _: self.open_file())
         fl.addWidget(self.files, 1)
+        self.preview = QLabel()                        # the chosen picture, without leaving the card
+        self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.preview.setObjectName("detailBox")
+        self.preview.hide()
+        fl.addWidget(self.preview, 2)
+        self.files.itemSelectionChanged.connect(self._show_file)
         frow = QHBoxLayout()
         self.f_add = button("Dosya / fotoğraf ekle", "paperclip")
         self.f_add.clicked.connect(self.add_file)
@@ -974,6 +980,8 @@ class TaskDialog(QDialog):
                                Cell(f"{f['size'] / 1024:,.0f} KB".replace(",", "."), num=f["size"]),
                                f["username"], Cell(fmt.stamp(f["ts"]), num=f["ts"].timestamp(), align="left")]
                               for f in t["files"]], [f["id"] for f in t["files"]])
+        _choose(self.files, [f["id"] for f in live if f["name"].lower().endswith(self.IMAGES)])   # a picture: seen
+        self._show_file()
         self.tabs.setTabText(4, f"Dosyalar ({len(live)})")
         set_rows(self.hist, [[Cell(fmt.stamp(h["ts"]), num=h["ts"].timestamp(), align="left"), h["username"],
                               h["label"], h["old"], h["new"]] for h in t["history"]])
@@ -1319,6 +1327,32 @@ class TaskDialog(QDialog):
         if paths:
             self.tabs.setCurrentIndex(4)
 
+    IMAGES = (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp")
+
+    def _show_file(self):
+        """A picture is shown under the list (scaled to the room); other files open with double-click."""
+        from PyQt6.QtGui import QPixmap
+        fid = self._file_id()
+        f = next((x for x in self.t.get("files", []) if x["id"] == fid), None)
+        if not f or f["removed"] or not f["name"].lower().endswith(self.IMAGES):
+            self.preview.hide()
+            return
+        try:
+            with self.ctx.scope() as s:
+                path, _name = tasks.file_path(s, self.ctx.user, fid)
+        except Exception:  # noqa: BLE001 — missing on disk: no preview, double-click explains
+            self.preview.hide()
+            return
+        pm = QPixmap(str(path))
+        if pm.isNull():
+            self.preview.hide()
+            return
+        self.preview.setPixmap(pm.scaled(min(pm.width(), 640), min(pm.height(), 360),
+                                         Qt.AspectRatioMode.KeepAspectRatio,
+                                         Qt.TransformationMode.SmoothTransformation))
+        self.preview.setToolTip(f"{f['name']} · {tr_('çift tıklayınca tam boyut açılır')}")
+        self.preview.show()
+
     def open_file(self):
         fid = self._file_id()
         if fid is None:
@@ -1339,3 +1373,20 @@ class TaskDialog(QDialog):
                                                        "saklanır.") != QMessageBox.StandardButton.Yes:
             return
         self._run(lambda s: tasks.remove_file(s, self.ctx.user, fid), "Dosya kaldırıldı")
+
+
+def open_card(page, task_id) -> bool:
+    """The task card over the page the user is on (calendar, dashboard, panel, reports, risks, lists — as on the web),
+    not a jump to the Tasks page; the page is refreshed when something changed. True when it changed."""
+    from ..errors import DomainError
+    if not task_id:
+        return False
+    try:
+        dlg = TaskDialog(page.ctx, int(task_id), page)
+    except DomainError as e:                          # a task the user may not see / that does not exist
+        page.ctx.fail(str(e))
+        return False
+    dlg.exec()
+    if dlg.changed and hasattr(page, "refresh"):
+        page.refresh()
+    return dlg.changed

@@ -58,8 +58,7 @@ class PickListsPage(Page):
         right = Card("Bu kategorideki işler", "Seçilen değeri kullanan son işler")
         self.right = right
         self.tasks = make_table(["No", "İş tanımı", "Durum"], stretch=[1])
-        self.tasks.doubleClicked.connect(lambda _: self.ctx.navigate.emit(
-            "tasks", {"task_id": selected_key(self.tasks)}) if selected_key(self.tasks) else None)
+        self.tasks.doubleClicked.connect(lambda _: self._card(selected_key(self.tasks)))
         right.body.addWidget(self.tasks, 1)
         row.addWidget(right, 2)
         self.body.addLayout(row, 1)
@@ -119,6 +118,10 @@ class PickListsPage(Page):
         if rows and not self.table.selectedItems():
             self.table.selectRow(0)                      # the right side shows its tasks at once, never empty
         self._show_tasks()
+
+    def _card(self, task_id):
+        from ..task_dialogs import open_card
+        open_card(self, task_id)                        # over the list, as on the web
 
     def _sel(self) -> dict | None:
         return self.items.get(selected_key(self.table))

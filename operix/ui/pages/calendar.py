@@ -502,4 +502,5 @@ class CalendarPage(Page):
         self.legend.setText(" &nbsp;·&nbsp; ".join(parts))
 
     def _open(self, task_id: int):
-        self.ctx.navigate.emit("tasks", {"task_id": task_id})
+        from ..task_dialogs import open_card
+        open_card(self, task_id)                        # over the calendar, as on the web

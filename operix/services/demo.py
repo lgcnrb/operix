@@ -10,7 +10,6 @@ saved report versions and the year's fixed public holidays). Everything is writt
 history, the seals, the rules and the notifications are what real use would produce — and every event is written on
 the day it happened (clock.at), so waits, approvals and the history carry believable dates.
 Nothing here is real: names, tasks, machines and places are made up."""
-import io
 from datetime import date, datetime, time, timedelta
 
 from sqlalchemy.orm import Session
@@ -279,7 +278,7 @@ def seed_demo(s: Session, seed: int = 7) -> dict:
                 tasks.approve_plan(s, manager[dept], tid, "Uygun, bütçeye alındı.")
         ids[title] = tid
     _risks_and_links(s, me, manager, ids, today)
-    _notes_and_files(s, me, manager, ids, today)
+    _notes(s, me, manager, ids, today)
     from . import report_files                      # two saved versions: what a manager keeps for a meeting
     report_files.save_version(s, me["bakim.mudur"], "department", "quarter")
     report_files.save_version(s, me["bakim.mudur"], "delays", "month")
@@ -315,6 +314,9 @@ def _story(s, me, n, mgr, owner, team, dept_id, today, title, cat, machine, plac
                                 machine=machine, owner_id=owner["id"], priority=prio, plan_start=start, plan_end=end,
                                 needs_approval=prio != "LOW" or kind in ("waiting", "returned"), description=desc)
     if kind in ("planned", "not_started"):
+        if title in ATTACH:
+            with _at(today - timedelta(days=1), 13, n):
+                _attach(s, owner, tid, title, place, machine)
         return tid
     if kind == "cancel":
         with _at(day(max(created + timedelta(days=1), start - timedelta(days=1))), 11, n):
@@ -325,6 +327,9 @@ def _story(s, me, n, mgr, owner, team, dept_id, today, title, cat, machine, plac
     why = SLOW[n % len(SLOW)]
     with _at(began, 8, 30 + n):
         tasks.start_task(s, owner, tid, began, late={"reason": why[0], "note": why[1]})
+    if title in ATTACH:
+        with _at(day(began + timedelta(days=1)), 13, n):
+            _attach(s, owner, tid, title, place, machine)
     if kind in ("done", "early", "late", "temp", "reopen", "waiting", "returned"):
         finish = {"early": end - timedelta(days=2), "late": end + timedelta(days=3 + n % 4)}.get(kind, end)
         finish = max(began, min(finish, today - timedelta(days=1 + n % 4) if kind in ("waiting", "returned")
@@ -560,20 +565,45 @@ NOTES = [
     ("Filo yönetim sunucusu yazılım güncellemesi", 2, 11, "owner",
      "Yeni sürüm test ortamında iki gündür sorunsuz; canlıya geçiş cumartesi."),
 ]
-# files attached while the work went on: title, file name, kind ('xlsx' measurements, 'csv' checklist, 'txt' permit)
-FILES = [
-    ("PECVD PB-1 kırılma indisi karşılaştırmalı ölçümü", "karsilastirmali_olcum.xlsx", "xlsx"),
-    ("Difüzyon gaz kabini sızdırmazlık testi", "sizdirmazlik_testi.xlsx", "xlsx"),
-    ("SE lazer LS-1 hizalama ölçümü", "hizalama_ara_sonuc.xlsx", "xlsx"),
-    ("ALD alanı gaz dedektörü kontrolü", "kontrol_listesi.csv", "csv"),
-    ("Baskı alanı yangın söndürücü kontrolü", "kontrol_listesi.csv", "csv"),
-    ("ALD reaktörü AL-2 ısıtıcı arızası", "is_izni.txt", "txt"),
-    ("PECVD PF-1 basınç göstergelerinin kalibrasyonu", "kalibrasyon_sonuclari.xlsx", "xlsx"),
-]
+# files attached while the work went on (the day after it started): title → [(file name, what)]; 'what' is a
+# picture (el / el_blur / thermal / aoi / route), an Excel sheet (temp / iv / cal / meas), a checklist or a permit
+ATTACH = {
+    "Texturing banyosu TX-2 sıcaklık kontrol arızası": [("tx2_sicaklik_kaydi.xlsx", "temp")],
+    "Fosfor difüzyon fırını PD-2 ısıtıcı bölge arızası": [("pd2_termal_goruntu.png", "thermal"),
+                                                          ("is_izni.txt", "permit")],
+    "Fosfor difüzyon fırını PD-2 termokupl kalibrasyonu": [("pd2_termokupl_kalibrasyonu.xlsx", "cal")],
+    "EL test ünitesi EL-1 kamera odağı ayarı": [("el_goruntu_ayar_oncesi.png", "el_blur"),
+                                                ("el_goruntu_ayar_sonrasi.png", "el")],
+    "IV test cihazı IV-1 referans hücre kalibrasyonu": [("iv_egrisi_referans_hucre.xlsx", "iv")],
+    "AOI kamera AO-1 aydınlatma modülü değişimi": [("aoi_hata_kaydi.png", "aoi")],
+    "AGV-07 navigasyon lazeri değişimi": [("agv_rota_haritasi.png", "route")],
+    "AGV-07 acil durdurma ve tampon sensörü testi": [("agv_rota_haritasi.png", "route"),
+                                                     ("kontrol_listesi.csv", "check")],
+    "PECVD PB-1 kırılma indisi karşılaştırmalı ölçümü": [("karsilastirmali_olcum.xlsx", "meas")],
+    "Difüzyon gaz kabini sızdırmazlık testi": [("sizdirmazlik_testi.xlsx", "meas")],
+    "SE lazer LS-1 hizalama ölçümü": [("hizalama_ara_sonuc.xlsx", "meas")],
+    "ALD alanı gaz dedektörü kontrolü": [("kontrol_listesi.csv", "check")],
+    "Baskı alanı yangın söndürücü kontrolü": [("kontrol_listesi.csv", "check")],
+    "ALD reaktörü AL-2 ısıtıcı arızası": [("is_izni.txt", "permit")],
+    "PECVD PF-1 basınç göstergelerinin kalibrasyonu": [("kalibrasyon_sonuclari.xlsx", "cal")],
+}
 
 
-def _notes_and_files(s: Session, me: dict, manager: dict, ids: dict, today: date):
-    """A few conversations on the tasks, and the measurement sheets / checklists / permits people attach."""
+def _attach(s: Session, owner: dict, tid: int, title: str, place: str, machine: str):
+    """The task's files (ATTACH), by its owner, at the clock's time."""
+    from . import demo_files as f
+    where = machine or place
+    make = {"el": lambda: f.el_image(), "el_blur": lambda: f.el_image(True), "thermal": f.thermal_image,
+            "aoi": f.aoi_image, "route": f.route_map, "temp": lambda: f.temperature_log(title, where),
+            "iv": lambda: f.iv_curve(title, where), "cal": lambda: f.calibration(title, where),
+            "meas": lambda: f.measurements(title, where), "check": f.checklist,
+            "permit": lambda: f.permit(title, place)}
+    for name, what in ATTACH.get(title, []):
+        tasks.add_file(s, owner, tid, name, make[what]())
+
+
+def _notes(s: Session, me: dict, manager: dict, ids: dict, today: date):
+    """A few conversations on the tasks, as owners and team leaders write them."""
     task_of = lambda title: s.get(Task, ids[title])
     by_id = {x["id"]: x for x in me.values()}
     for title, days, hour, who, text in NOTES:
@@ -582,34 +612,5 @@ def _notes_and_files(s: Session, me: dict, manager: dict, ids: dict, today: date
                                                                 if x["department_id"] == t.department_id)
         with _at(today - timedelta(days=days), hour, days * 9):
             tasks.add_comment(s, person, t.id, text)
-    for title, name, kind in FILES:
-        t = task_of(title)
-        if kind == "xlsx":
-            data = _sheet(t.title, t.machine or t.place)
-        elif kind == "csv":
-            data = ("\ufeffMadde;Durum;Not\r\nErişim yolu açık;Uygun;\r\nEtiket / işaret;Uygun;\r\n"
-                    "Kalibrasyon / test tarihi;Uygun;Son test geçen ay\r\nHasar / korozyon;Eksik;Bir bağlantı "
-                    "değişecek\r\n").encode("utf-8")
-        else:
-            data = (f"KİMYASAL HAT İŞ İZNİ\r\nİş: {t.title}\r\nYer: {t.place}\r\nÖnlemler: hat kapatıldı ve "
-                    "kilitlendi, gaz ölçümü yapıldı, gözcü atandı, alan kapatıldı.\r\nGeçerlilik: tek vardiya.\r\n"
-                    ).encode("utf-8")
-        with _at(today - timedelta(days=1), 13, len(name)):
-            tasks.add_file(s, by_id[t.owner_id], t.id, name, data)
 
 
-def _sheet(title: str, where: str) -> bytes:
-    """A small measurement sheet (invented values) as an Excel file."""
-    from openpyxl import Workbook
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "Ölçümler"
-    ws.append([title])
-    ws.append([f"Yer / ekipman: {where}"])
-    ws.append([])
-    ws.append(["Nokta", "Ölçülen", "Sınır", "Sonuç"])
-    for i, (v, lim) in enumerate(((42.5, 60), (47.1, 60), (58.9, 60), (39.8, 60), (61.2, 60)), start=1):
-        ws.append([f"N{i}", v, lim, "Uygun" if v <= lim else "Sınır üstü"])
-    buf = io.BytesIO()
-    wb.save(buf)
-    return buf.getvalue()

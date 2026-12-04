@@ -227,4 +227,5 @@ class RisksPage(Page):
         x = self._current()
         tid = x and (x.get("task_id") or x.get("id"))
         if tid:
-            self.ctx.navigate.emit("tasks", {"task_id": tid})
+            from ..task_dialogs import open_card
+            open_card(self, tid)                        # over the page, as on the web

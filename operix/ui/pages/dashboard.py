@@ -153,7 +153,7 @@ class DashboardPage(Page):
 
         self.gantt_card = Card("Gantt özeti", "Açık yüksek / kritik işler · gri: ilk plan · kırmızı çizgi: bugün")
         self.gantt = MiniGantt()
-        self.gantt.opened.connect(lambda tid: self.ctx.navigate.emit("tasks", {"task_id": tid}))
+        self.gantt.opened.connect(self._card)
         self.gantt_card.body.addWidget(self.gantt)
         self.gantt_card.body.addStretch(1)
         self.grid.addWidget(self.gantt_card, 2, 7, 1, 5)
@@ -211,6 +211,10 @@ class DashboardPage(Page):
         self.f_machine.setVisible(bool(machines))
 
     # ---------- data ----------
+    def _card(self, task_id):
+        from ..task_dialogs import open_card
+        open_card(self, task_id)                        # over the dashboard, as on the web
+
     def refresh(self):
         super().refresh()
         u = self.ctx.user
@@ -302,7 +306,7 @@ class DashboardPage(Page):
     def _task_row(self, r: dict) -> QWidget:
         w = QWidget()
         w.setCursor(Qt.CursorShape.PointingHandCursor)
-        w.mousePressEvent = lambda _e, tid=r["id"]: self.ctx.navigate.emit("tasks", {"task_id": tid})
+        w.mousePressEvent = lambda _e, tid=r["id"]: self._card(tid)
         row = QHBoxLayout(w)
         row.setContentsMargins(0, 0, 0, 0)
         col = QVBoxLayout()
@@ -335,7 +339,7 @@ class DashboardPage(Page):
             lb.setTextFormat(Qt.TextFormat.RichText)
             lb.setWordWrap(True)
             lb.setCursor(Qt.CursorShape.PointingHandCursor)
-            lb.mousePressEvent = lambda _e, tid=r["id"]: self.ctx.navigate.emit("tasks", {"task_id": tid})
+            lb.mousePressEvent = lambda _e, tid=r["id"]: self._card(tid)
             lb.setText(f"<span style='color:{fg}; font-weight:700'>●</span> <b>#{r['id']} {escape(r['title'])}</b> · "
                        f"<span style='color:{fg}'>{escape(r['status_label'])}</span>"
                        f"<br><span style='color:{T.c['muted']}; font-size:12px'>"

@@ -492,6 +492,14 @@ def test_demo_data_is_consistent(engine):
         assert sm["overdue"] and sm["done"] and sm["cancelled"] and sm["waiting"] and sm["due_soon"]
         for chain in seal.CHAINS.values():
             assert seal.verify(s, chain)["ok"]
+        from operix.models import Task, TaskFile
+        titles = set(s.scalars(select(Task.title)))
+        assert set(demo.ATTACH) <= titles                          # every attachment found its task
+        files = list(s.scalars(select(TaskFile)))
+        assert len(files) == sum(map(len, demo.ATTACH.values()))
+        assert {f.name.rsplit(".", 1)[1] for f in files} >= {"png", "xlsx", "csv", "txt"}
+        png = next(f for f in files if f.name.endswith(".png"))
+        assert (tasks.FILES_DIR / png.stored).read_bytes()[1:4] == b"PNG"             # a real picture
         with pytest.raises(ValueError):
             demo.seed_demo(s)
 

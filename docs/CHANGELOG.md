@@ -3,6 +3,13 @@
 Newest first. "Schema N" means the database is upgraded to version N automatically on the first start, after a backup.
 
 ## 0.1.0 (not released yet)
+- **The task card opens where you are** (desktop, as on the web): from the calendar, the dashboard, the panel,
+  reports, risks and lists the card opens over the page instead of jumping to the Tasks page.
+- **Pictures in the task card:** the Files tab shows the chosen picture (desktop) / thumbnails of the pictures
+  (web); double-click / click opens it full size.
+- **Sample data with files:** invented EL images (before / after a focus adjustment), a furnace's thermal picture
+  with a cold heater zone, an AOI defect record, an AGV route map, Excel sheets with charts (temperature log, I-V
+  curve, calibration), checklists and permits — attached on the day the work went on.
 - **Sample data: a solar cell factory's maintenance.** Seven process units (WET, DIFFUSION, POLY, ALD, PECVD,
   SCREEN, AGV), each with a team leader (unit manager) and technicians, and a maintenance manager who follows every
   unit; lines A / B shared by the units plus each unit's own areas; the units' equipment (texturing baths, diffusion

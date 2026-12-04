@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import QComboBox, QHBoxLayout
 from ... import fmt
 from ...services import departments, picklists, tasks
 from ..base import Cell, Page, make_table, selected_key, set_rows
-from ..task_dialogs import PRIORITY_TONE, TaskDialog, TaskFormDialog
+from ..task_dialogs import PRIORITY_TONE, TaskFormDialog, open_card
 from ..widgets import Card, Segmented, button, flow_host, label, search_edit
 
 VIEWS = [("open", "Açık"), ("mine", "Bana atanan"), ("overdue", "Geciken"), ("due_soon", "Yaklaşan"),
@@ -212,16 +212,7 @@ class TasksPage(Page):
     def open_task(self, task_id):
         if task_id is None:
             return self.ctx.fail("Önce listeden bir iş seçin")
-        try:
-            dlg = TaskDialog(self.ctx, int(task_id), self)
-        except Exception as e:  # noqa: BLE001 — a task the user may not see / that does not exist
-            from ...errors import DomainError
-            if isinstance(e, DomainError):
-                return self.ctx.fail(str(e))
-            raise
-        dlg.exec()
-        if dlg.changed:
-            self.refresh()
+        open_card(self, task_id)
 
     def import_excel(self):
         from ..task_import_dialog import TaskImportDialog

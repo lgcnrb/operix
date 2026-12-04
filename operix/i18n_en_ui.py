@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: MIT
 """English dictionary — user-interface texts (see i18n_en.py for the format)."""
 
-DATA = r"""Bu işte kayıtlı risk yok. || No risk recorded for this task.
+DATA = r"""çift tıklayınca tam boyut açılır || double-click to open it full size
+Bu işte kayıtlı risk yok. || No risk recorded for this task.
 Bekleyen ya da verilmiş karar yok. || No pending or given decision.
 Bağlı iş yok. || No linked task.
 Bu değeri kullanan iş yok || No task uses this value

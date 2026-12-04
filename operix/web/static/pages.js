@@ -791,7 +791,8 @@ async function taskCard(id) {
             { t: fmt(Math.round(f.size / 1024)) + " KB", v: f.size }, f.username, { t: dt(f.ts), v: f.ts },
             { node: !f.removed && (c.attach || c.edit) ? btn("", "trash", "ghost", async () => {
               if (await ask(t("removeFile") + " · " + f.name)) await run("task_file_remove", { file_id: f.id });
-            }, t("removeFile")) : h("span") }] }))).el : h("div", { class: "muted", text: t("noFiles") }));
+            }, t("removeFile")) : h("span") }] }))).el : h("div", { class: "muted", text: t("noFiles") }),
+        thumbs(x.files));
     } else if (tab === "risk") {
       pane = h("div", { class: "col" }, h("div", { class: "muted", text: t("loading") }));
       riskPane(x, opt, reload).then(el => pane.replaceWith(el)).catch(fail);
@@ -944,6 +945,11 @@ async function taskCard(id) {
   draw();
 }
 
+function thumbs(files) {                                  // the task's pictures, seen without opening them (= desktop)
+  const pics = files.filter(f => !f.removed && /\.(png|jpe?g|gif|bmp|webp)$/i.test(f.name));
+  return pics.length ? h("div", { class: "thumbs" }, pics.map(f => h("a", { href: "/api/file?id=" + f.id, target: "_blank", rel: "noopener", title: f.name },
+    h("img", { src: "/api/file?id=" + f.id, alt: f.name, loading: "lazy" }), h("span", { class: "small muted", text: f.name })))) : null;
+}
 async function riskPane(x, opt, reload) {               // the card's 'Risk ve aksiyon' tab (= desktop RiskPane)
   const d = await rd("task_risks", { id: x.id }), id = x.id;
   const users = opt.users.map(u => [u.id, u.name]), today = iso(new Date()), later = n => iso(new Date(Date.now() + n * 864e5));

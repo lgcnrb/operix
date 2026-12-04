@@ -244,7 +244,8 @@ class ReportsPage(Page):
         k = selected_key(self.table)
         row = next((r for r in self.rep.get("rows", []) if r["key"] == k), None)
         if row and row["task"]:
-            self.ctx.navigate.emit("tasks", {"task_id": row["task"]})
+            from ..task_dialogs import open_card
+            open_card(self, row["task"])                # over the report, as on the web
 
     # ---------- outputs ----------
     def preview(self):

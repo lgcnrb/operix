@@ -313,6 +313,13 @@ def test_calendar_reports_departments_and_lists(tmp_path, monkeypatch):
         monkeypatch.setattr(w.ctx, "save_file", lambda write, _m: write() or True)
         rep.export()
         assert path.exists()
+        from operix.ui import task_dialogs                    # the calendar opens the card over itself
+        seen = []
+        monkeypatch.setattr(task_dialogs.TaskDialog, "exec", lambda self: seen.append(self.task_id) or 0)
+        w.go("calendar")
+        cal = w.pages["calendar"]
+        cal._open(1)
+        assert seen == [1] and w.stack.currentWidget() is cal
         w.go("departments")
         dep = w.pages["departments"]
         assert dep.table.rowCount() == 7

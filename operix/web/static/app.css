@@ -465,6 +465,9 @@ a.li:hover { background: var(--surface2); }
 .tc-side .gh:first-child { margin-top: 0; }
 .tc-side .kv2 { display: flex; justify-content: space-between; gap: 10px; } .tc-side .kv2 b { text-align: right; }
 .tc-side .kv3 b { display: block; overflow-wrap: anywhere; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.thumbs a { display: flex; flex-direction: column; gap: 4px; text-decoration: none; }
+.thumbs img { width: 100%; height: 160px; object-fit: contain; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; }
 .tc-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .tc .tabbody { max-height: none; min-height: 380px; }
 .tc-head { flex-wrap: wrap; } .tc-head > .grow { min-width: min(100%, 420px); }

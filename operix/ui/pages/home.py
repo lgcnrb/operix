@@ -337,8 +337,8 @@ class HomePage(Page):
         return w
 
     def _open(self, task_id: int | None):
-        if task_id:
-            self.ctx.navigate.emit("tasks", {"task_id": task_id})
+        from ..task_dialogs import open_card
+        open_card(self, task_id)                        # over the panel, as on the web
 
     @staticmethod
     def _when(r: dict) -> tuple[str, str]:
