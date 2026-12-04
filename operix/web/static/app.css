@@ -474,6 +474,8 @@ a.li:hover { background: var(--surface2); }
 @media (max-width: 900px) { .tc { grid-template-columns: 1fr; } .tc-side { position: static; } .tc .tabbody { min-height: 0; }
   .tc-main { order: -1; } }                              /* a phone: the tabs first, the facts below them */
 .gantt { --g-label: 280px; position: relative; overflow: auto; max-height: 64vh; }
+.gantt .g-track { cursor: grab; } .gantt.dragging, .gantt.dragging .g-track { cursor: grabbing; user-select: none; }
+.g-head .g-day.g-month { font-weight: 600; color: var(--text); overflow: visible; white-space: nowrap; z-index: 1; }
 .g-row { display: grid; grid-template-columns: var(--g-label) 1fr; min-height: 42px; border-bottom: 1px solid var(--grid); cursor: pointer; }
 .g-row:hover, .g-row:focus-visible { background: var(--surface2); outline: none; }
 .g-row.dim .g-label b { color: var(--faint); }

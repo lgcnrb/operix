@@ -54,6 +54,8 @@ Object.assign(L, {
   note: "Not", reason: "Neden", needReason: "Nedenini kısaca yazın", time: "Zaman", userH: "Kullanıcı", change: "Değişiklik",
   oldV: "Eski", newV: "Yeni", size: "Boyut", addedBy: "Ekleyen", fileH: "Dosya",
   calTitle: "Takvim", w2: "2 hafta", month: "Ay", q3: "3 ay", today2: "Bugün", back: "Geri", fwd: "İleri",
+  w1: "1 hafta", m6: "6 ay", y1: "1 yıl", rangeFrom: "Başlangıç tarihi", rangeTo: "Bitiş tarihi",
+  backHalf: "Geri (görünen aralığın yarısı)", fwdHalf: "İleri (görünen aralığın yarısı)", lgDrag: "sürükleyerek kaydırın · Ctrl + tekerlek: yakınlaştır",
   openOnly: "Açık işler", allTasks2: "Tüm işler", noneInRange: "Bu aralıkta iş yok",
   gNone: "Gruplama yok", gDept: "Birime göre", gOwner: "Sorumluya göre", gPlace: "Hat / bölgeye göre",
   lateWd: "{n} iş günü gecikti", lateG: "Gecikti", leftWd: "Termine {n} iş günü kaldı.", passedG: "geçti",
@@ -1107,27 +1109,76 @@ ROUTES.risks = async (root, view = "risks") => {
 ROUTES.calendar = async root => {
   header(root, "calendar");
   const opt = await taskOptions(true);
-  const SPAN = { week: 14, month: 35, quarter: 91 }, STEP = { week: 7, month: 28, quarter: 91 };
+  // the range shown (= desktop): width presets, any range by its dates, drag to move, Ctrl + wheel to zoom
+  const PRE = [["w1", t("w1"), 7], ["w2", t("w2"), 14], ["m1", t("month"), 35], ["q", t("q3"), 91], ["h", t("m6"), 182], ["y", t("y1"), 365]];
+  const MIN = 7, MAX = 731, DAY = 864e5;
   const OPEN = ["PROPOSED", "PLANNED", "IN_PROGRESS", "ON_HOLD", "SUSPENDED", "WAITING_APPROVAL"];
-  let mode = "month", anchor = new Date();
-  const range = h("b"), box = h("div", { class: "gantt" }), legend = h("div", { class: "muted small legend gl" });
+  const monday = x => new Date(x.getFullYear(), x.getMonth(), x.getDate() - (x.getDay() + 6) % 7);
+  const now0 = new Date();
+  let start = monday(new Date(now0.getFullYear(), now0.getMonth(), 1)), days = 35;
+  const box = h("div", { class: "gantt" }), legend = h("div", { class: "muted small legend gl" });
   const view = sel([["open", t("openOnly")], ["all", t("allTasks2")], ["mine", t("vMine")]]);
   const dept = sel([["", t("allDepts")], ...opt.departments.map(d => [d.id, d.name])]);
   const owner = sel([["", t("allOwners")], ...opt.users.map(u => [u.id, u.name])]);
   const group = sel([["", t("gNone")], ["department", t("gDept")], ["owner", t("gOwner")], ["place", t("gPlace")]]);
-  const move = n => { anchor = new Date(anchor.getTime() + n * STEP[mode] * 864e5); load(); };
-  root.append(h("div", { class: "bar" }, seg([["week", t("w2")], ["month", t("month")], ["quarter", t("q3")]], mode, v => { mode = v; load(); }),
-    btn("", "chevron-left", "", () => move(-1), t("back")), btn(t("today2"), "calendar", "", () => { anchor = new Date(); load(); }),
-    btn("", "chevron-right", "", () => move(1), t("fwd")), range, h("span", { class: "grow" }), view, dept, owner, group),
+  const from = inp("date", "", { "aria-label": t("rangeFrom") }), to = inp("date", "", { "aria-label": t("rangeTo") });
+  const set = (s0, n) => { days = Math.max(MIN, Math.min(MAX, Math.round(n))); start = new Date(s0.getFullYear(), s0.getMonth(), s0.getDate()); load(); };
+  const shift = n => set(new Date(start.getTime() + n * DAY), days);
+  const zoom = (f, at) => {
+    const n = Math.max(MIN, Math.min(MAX, Math.round(days * f)));
+    if (n === days) return;
+    const a = at || new Date(start.getTime() + Math.floor(days / 2) * DAY), share = (a - start) / DAY / days;
+    set(new Date(a.getTime() - Math.round(share * n) * DAY), n);
+  };
+  const preset = seg(PRE.map(([k, l]) => [k, l]), "m1", k => {
+    const n = PRE.find(x => x[0] === k)[2], mid = new Date(start.getTime() + Math.floor(days / 2) * DAY);
+    set(n <= 14 ? monday(mid) : n === 35 ? monday(new Date(mid.getFullYear(), mid.getMonth(), 1)) : new Date(mid.getTime() - Math.floor(n / 2) * DAY), n);
+  });
+  const today = () => { const n = new Date(); set(days <= 14 ? monday(n) : new Date(n.getTime() - Math.floor(days / 4) * DAY), days); };
+  const fromDates = () => {
+    if (!from.value || !to.value) return;
+    const a = new Date(from.value + "T00:00:00"), b = new Date(to.value + "T00:00:00");
+    set(a, b < a ? days : (b - a) / DAY + 1);
+  };
+  from.addEventListener("change", fromDates);
+  to.addEventListener("change", fromDates);
+  root.append(h("div", { class: "bar wrap" }, preset,
+    btn("", "chevron-left", "", () => shift(-Math.max(1, Math.floor(days / 2))), t("backHalf")), btn(t("today2"), "calendar", "", today),
+    btn("", "chevron-right", "", () => shift(Math.max(1, Math.floor(days / 2))), t("fwdHalf")), from, h("span", { class: "muted", text: "–" }), to,
+    h("span", { class: "grow" }), view, dept, owner, group),
     card(null, null, null, box, legend));
   root.lastChild.classList.add("fill");
   for (const x of [view, dept, owner, group]) x.addEventListener("change", () => load());
+  // drag the time line to move it; Ctrl + wheel zooms around the date under the mouse; Shift + wheel moves
+  const dateAt = x => {
+    const tr_ = box.querySelector(".g-top .g-head");
+    if (!tr_) return null;
+    const r = tr_.getBoundingClientRect(), f = (x - r.left) / r.width;
+    return f < 0 || f > 1 ? null : new Date(start.getTime() + Math.floor(f * days) * DAY);
+  };
+  let drag = null;
+  box.addEventListener("pointerdown", e => {
+    if (e.button !== 0 || !e.target.closest(".g-track, .g-head")) return;
+    const r = box.querySelector(".g-top .g-head").getBoundingClientRect();
+    drag = { x: e.clientX, per: r.width / days, moved: false };
+  });
+  window.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const n = Math.round((drag.x - e.clientX) / drag.per);
+    if (n) { drag.x -= n * drag.per; drag.moved = true; box.classList.add("dragging"); shift(n); }
+  });
+  window.addEventListener("pointerup", () => { if (drag) { box.classList.remove("dragging"); setTimeout(() => (drag = null), 0); } });
+  box.addEventListener("click", e => { if (drag && drag.moved) { e.stopPropagation(); e.preventDefault(); } }, true);  // a drag is no click
+  box.addEventListener("wheel", e => {
+    if (e.ctrlKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 0.8 : 1.25, dateAt(e.clientX)); }
+    else if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+      e.preventDefault();
+      const step = Math.max(1, Math.floor(days / 12));
+      shift((e.deltaX || e.deltaY) > 0 ? step : -step);
+    }
+  }, { passive: false });
   live(() => load());
   const sw = (cls, title) => h("span", {}, h("i", { class: "sw " + cls }), " " + title);
-  function startOf() {
-    const a = new Date(anchor.getFullYear(), anchor.getMonth(), mode === "week" ? anchor.getDate() : 1);
-    return new Date(a.getTime() - ((a.getDay() + 6) % 7) * 864e5);
-  }
   const lateText = r => r.late_days ? fill("lateWd", { n: r.late_days }) : t("lateG");
   function tip(r) {                                             // the row's tooltip: the facts of the task in lines
     const lines = [`#${r.id} ${r.title}`, `${t("colStatus")}: ${tr(r.status_label)}`, `${t("colOwner")}: ${r.owner || t("noOwner")}`,
@@ -1141,21 +1192,30 @@ ROUTES.calendar = async root => {
     else if (r.days_left != null && ["PLANNED", "IN_PROGRESS"].includes(r.status)) lines.push(fill("leftWd", { n: r.days_left }));
     return lines.join("\n");
   }
-  async function load() {
-    const start = startOf(), days = SPAN[mode];
+  let busy = false, again = false;
+  async function load() {                                // one request at a time; a drag asks again when it is back
+    if (busy) { again = true; return; }
+    busy = true;
+    try { await draw(); } finally { busy = false; }
+    if (again) { again = false; load(); }
+  }
+  async function draw() {
     const d = await rd("calendar", { start: iso(start), days, view: view.value, department_id: dept.value, owner_id: owner.value, group: group.value });
     const s0 = new Date(d.start + "T00:00:00").getTime(), pos = v => (new Date(v + "T00:00:00").getTime() - s0) / 864e5 / days * 100;
     const end = new Date(s0 + (days - 1) * 864e5), unit = 100 / days;
-    range.textContent = `${day(d.start)} – ${end.toLocaleDateString(loc())}`;
+    from.value = d.start; to.value = iso(end);
+    [...preset.children].forEach((b, i) => { const on = PRE[i][2] === days; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
     const head = h("div", { class: "g-head" }), now = pos(d.today);
     for (let i = 0; i < days; i++) {
       const dd = new Date(s0 + i * 864e5), wk = dd.getDay() === 0 || dd.getDay() === 6;
       const first = dd.getDate() === 1;                     // the month's name only on the 1st: never two labels on top
       const near = d2 => d2.getDate() === 1 || d2.getDay() === 1;
       const next1 = new Date(s0 + (i + 1) * 864e5), isToday = iso(dd) === d.today;
-      const show = first || (days <= 14 ? !near(next1) || i === days - 1 : dd.getDay() === 1 && !first && next1.getDate() !== 1 && new Date(s0 + (i - 1) * 864e5).getDate() !== 1);
-      head.append(h("span", { class: "g-day" + (wk ? " wk" : ""), style: `left:${i * unit}%;width:${unit}%`,
-        text: show && !isToday ? (first ? dd.toLocaleDateString(loc(), { month: "short" }) : String(dd.getDate())) : "" }));
+      const mondays = days <= 120;                          // six months / a year: the months only
+      const show = first || (days <= 14 ? !near(next1) || i === days - 1 : mondays && dd.getDay() === 1 && !first && next1.getDate() !== 1 && new Date(s0 + (i - 1) * 864e5).getDate() !== 1);
+      const mname = dd.toLocaleDateString(loc(), days > 200 ? { month: "short", year: "2-digit" } : { month: "short" });
+      head.append(h("span", { class: "g-day" + (wk && days <= 120 ? " wk" : "") + (first ? " g-month" : ""), style: `left:${i * unit}%;width:${unit}%`,
+        text: show && !isToday ? (first ? mname : String(dd.getDate())) : "" }));
       if (isToday) head.append(h("b", { class: "g-now", style: `left:${(i + 0.5) * unit}%`, text: String(dd.getDate()) }));
     }
     const clip = (a, b) => [Math.max(0, a), Math.min(100, b)];
@@ -1205,7 +1265,7 @@ ROUTES.calendar = async root => {
       ...(rows.length ? rows : [h("div", { class: "muted", style: "padding:16px", text: t("noneInRange") })]), today_ || "");
     legend.replaceChildren(h("span", {}, fill("nTasks", { n: d.rows.length }), " · ", h("span", { class: "danger", text: fill("nLate", { n: d.rows.filter(r => r.overdue).length }) })),
       sw("primary", t("lgRun")), sw("warning", t("lgWait")), sw("muted hatch", t("lgHold")), sw("success", t("lgDone")), sw("danger", t("lgLate")),
-      sw("fill", t("lgProg")), sw("act", t("lgAct")), sw("fu", t("lgFu")), sw("first", t("lgFirst")), sw("late", t("lgDelay")), h("span", { text: t("lgClick") }));
+      sw("fill", t("lgProg")), sw("act", t("lgAct")), sw("fu", t("lgFu")), sw("first", t("lgFirst")), sw("late", t("lgDelay")), h("span", { text: t("lgClick") }), h("span", { text: t("lgDrag") }));
   }
   await load();
 };

@@ -260,10 +260,24 @@ def test_calendar_reports_departments_and_lists(tmp_path, monkeypatch):
         w.go("calendar")
         cal = w.pages["calendar"]
         assert cal.gantt.rows and any(r["overdue"] for r in cal.gantt.rows)
-        for mode in ("week", "quarter", "month"):
-            cal.seg.set_current(mode)
+        for key, n in (("w1", 7), ("w2", 14), ("q", 91), ("h", 182), ("y", 365), ("m1", 35)):
+            cal.seg.set_current(key)                            # every width draws
+            assert cal.days == n
             cal.gantt.grab()
-        cal._move(1)
+        first = cal.start
+        cal._move(1)                                            # the arrows: half of what is shown
+        assert (cal.start - first).days == 17
+        cal.gantt.panned.emit(-3)                               # a drag / Shift + wheel
+        assert (cal.start - first).days == 14
+        at = cal.start + timedelta(days=10)
+        cal.gantt.zoomed.emit(0.8, at)                          # Ctrl + wheel: closer, the date under the mouse stays
+        assert cal.days == 28 and (at - cal.start).days == round(10 / 35 * 28)
+        assert cal.seg.current == ""                            # no preset is that width
+        from PyQt6.QtCore import QDate
+        cal.d_from.setDate(QDate(2026, 1, 5))                   # any range by its dates
+        cal.d_to.setDate(QDate(2026, 6, 30))
+        assert cal.start == date(2026, 1, 5) and cal.days == 177
+        assert cal.d_to.date().toPyDate() == date(2026, 6, 30)
         cal._today()
         opened = []
         cal.gantt.opened.disconnect()                     # the real slot opens the (modal) task card

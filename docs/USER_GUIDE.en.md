@@ -527,8 +527,11 @@ under it **what really happened** (up to today while the task runs).
   visible range shows ‹ › at its edge.
 - **On the left of the row** a priority dot (yellow high, red critical) and, if late, "N work days late".
 - **Grouping:** group by unit, owner or line / area; each group starts with its number of tasks and overdue tasks.
-- The date row stays on top while the list scrolls. Two-week, monthly or three-month view; narrow it by unit and
-  owner. Hover over a row for a summary of the task (priority, progress, next action, follow-up date, days left or
+- **Any range:** the buttons at the top show *1 week, 2 weeks, a month, 3 months, 6 months* or *1 year*; or pick
+  the **start and end date** to open any range. ‹ › move by half of what is shown, *Today* brings today into view.
+- **With the mouse:** drag the time line to move it; **Ctrl + wheel** zooms in / out keeping the date under the
+  mouse in place, **Shift + wheel** moves. On the keyboard ← → move, + / − zoom. The web works the same way.
+- The date row stays on top while the list scrolls; narrow it by unit and owner. Hover over a row for a summary of the task (priority, progress, next action, follow-up date, days left or
   late). Double-click, or pick a row with the arrow keys and press Enter, to open the task card.
 
 ![Calendar](guide/en/18_calendar.png)

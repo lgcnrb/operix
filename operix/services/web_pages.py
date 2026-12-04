@@ -167,7 +167,7 @@ def dashboard(s, user, p):
 @read("calendar")
 def calendar(s, user, p):
     start = _d(p, "start") or date.today() - timedelta(days=date.today().weekday())
-    days = min(max(int(p.get("days", 35)), 7), 120)
+    days = min(max(int(p.get("days", 35)), 7), 731)              # a week … two years (= desktop)
     f = {"view": p.get("view") or "open"}
     if f["view"] not in ("open", "all", "mine"):
         raise PageError("Geçersiz görünüm")

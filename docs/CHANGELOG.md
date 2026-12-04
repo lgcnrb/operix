@@ -3,6 +3,10 @@
 Newest first. "Schema N" means the database is upgraded to version N automatically on the first start, after a backup.
 
 ## 0.1.0 (not released yet)
+- **Calendar, free to move** (desktop and web): widths of 1 week, 2 weeks, a month, 3 / 6 months and a year, or any
+  range by its start and end date; the arrows move by half of what is shown, *Today* brings today into view; drag
+  the time line to move it, Ctrl + wheel zooms around the date under the mouse, Shift + wheel / ← → move, + / −
+  zoom. On six months and a year the date row shows the months (shortened when they do not fit).
 - **Fixed (demo package):** the main window failed after sign-in ("No module named 'operix.ui.pages'") — operix/ui
   had no `__init__.py`, so the packager left the pages out. The build now runs the packaged exe once to load every
   page and stops if one is missing; a test keeps every code folder a package.

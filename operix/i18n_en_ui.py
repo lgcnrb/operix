@@ -3,7 +3,12 @@
 # SPDX-License-Identifier: MIT
 """English dictionary — user-interface texts (see i18n_en.py for the format)."""
 
-DATA = r"""Örnek veriler hazırlanıyor… || Preparing the sample data…
+DATA = r"""sürükleyerek kaydırın · Ctrl + tekerlek: yakınlaştır || drag to move · Ctrl + wheel: zoom
+Geri (görünen aralığın yarısı) || Back (half of what is shown)
+İleri (görünen aralığın yarısı) || Forward (half of what is shown)
+1 hafta || 1 week
+6 ay || 6 months
+Örnek veriler hazırlanıyor… || Preparing the sample data…
 Listeye dön || Back to the list
 Yapılacak bir şey yok. ✓ || Nothing to do. ✓
 çift tıklayınca tam boyut açılır || double-click to open it full size

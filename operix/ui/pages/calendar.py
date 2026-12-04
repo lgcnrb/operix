@@ -5,13 +5,14 @@
 the thin line under it the actual span (until today while it runs), red dashes the delay after the deadline, ◆ the
 follow-up date (the next target), the grey tick the first deadline; the vertical line is today. Colour by state
 (hatched: on hold / suspended). The dates stay on top while the list scrolls; rows can be grouped by unit, owner or
-line. 2 weeks / month / 3 months, back / forward, filters; double-click (or Enter) opens the task."""
+line. Widths from a week to a year or any range by its dates; drag the time line, Ctrl + wheel zooms around the
+mouse, Shift + wheel / ← → move, + / − zoom; filters; double-click (or Enter) opens the task."""
 from datetime import date, timedelta
 from html import escape
 
-from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
+from PyQt6.QtCore import QDate, QPointF, QRectF, Qt, pyqtSignal
 from PyQt6.QtGui import QBrush, QFontMetrics, QPainter, QPainterPath, QPen, QPolygonF
-from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QScrollArea, QSizePolicy, QToolTip, QWidget
+from PyQt6.QtWidgets import QComboBox, QDateEdit, QHBoxLayout, QScrollArea, QSizePolicy, QToolTip, QWidget
 
 from ... import fmt
 from ...i18n import t
@@ -22,8 +23,10 @@ from ..widgets import Card, Segmented, button, flow_host, label
 
 TR_MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım",
              "Aralık"]
-SPANS = {"week": 14, "month": 35, "quarter": 91}
-STEP = {"week": 7, "month": 28, "quarter": 91}
+# the width presets (days shown); any other range can be chosen with the dates, dragged or zoomed (Ctrl + wheel)
+PRESETS = [("w1", "1 hafta", 7), ("w2", "2 hafta", 14), ("m1", "Ay", 35), ("q", "3 ay", 91), ("h", "6 ay", 182),
+           ("y", "1 yıl", 365)]
+MIN_DAYS, MAX_DAYS = 7, 731
 PRIORITY_DOT = {"CRITICAL": "danger", "HIGH": "warning"}
 
 
@@ -40,6 +43,8 @@ def _on(hex_: str) -> str:
 class Gantt(QWidget):
     """Drawn time line. set_data(rows, start, days, grouped); attach(scroll) keeps the date row on top."""
     opened = pyqtSignal(int)
+    panned = pyqtSignal(int)                  # days: + later, − earlier (drag, Shift + wheel, ← →)
+    zoomed = pyqtSignal(float, object)        # factor (< 1: closer), the date to keep in place (or None)
     LABEL_W, HEAD_H, ROW_H, GROUP_H = 300, 52, 40, 30
 
     def __init__(self):
@@ -50,6 +55,7 @@ class Gantt(QWidget):
         self.hover: int | None = None
         self.current: int | None = None       # keyboard: the chosen task row
         self.scroll: QScrollArea | None = None
+        self._drag_x: float | None = None       # the time line being dragged
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -94,7 +100,18 @@ class Gantt(QWidget):
         return None
 
     # ------------------------------------------------------------ mouse / keyboard
+    def _date_at(self, x: float) -> date | None:
+        if x < self.LABEL_W:
+            return None
+        return self.start + timedelta(days=int((x - self.LABEL_W) / self._per_day()))
+
     def mouseMoveEvent(self, e):
+        if self._drag_x is not None and e.buttons() & Qt.MouseButton.LeftButton:
+            n = round((self._drag_x - e.position().x()) / self._per_day())    # content follows the mouse
+            if n:
+                self._drag_x -= n * self._per_day()
+                self.panned.emit(n)
+            return
         i = self._item_at(e.position().y())
         if i is not None and self.items[i]["kind"] != "task":
             i = None
@@ -115,6 +132,29 @@ class Gantt(QWidget):
         if i is not None and self.items[i]["kind"] == "task":
             self.current = i
             self.update()
+        if e.button() == Qt.MouseButton.LeftButton and e.position().x() >= self.LABEL_W:
+            self._drag_x = e.position().x()
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            QToolTip.hideText()
+
+    def mouseReleaseEvent(self, e):
+        self._drag_x = None
+        self.unsetCursor()
+
+    def wheelEvent(self, e):
+        """Ctrl + wheel: closer / farther around the date under the mouse; Shift + wheel or a sideways wheel: earlier
+        / later; the plain wheel scrolls the rows."""
+        dy, dx = e.angleDelta().y(), e.angleDelta().x()
+        mods = e.modifiers()
+        if mods & Qt.KeyboardModifier.ControlModifier and dy:
+            self.zoomed.emit(0.8 if dy > 0 else 1.25, self._date_at(e.position().x()))
+            e.accept()
+        elif dx or (mods & Qt.KeyboardModifier.ShiftModifier and dy):
+            step = max(1, self.days // 12)
+            self.panned.emit(-step if (dx or dy) > 0 else step)
+            e.accept()
+        else:
+            e.ignore()                                    # the scroll area scrolls the rows
 
     def mouseDoubleClickEvent(self, e):
         i = self._item_at(e.position().y())
@@ -122,6 +162,14 @@ class Gantt(QWidget):
             self.opened.emit(self.items[i]["row"]["id"])
 
     def keyPressEvent(self, e):
+        k = e.key()
+        if k in (Qt.Key.Key_Left, Qt.Key.Key_Right):          # earlier / later by a week (a day on short ranges)
+            step = 1 if self.days <= 14 else 7
+            self.panned.emit(-step if k == Qt.Key.Key_Left else step)
+            return
+        if k in (Qt.Key.Key_Plus, Qt.Key.Key_Equal, Qt.Key.Key_Minus):
+            self.zoomed.emit(0.8 if k != Qt.Key.Key_Minus else 1.25, None)
+            return
         tasks_ = [i for i, it in enumerate(self.items) if it["kind"] == "task"]
         if not tasks_:
             return super().keyPressEvent(e)
@@ -182,10 +230,11 @@ class Gantt(QWidget):
         for i in range(self.days):
             d = self.start + timedelta(days=i)
             x = self.LABEL_W + per_day * i
-            if d.weekday() >= 5:
+            if d.weekday() >= 5 and per_day >= 3:                     # a year: no weekend stripes, they blur
                 p.fillRect(QRectF(x, self.HEAD_H, per_day, self.height() - self.HEAD_H), qcolor(c["grid"], 110))
-            if d.weekday() == 0 or per_day >= 22:
-                p.setPen(QPen(qcolor(c["border"] if d.weekday() == 0 else c["grid"]), 1))
+            line = (d.weekday() == 0 and per_day >= 3) or per_day >= 22 or (per_day < 3 and d.day == 1)
+            if line:
+                p.setPen(QPen(qcolor(c["border"] if d.weekday() == 0 or d.day == 1 else c["grid"]), 1))
                 p.drawLine(QPointF(x, self.HEAD_H), QPointF(x, self.height()))
         if not self.rows:
             p.setPen(qcolor(c["faint"]))
@@ -216,17 +265,20 @@ class Gantt(QWidget):
             d = self.start + timedelta(days=i)
             x = self.LABEL_W + per_day * i
             first_of_next = (d.replace(day=28) + timedelta(days=4)).replace(day=1)
-            if d.day == 1 or (i == 0 and (first_of_next - d).days >= 7):   # no two month names on top of each other
+            room = (first_of_next - d).days * per_day - 6                    # up to the next month's name
+            name = f"{t(TR_MONTHS[d.month - 1])} {d.year}"
+            if bold.horizontalAdvance(name) + 12 > room:                     # a year: 'Haz 26'
+                name = f"{t(TR_MONTHS[d.month - 1])[:3]} {str(d.year)[2:]}"
+            if d.day == 1 or (i == 0 and bold.horizontalAdvance(name) + 12 <= room):   # never two names on top
                 g = p.font()
                 g.setBold(True)
                 p.setFont(g)
                 p.setPen(qcolor(c["text"]))
-                p.drawText(QRectF(x + 3, top + 4, 160, 18), Qt.AlignmentFlag.AlignLeft,
-                           f"{t(TR_MONTHS[d.month - 1])} {d.year}")
+                p.drawText(QRectF(x + 3, top + 4, max(20.0, room), 18), Qt.AlignmentFlag.AlignLeft, name)
                 p.setFont(f)
                 p.setPen(QPen(qcolor(c["border2"]), 1))
                 p.drawLine(QPointF(x, top + 4), QPointF(x, top + self.HEAD_H))
-            show = per_day >= 20 or (per_day >= 8 and d.weekday() == 0) or d == today
+            show = per_day >= 20 or (per_day * 7 >= 22 and d.weekday() == 0) or d == today
             if not show:
                 continue
             text = str(d.day)
@@ -377,29 +429,42 @@ class Gantt(QWidget):
         p.restore()
 
 
+def _monday(d: date) -> date:
+    return d - timedelta(days=d.weekday())
+
+
 class CalendarPage(Page):
     title = "Takvim"
     subtitle = "İşlerin zaman çizelgesi: planlanan ve gerçekleşen süreler, gecikmeler"
 
     def __init__(self, ctx):
         super().__init__(ctx)
-        self.mode = "month"
-        self.anchor = date.today()
+        today = date.today()
+        self.start = _monday(today.replace(day=1))           # the month, from its first Monday
+        self.days = 35
         bar = QHBoxLayout()
         bar.setSpacing(8)
-        self.seg = Segmented([("week", "2 hafta"), ("month", "Ay"), ("quarter", "3 ay")], "month")
-        self.seg.changed.connect(self._set_mode)
+        self.seg = Segmented([(k, v) for k, v, _d in PRESETS], "m1")
+        self.seg.changed.connect(self._preset)
         bar.addWidget(self.seg)
-        prev = button("", "chevron-left", tip="Geri")
+        prev = button("", "chevron-left", tip="Geri (görünen aralığın yarısı)")
         prev.clicked.connect(lambda: self._move(-1))
-        nxt = button("", "chevron-right", tip="İleri")
+        nxt = button("", "chevron-right", tip="İleri (görünen aralığın yarısı)")
         nxt.clicked.connect(lambda: self._move(1))
-        today = button("Bugün", "calendar")
-        today.clicked.connect(self._today)
-        for b in (prev, today, nxt):
+        today_b = button("Bugün", "calendar")
+        today_b.clicked.connect(self._today)
+        for b in (prev, today_b, nxt):
             bar.addWidget(b)
-        self.range_lbl = label("", h2=True)
-        bar.addWidget(self.range_lbl)
+        self.d_from, self.d_to = QDateEdit(), QDateEdit()     # any range: from … to
+        for w, tip in ((self.d_from, "Başlangıç tarihi"), (self.d_to, "Bitiş tarihi")):
+            w.setCalendarPopup(True)
+            w.setDisplayFormat("dd.MM.yyyy")
+            w.setMinimumHeight(36)
+            w.setToolTip(tip)
+            w.dateChanged.connect(self._from_dates)
+        bar.addWidget(self.d_from)
+        bar.addWidget(label("–", muted=True))
+        bar.addWidget(self.d_to)
         bar.addStretch(1)
         filters = flow_host(8)                       # a narrow window: the filters go on in the next line
         self.f_view = QComboBox()
@@ -423,6 +488,8 @@ class CalendarPage(Page):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.gantt = Gantt()
         self.gantt.opened.connect(self._open)
+        self.gantt.panned.connect(self._shift)
+        self.gantt.zoomed.connect(self._zoom)
         scroll.setWidget(self.gantt)
         self.gantt.attach(scroll)
         card.body.addWidget(scroll, 1)
@@ -448,26 +515,47 @@ class CalendarPage(Page):
             box.blockSignals(False)
         self._filters_loaded = True
 
-    def _set_mode(self, mode: str):
-        self.mode = mode
+    # ---- the range shown: self.start and self.days
+    def _set(self, start: date, days: int):
+        self.days = max(MIN_DAYS, min(MAX_DAYS, int(days)))
+        self.start = start
         self.refresh()
+
+    def _preset(self, key: str):
+        """A width button: the same middle, the new width (a week or two: from its Monday)."""
+        days = next(d for k, _v, d in PRESETS if k == key)
+        mid = self.start + timedelta(days=self.days // 2)
+        start = _monday(mid) if days <= 14 else (_monday(mid.replace(day=1)) if days == 35
+                                                  else mid - timedelta(days=days // 2))
+        self._set(start, days)
 
     def _move(self, step: int):
-        self.anchor += timedelta(days=STEP[self.mode] * step)
-        self.refresh()
+        self._shift(step * max(1, self.days // 2))
+
+    def _shift(self, days: int):
+        self._set(self.start + timedelta(days=days), self.days)
+
+    def _zoom(self, factor: float, at):
+        """Closer (factor < 1) or farther, keeping `at` (the date under the mouse) where it is."""
+        days = max(MIN_DAYS, min(MAX_DAYS, round(self.days * factor)))
+        if days == self.days:
+            return
+        at = at or self.start + timedelta(days=self.days // 2)
+        share = (at - self.start).days / self.days
+        self._set(at - timedelta(days=round(share * days)), days)
 
     def _today(self):
-        self.anchor = date.today()
-        self.refresh()
+        today = date.today()
+        self._set(_monday(today) if self.days <= 14 else today - timedelta(days=self.days // 4), self.days)
+
+    def _from_dates(self, *_):
+        a, b = self.d_from.date().toPyDate(), self.d_to.date().toPyDate()
+        if b < a:                                       # the end before the start: keep the width
+            b = a + timedelta(days=self.days - 1)
+        self._set(a, (b - a).days + 1)
 
     def _range(self) -> tuple[date, int]:
-        days = SPANS[self.mode]
-        if self.mode == "week":
-            start = self.anchor - timedelta(days=self.anchor.weekday())
-        else:
-            start = self.anchor.replace(day=1)
-            start -= timedelta(days=start.weekday())
-        return start, days
+        return self.start, self.days
 
     def refresh(self, *_):
         super().refresh()
@@ -483,7 +571,11 @@ class CalendarPage(Page):
         group = self.f_group.currentData() or ""
         with self.ctx.scope() as s:
             rows = tasks.timeline(s, self.ctx.user, start, end, group=group, **filters)
-        self.range_lbl.setText(f"{fmt.day(start)} – {fmt.day(end)}")
+        for w, d in ((self.d_from, start), (self.d_to, end)):   # the dates follow the range (no loop back)
+            w.blockSignals(True)
+            w.setDate(QDate(d.year, d.month, d.day))
+            w.blockSignals(False)
+        self.seg.set_current(next((k for k, _v, n in PRESETS if n == days), ""), emit=False)
         self.gantt.set_data(rows, start, days, grouped=bool(group))
         self._paint_legend()
 
@@ -498,7 +590,8 @@ class CalendarPage(Page):
                  f"{sw(c['danger'])} {t('gecikti')}", f"{sw(c['primary'], '▬')} {t('çubuğun içi: ilerleme')}",
                  f"{sw(c['muted'], '━')} {t('alttaki ince çizgi: gerçekleşen')}",
                  f"{sw(c['primary'], '◆')} {t('takip tarihi')}", f"{sw(c['muted'], '┃')} {t('ilk termin')}",
-                 f"{sw(c['danger'], '┅')} {t('gecikme')}", t("çift tıklayınca ya da Enter ile iş açılır")]
+                 f"{sw(c['danger'], '┅')} {t('gecikme')}", t("çift tıklayınca ya da Enter ile iş açılır"),
+                 t("sürükleyerek kaydırın · Ctrl + tekerlek: yakınlaştır")]
         self.legend.setText(" &nbsp;·&nbsp; ".join(parts))
 
     def _open(self, task_id: int):

@@ -515,8 +515,13 @@ Her iş bir satır. **Çubuk planı** gösterir; içindeki koyu kısım ve yüzd
   taşıyorsa kenarında ‹ › görünür.
 - **Satırın solunda** öncelik noktası (sarı yüksek, kırmızı kritik) ve gecikmişse "N iş günü gecikti" yazar.
 - **Gruplama:** birime, sorumluya ya da hat / bölgeye göre gruplayın; her grubun başında iş ve geciken sayısı durur.
-- Tarih satırı liste kaydırılırken üstte kalır. İki haftalık, aylık ya da üç aylık görünüm; birim ve sorumluyla
-  daraltın. Fareyle satırın üstüne gelince işin özeti (öncelik, ilerleme, sonraki aksiyon, takip tarihi, kalan ya
+- **Aralık serbest:** üstteki düğmelerle *1 hafta, 2 hafta, Ay, 3 ay, 6 ay* ya da *1 yıl* gösterin; ya da
+  **başlangıç ve bitiş tarihini** seçerek istediğiniz aralığı açın. ‹ › görünen aralığın yarısı kadar kaydırır,
+  *Bugün* bugünü ekrana getirir.
+- **Fareyle gezinme:** çizelgeyi tutup sürükleyerek ileri geri kaydırın; **Ctrl + tekerlek** farenin altındaki
+  tarihi yerinde tutarak yakınlaştırır / uzaklaştırır, **Shift + tekerlek** kaydırır. Klavyede ← → kaydırır,
+  + / − yakınlaştırır. Web'de de aynısı geçerlidir.
+- Tarih satırı liste kaydırılırken üstte kalır; birim ve sorumluyla daraltın. Fareyle satırın üstüne gelince işin özeti (öncelik, ilerleme, sonraki aksiyon, takip tarihi, kalan ya
   da geciken gün) görünür. Çift tıklayınca ya da ok tuşlarıyla seçip Enter'a basınca iş kartı açılır.
 
 ![Takvim](guide/tr/18_calendar.png)
