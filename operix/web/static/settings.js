@@ -2,6 +2,7 @@
 "use strict";
 
 Object.assign(L, {
+  excelOut: "Excel'e aktar",
   guideOpen: "Kullanım kılavuzunu aç", packagedBuild: "Windows paketi", devBuild: "Geliştirme sürümü",
   schemaVersion: "Veritabanı şeması", developerName: "Geliştirici", systemName: "İşletim sistemi",
   generalSettings: "Genel", rulesSettings: "İş kuralları ve güvenlik", dataSettings: "Veri ve yedek",

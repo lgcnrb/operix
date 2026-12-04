@@ -3,7 +3,9 @@
 # SPDX-License-Identifier: MIT
 """English dictionary — user-interface texts (see i18n_en.py for the format)."""
 
-DATA = r"""çift tıklayınca tam boyut açılır || double-click to open it full size
+DATA = r"""Listeye dön || Back to the list
+Yapılacak bir şey yok. ✓ || Nothing to do. ✓
+çift tıklayınca tam boyut açılır || double-click to open it full size
 Bu işte kayıtlı risk yok. || No risk recorded for this task.
 Bekleyen ya da verilmiş karar yok. || No pending or given decision.
 Bağlı iş yok. || No linked task.
@@ -410,7 +412,7 @@ Filtre || Filter
 her {} gün || every {} days
 {} gün kaldı || {} days left
 bugün || today
-“{}” için sonuç yok — Stok kodu, üretici kodu veya ad deneyin || No results for “{}” — try a stock code, maker code or name
+“{}” için sonuç yok — iş no, iş tanımı, kişi veya birim deneyin || No results for “{}” — try a task number, a task title, a person or a unitme
 tamam || OK
 {} ay || {} months
 Fotoğraflar || Photos
@@ -436,7 +438,7 @@ Sorun || Problem
 Aktar || Import
 İstatistik dönemi || Statistics period
 Sistem istatistikleri || System statistics
-API trafiği, yanıt süreleri ve bekleyen depo işleri || API traffic, response times and pending warehouse tasks
+API trafiği, yanıt süreleri ve yapmanız gerekenler || API traffic, response times and what you need to do
 API isteği || API requests
 Sorunlu istek || Problem requests
 Ortalama süre || Average latency
@@ -726,7 +728,7 @@ Kullanıcı kaydedildi || User saved
 {} için parola sıfırlandı; ilk girişte değiştirecek || Password reset for {}; they will change it at first sign-in
 {} hesabının kilidi açıldı || Account {} unlocked
 {} ({}) kalıcı olarak silinsin mi? || Permanently delete {} ({})?
-Stok işlemi yapmış hesaplar silinemez; onları pasife alın. || Accounts with stock operations cannot be deleted; deactivate them.
+İş kayıtlarında geçen hesaplar silinemez; onları pasife alın. || Accounts that appear in task records cannot be deleted; deactivate them.
 Yetki || Permission
 {} · oluşturma {} · son giriş {} || {} · created {} · last sign-in {}
 · {} hatalı deneme || · {} failed attempts

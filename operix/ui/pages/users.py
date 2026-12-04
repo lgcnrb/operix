@@ -269,6 +269,6 @@ class UsersPage(Page):
         if not u:
             return
         if QMessageBox.question(self, "Kullanıcıyı sil", f"{u['full_name']} ({u['username']}) kalıcı olarak silinsin mi?\n"
-                                "Stok işlemi yapmış hesaplar silinemez; onları pasife alın.") != QMessageBox.StandardButton.Yes:
+                                "İş kayıtlarında geçen hesaplar silinemez; onları pasife alın.") != QMessageBox.StandardButton.Yes:
             return
         self._run(lambda s: auth.delete_user(s, u["id"], self.ctx.username), f"{u['username']} silindi")

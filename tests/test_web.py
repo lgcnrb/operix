@@ -471,3 +471,15 @@ def test_web_look_is_generated_from_the_desktop():
     assert (static / "theme.css").read_text(encoding="utf-8") == css, "run: python tools/web_meta.py"
     html = (static / "index.html").read_text(encoding="utf-8")
     assert all(f in html for f in ("theme.css", "meta.js", "app.js", "pages.js", "boot.js"))
+
+
+def test_every_web_text_key_is_defined():
+    """t("key") / fill("key") in the web pages: every key has its Turkish text in L (an undefined key shows its
+    name on the screen, e.g. 'noTodo'). Keys built at run time ("legal_" + …) are left out."""
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "operix" / "web" / "static"
+    src = "\n".join(p.read_text(encoding="utf-8") for p in root.glob("*.js") if p.name != "meta.js")
+    defined = set(re.findall(r"(?:^|[\s{,])([A-Za-z_][A-Za-z0-9_]*)\s*:\s*\"", src, re.M))
+    used = set(re.findall(r"\b(?:t|fill)\(\s*\"([A-Za-z0-9_]+)\"", src))
+    assert used - defined - {"legal_"} == set()

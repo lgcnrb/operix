@@ -376,7 +376,7 @@ class GlobalSearch(QLineEdit):
         if not text.strip():
             return self._fill(self._suggestions(), [])
         hits = self.search(text)
-        self._fill(hits or [(f"“{text.strip()}” için sonuç yok — Stok kodu, üretici kodu veya ad deneyin",)],
+        self._fill(hits or [(f"“{text.strip()}” için sonuç yok — iş no, iş tanımı, kişi veya birim deneyin",)],
                    norm(text).split())
 
     def _move(self, step: int):

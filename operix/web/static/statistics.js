@@ -1,9 +1,10 @@
 "use strict";
 
 Object.assign(L, {
+  noTodo: "Yapılacak bir şey yok. ✓",
   statPeriod: "İstatistik dönemi",
   statTitle: "Sistem istatistikleri",
-  statSub: "API trafiği, yanıt süreleri ve bekleyen depo işleri",
+  statSub: "API trafiği, yanıt süreleri ve yapmanız gerekenler",
   statRequests: "API isteği",
   statProblems: "Sorunlu istek",
   statAvgTime: "Ortalama süre",
@@ -28,7 +29,7 @@ Object.assign(L, {
   statReqCol: "İstek",
   statAvg: "Ort.",
   statMax: "Maks.",
-  statPending: "Şu an bekleyen işler",
+  statPending: "Yapmanız gerekenler",
   statAnalysis: "Uç nokta analizi",
   statNote: "Seçili dönemde erişim günlüğüne yazılan API istekleri. Başarılı sürüm yoklamaları kapsam dışıdır."
 });
@@ -50,9 +51,9 @@ async function statisticsView(root) {
     content.setAttribute("aria-busy","true");
     content.replaceChildren(loadingState());
     try {
-      const [stats, shell] = await Promise.all([rd("endpoint_stats",{days:days.value}),rd("shell")]);
+      const [stats, home] = await Promise.all([rd("endpoint_stats",{days:days.value}),rd("home")]);
       if (current !== ticket || !root.isConnected) return;
-      draw(stats,shell.todo);
+      draw(stats,home.todo || []);                    // Panelim's list (= desktop)
     } catch (e) {
       if (current === ticket && root.isConnected) content.replaceChildren(retryState(t("pageUnavailable"),e.message,load));
     } finally {
@@ -85,7 +86,7 @@ async function statisticsView(root) {
     }
     const flow=h("div",{class:"stat-tasks"});
     for(const task of tasks){
-      flow.append(h("button",{type:"button",disabled:!task.allowed,onclick:()=>go(task.href)},tr(task.text),h("b",{text:fmt(task.n)})));
+      flow.append(h("button",{type:"button",title:tr(task.hint),onclick:()=>go(task.web)},tr(task.title),h("b",{text:fmt(task.count)})));
     }
     if(!tasks.length)flow.append(h("p",{text:t("noTodo")}));
     const traffic=card(t("statVolume"),stats.time+" · "+stats.zone,[],graph,

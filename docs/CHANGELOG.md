@@ -3,6 +3,11 @@
 Newest first. "Schema N" means the database is upgraded to version N automatically on the first start, after a backup.
 
 ## 0.1.0 (not released yet)
+- **Fixed (web):** Settings → Statistics failed with "tasks is not iterable" — its to-do card read a list of
+  another product; it now shows the user's own to-do list (as on Panelim). Three web buttons showed their text
+  key instead of their text ("toList", "excelOut", "noTodo"); a test now checks every key has its text.
+- **Fixed:** wording left from another product: the statistics subtitle, the global search's "no results" hint
+  and the user-delete question now speak of tasks, not stock.
 - **The task card opens where you are** (desktop, as on the web): from the calendar, the dashboard, the panel,
   reports, risks and lists the card opens over the page instead of jumping to the Tasks page.
 - **Pictures in the task card:** the Files tab shows the chosen picture (desktop) / thumbnails of the pictures

@@ -6,6 +6,7 @@
 
 // ---------------------------------------------------------------- texts (Turkish source; English from the app)
 const L = {
+  toList: "Listeye dön",
   connecting: "Sunucuya bağlanılıyor…", retry: "Tekrar dene", pageUnavailable: "Sayfa yüklenemedi",
   loginWorking: "Giriş yapılıyor…", showPassword: "Parolayı göster", hidePassword: "Parolayı gizle", showShort: "Göster", hideShort: "Gizle",
   skipNavigation: "İçeriğe geç", closeMenu: "Menüyü kapat",
