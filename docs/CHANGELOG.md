@@ -3,6 +3,9 @@
 Newest first. "Schema N" means the database is upgraded to version N automatically on the first start, after a backup.
 
 ## 0.1.0 (not released yet)
+- **Fixed (demo package):** the main window failed after sign-in ("No module named 'operix.ui.pages'") — operix/ui
+  had no `__init__.py`, so the packager left the pages out. The build now runs the packaged exe once to load every
+  page and stops if one is missing; a test keeps every code folder a package.
 - **Demo package** (`tools/build_demo.py`): a folder / zip with OPERIX_Demo.exe that needs no Python and no
   installation; it loads the invented sample data at its first start (dated around that day, with a short
   "preparing" card) and keeps its database, files, backups, logs and settings in its own `veri` folder. It runs

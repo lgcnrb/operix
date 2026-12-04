@@ -33,5 +33,23 @@ if __name__ == "__main__":
     qs = QSettings("OPERIX_Demo", "OPERIX")
     if qs.value("bg/enabled") is None:                       # a demo: closing the window ends it (no tray)
         qs.setValue("bg/enabled", "0")
+    if os.environ.get("OPERIX_DEMO_CHECK"):                 # tools/build_demo.py: can the package load every page?
+        import importlib
+        import traceback
+        from operix.navigation import NAV
+        bad = []
+        for item in NAV:
+            try:
+                getattr(importlib.import_module(f"operix.ui.pages.{item[4]}"), item[5])
+            except Exception:  # noqa: BLE001 — every failure is reported
+                bad.append(f"{item[0]}: {traceback.format_exc(limit=1).strip()}")
+        for mod in ("operix.ui.main_window", "operix.ui.task_dialogs", "operix.services.demo_files",
+                    "operix.web.server", "operix.services.report_files", "operix.services.excel"):
+            try:
+                importlib.import_module(mod)
+            except Exception:  # noqa: BLE001
+                bad.append(f"{mod}: {traceback.format_exc(limit=1).strip()}")
+        (home / "paket_denetimi.txt").write_text("\n".join(bad) or "ok", encoding="utf-8")
+        sys.exit(1 if bad else 0)
     from operix.app import run
     sys.exit(run(None, demo=True))

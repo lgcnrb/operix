@@ -83,6 +83,16 @@ def main() -> int:
     out = dist / NAME
     if any(out.rglob("_seal_keys*")):
         sys.exit("pakette mühür anahtarı bulundu — paket kullanılmamalı")
+    # the packaged exe itself must load every page and the modules loaded by name (a folder without __init__.py
+    # is left out by PyInstaller and fails only when the main window opens)
+    shutil.rmtree(out / "veri", ignore_errors=True)
+    check = subprocess.run([str(out / f"{NAME}.exe")], timeout=180,
+                           env=dict(env, OPERIX_DEMO_CHECK="1", QT_QPA_PLATFORM="offscreen"))
+    report = out / "veri" / "paket_denetimi.txt"
+    text = report.read_text(encoding="utf-8") if report.is_file() else "denetim sonucu yazılmadı"
+    if check.returncode != 0 or text != "ok":
+        sys.exit(f"paket denetimi başarısız:\n{text}")
+    print("paket denetimi: bütün sayfalar yükleniyor", flush=True)
     (out / "BENIOKU.txt").write_text(README.replace("\n", "\r\n"), encoding="utf-8-sig")
     shutil.rmtree(out / "veri", ignore_errors=True)        # never ship a started demo's data
     z = Path(a.zip)

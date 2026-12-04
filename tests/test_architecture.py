@@ -335,3 +335,13 @@ def test_a_real_installation_keeps_its_windows_names():
     assert os.environ.get("OPERIX_INSTANCE") is None and config.INSTANCE == "OPERIX" and autostart.NAME == "OPERIX"
     entry = (Path(__file__).resolve().parents[1] / "tools" / "demo_entry.py").read_text(encoding="utf-8")
     assert 'os.environ["OPERIX_INSTANCE"] = "OPERIX_Demo"' in entry and "OPERIX_SEAL_KEY_FILE" in entry
+
+
+def test_every_code_folder_is_a_package():
+    """Every folder of operix with Python files has an __init__.py: PyInstaller leaves a namespace folder's modules
+    out when they are loaded by name (the demo package once missed every page of operix/ui/pages)."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "operix"
+    missing = [str(d.relative_to(root.parent)) for d in [root, *root.rglob("*")]
+               if d.is_dir() and d.name != "__pycache__" and any(d.glob("*.py")) and not (d / "__init__.py").exists()]
+    assert missing == []
