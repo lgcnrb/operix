@@ -212,7 +212,7 @@ def main() -> int:
                         time.sleep(a.wait)
                         if tab.js("!!document.querySelector('input[type=password]')"):
                             tab.problems.append("giriş ekranı açıldı (oturum kabul edilmedi)")
-                        msgs = tab.js("[...document.querySelectorAll('.msg.err')].map(e => e.textContent.trim()).filter(Boolean).slice(0, 3)") or []
+                        msgs = tab.js("[...document.querySelectorAll('.msg.err')].filter(e => !e.closest('.dlg')).map(e => e.textContent.trim()).filter(Boolean).slice(0, 3)") or []
                         tab.problems += [f"sayfada hata: {m}" for m in msgs]
                         if a.full:              # the page scrolls inside its own box: grow the screen to it
                             tall = tab.js("Math.max(...[...document.querySelectorAll('*')].map(e => e.scrollHeight))")

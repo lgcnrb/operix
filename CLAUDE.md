@@ -13,6 +13,7 @@ $PY run.py --demo --db sqlite:///C:/Users/selim/.operix/demo.db   # invented sam
 $PY tools/web_meta.py                         # regenerate operix/web/static/meta.js + theme.css (a test checks freshness)
 $PY tools/web_screens.py [pages] [--phone]    # web UI screenshots (headless Edge, invented sample data)
 $PY tools/desktop_screens.py [pages] [--theme dark] # desktop page screenshots (offscreen Qt, invented sample data)
+$PY tools/demo_video.py [--out file.mp4]   # promo video (1080p MP4) of the real screens with invented sample data
 $PY -m ruff check .                           # likely bugs (rules in ruff.toml; a test runs it too)
 $PY tools/i18n_extract.py [--unused|--prune]  # Turkish texts without English / dictionary entries nobody uses
 $PY tools/guide_screens.py && $PY tools/guide_build.py  # user guide pictures, then docs/USER_GUIDE.{tr,en}.html (a test checks freshness)
