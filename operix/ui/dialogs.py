@@ -52,7 +52,7 @@ class UserDialog(QDialog):
         self.ctx, self.user = ctx, user
         self.role_info = ROLE_INFO
         self.setWindowTitle("Kullanıcıyı düzenle" if user else "Yeni kullanıcı")
-        self.setMinimumWidth(520)
+        self.setMinimumWidth(620)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(24, 22, 24, 20)
         lay.setSpacing(10)
@@ -137,6 +137,10 @@ class UserDialog(QDialog):
 
     def _role_changed(self, *_):
         self.role_desc.setText(self.role_info.get(self.role.currentData(), ""))
+        # a wrapped label in a form keeps the height of one line: give it the height its text needs
+        width = max(self.role.width(), self.minimumWidth() - 180)
+        self.role_desc.setMinimumHeight(self.role_desc.heightForWidth(width))
+        self.adjustSize()
         if hasattr(self, "page_checks"):
             self._fill_pages(default=True)
 

@@ -7,14 +7,14 @@ filters and Excel export. Refreshes itself every few seconds while it is on scre
 from datetime import datetime, timedelta
 
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QSpinBox, QTabWidget,
+from PyQt6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QMessageBox, QSpinBox, QTabWidget,
                              QVBoxLayout, QWidget)
 
 from ...config import ROLES
 from ...services import auth, web_log
 from .. import web_control
 from ..base import Cell, Page, make_table, selected_key, set_rows
-from ..widgets import Card, KpiCard, Segmented, button, flow_host, label, search_edit
+from ..widgets import Card, KpiCard, Segmented, TileRow, button, flow_host, label, search_edit
 
 REFRESH_MS = 5000
 
@@ -32,16 +32,13 @@ class WebAdminPage(Page):
         self.actions.addWidget(self.restart_btn)
         self.actions.addWidget(self.start_btn)
 
-        kp = QGridLayout()
-        kp.setSpacing(12)
         self.k_state = KpiCard("Durum", "database", "primary")
         self.k_sess = KpiCard("Açık oturum", "users", "success")
         self.k_req = KpiCard("Bugün istek", "activity", "muted")
         self.k_ops = KpiCard("Bugün işlem", "repeat", "primary")
         self.k_fail = KpiCard("Hatalı giriş", "lock", "warning")
-        for i, k in enumerate((self.k_state, self.k_sess, self.k_req, self.k_ops, self.k_fail)):
-            kp.addWidget(k, 0, i)
-        self.body.addLayout(kp)
+        self.body.addWidget(TileRow((self.k_state, self.k_sess, self.k_req, self.k_ops, self.k_fail), min_w=160,
+                                    spacing=12))           # equal tiles; a narrow window wraps them
 
         conn = Card("Bağlantı", "Telefonda bu adresi açın veya QR'ı okutun. Port değişirse sunucu yeniden başlar.")
         row = QHBoxLayout()
@@ -196,7 +193,7 @@ class WebAdminPage(Page):
         self.start_btn.setEnabled(ctl is not None)
         self.restart_btn.setEnabled(srv is not None)
         self.k_req.set(str(sm["requests"]), f"{sm['ips']} farklı IP · {sm['users']} kullanıcı")
-        self.k_ops.set(str(sm["operations"]), "taşıma, alan, tüketim, iade, sayım")
+        self.k_ops.set(str(sm["operations"]), "web'den kayıt ve dosya")
         self.k_fail.set(str(sm["failed_logins"]), "hatalı parola veya izinsiz hesap",
                         "danger" if sm["failed_logins"] else "muted")
 

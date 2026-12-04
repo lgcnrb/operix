@@ -83,7 +83,7 @@ def query(s: Session, since: datetime | None = None, until: datetime | None = No
 def summary(s: Session, since: datetime) -> dict:
     """Counts for the status cards: requests, operations, failed sign-ins, errors, distinct users / IPs."""
     base = select(func.count(WebAccessLog.id)).where(WebAccessLog.ts >= since)
-    ops = ("OP_TRANSFER", "OP_AREA_OUT", "OP_ISSUE", "OP_AREA_CLOSE", "UNDO", "COUNT_SUBMIT")
+    ops = ("WRITE", "UPLOAD")                              # what the web changed: records and uploaded files
     return {
         "requests": s.scalar(base) or 0,
         "operations": s.scalar(base.where(WebAccessLog.action.in_(ops), WebAccessLog.status < 400)) or 0,

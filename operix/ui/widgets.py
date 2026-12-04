@@ -16,8 +16,25 @@ from .theme import T, qcolor
 
 
 # ---------------- small helpers ----------------
+class _WrapLabel(QLabel):
+    """A wrapped label that asks for the height of all its lines (a layout otherwise gives it one or two and the
+    rest is cut off)."""
+
+    def _fit(self):
+        if self.wordWrap() and self.width() > 0:
+            self.setMinimumHeight(self.heightForWidth(self.width()))
+
+    def setText(self, text):                         # noqa: N802
+        super().setText(text)
+        self._fit()
+
+    def resizeEvent(self, e):                        # noqa: N802
+        super().resizeEvent(e)
+        self._fit()
+
+
 def label(text="", muted=False, h1=False, h2=False, kpi=False, wrap=False) -> QLabel:
-    lb = QLabel(text)
+    lb = _WrapLabel(text) if wrap else QLabel(text)
     for k, v in (("muted", muted), ("h1", h1), ("h2", h2), ("kpi", kpi)):
         if v:
             lb.setProperty(k, True)
@@ -178,6 +195,9 @@ class TileRow(QWidget):
         self.grid = QGridLayout(self)
         self.grid.setContentsMargins(0, 0, 0, 0)
         self.grid.setSpacing(spacing)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)   # the row: its content's height
+        for t in self.tiles:                       # in the row every tile as tall as the tallest (a 2-line note)
+            t.setSizePolicy(t.sizePolicy().horizontalPolicy(), QSizePolicy.Policy.Preferred)
         self._place(len(self.tiles))
 
     def _place(self, cols: int):
@@ -227,7 +247,7 @@ class KpiCard(QFrame):
         self.value = FitLabel("—")
         self.value.setProperty("kpi", True)
         self.value.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        self.sub = label("")
+        self.sub = label("", wrap=True)                  # narrow cards: a second line instead of a cut sentence
         self.sub.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         col.addWidget(self.value)
         col.addWidget(self.sub)

@@ -106,8 +106,11 @@ class DepartmentsPage(Page):
         card.body.addLayout(row)
         split = QHBoxLayout()
         split.setSpacing(14)
-        split.addWidget(card, 5)
-        split.addWidget(self._units_card(), 3)
+        split.addWidget(card, 1)
+        units = self._units_card()
+        units.setMaximumWidth(500)                         # the units of one unit: narrow; the table gets the room
+        units.setMinimumWidth(380)
+        split.addWidget(units)
         self.body.addLayout(split, 1)
 
     # ---------- units / lines of the selected department ----------

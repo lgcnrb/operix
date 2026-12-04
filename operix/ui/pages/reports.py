@@ -19,13 +19,26 @@ from PyQt6.QtWidgets import (QComboBox, QDialog, QFileDialog, QHBoxLayout, QHead
 
 from ...i18n import t as tr_
 from ...services import departments, report_files, reports
-from ..base import Cell, Page, make_table, selected_key, set_rows
+from ..base import Cell, Page, fit_rows, make_table, selected_key, set_rows
 from ..theme import T
 from ..charts import CumulativeFlow, StagePipeline, WeekBars
 from ..widgets import Card, HBarChart, KpiCard, TileRow, button, label, scroll_column
 
 REPORTS = reports.REPORTS
 KEY_ROLE = Qt.ItemDataRole.UserRole
+
+
+def _shape(t, heads: list[str]):
+    """A report table's columns: the task text (or the first column) takes the free room, the others fit their
+    content."""
+    t.setColumnCount(len(heads))
+    t.setHorizontalHeaderLabels(heads)
+    stretch = next((i for i, h in enumerate(heads) if h in ("İş tanımı",)), 0)
+    for i in range(len(heads)):
+        t.horizontalHeader().setSectionResizeMode(
+            i, QHeaderView.ResizeMode.Stretch if i == stretch else QHeaderView.ResizeMode.Interactive)
+    t.setProperty("stretch_cols", [stretch])
+    t.setProperty("auto_cols", [i for i in range(len(heads)) if i != stretch])
 
 
 def _file_stem(rep: dict) -> str:
@@ -215,14 +228,7 @@ class ReportsPage(Page):
         if key != getattr(self, "_shown", None):             # another report: its own order (the flow's stages)
             t.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
             self._shown = key
-        t.setColumnCount(len(heads))
-        t.setHorizontalHeaderLabels(heads)
-        stretch = next((i for i, h in enumerate(heads) if h in ("İş tanımı",)), 0)
-        for i in range(len(heads)):
-            t.horizontalHeader().setSectionResizeMode(
-                i, QHeaderView.ResizeMode.Stretch if i == stretch else QHeaderView.ResizeMode.Interactive)
-        t.setProperty("stretch_cols", [stretch])
-        t.setProperty("auto_cols", [i for i in range(len(heads)) if i != stretch])
+        _shape(t, heads)
         t.setSortingEnabled(True)
         data = [[Cell(c["t"], c["tone"], bold=c["bold"],
                       num=c["v"] if h["n"] and isinstance(c["v"], (int, float)) else None)
@@ -424,18 +430,26 @@ class VersionsDialog(QDialog):
         super().__init__(parent)
         self.ctx = ctx
         self.setWindowTitle("Kayıtlı rapor sürümleri")
-        self.resize(900, 560)
+        from PyQt6.QtWidgets import QApplication
+        screen = QApplication.primaryScreen()
+        room = screen.availableGeometry() if screen else None
+        self.resize(min(1240, room.width() - 80) if room else 1240, min(860, room.height() - 60) if room else 860)
         lay = QVBoxLayout(self)
         lay.addWidget(label("Kayıtlı rapor sürümleri", h2=True))
         lay.addWidget(label("Kaydedildiği andaki hâliyle; sonradan değişen veriler kayıtlı sürümü değiştirmez.",
                             muted=True, wrap=True))
         self.list = make_table(["No", "Rapor", "Kaydeden", "Zaman", "Satır", "Formül", "Veri sürümü"], stretch=[1])
         self.list.doubleClicked.connect(lambda _: self.open_version())
-        lay.addWidget(self.list, 1)
-        self.view = make_table([""], stretch=[0])
-        lay.addWidget(self.view, 2)
-        self.info = label("", muted=True, wrap=True)
+        self.list.itemSelectionChanged.connect(lambda: self.open_version(quiet=True))   # chosen = shown
+        lay.addWidget(self.list)
+        self.info = label("", wrap=True)
+        self.info.setStyleSheet("font-weight:600;")
         lay.addWidget(self.info)
+        self.view = make_table([""], stretch=[0])
+        lay.addWidget(self.view, 1)
+        self.empty = label("Kayıtlı sürüm yok. Raporlar sayfasında 'Sürüm kaydet' ile bir raporun bu hâlini "
+                           "saklayın.", muted=True, wrap=True)
+        lay.addWidget(self.empty)
         row = QHBoxLayout()
         op = button("Aç", "file", variant="primary")
         op.clicked.connect(self.open_version)
@@ -458,17 +472,21 @@ class VersionsDialog(QDialog):
                               Cell(v["ts"].strftime("%d.%m.%Y %H:%M"), num=v["ts"].timestamp(), align="left"),
                               v["rows"], v["formula_version"], v["data_version"]] for v in self.items],
                  [v["id"] for v in self.items])
+        fit_rows(self.list, 6)
+        self.list.setVisible(bool(self.items))
+        self.view.setVisible(bool(self.items))
+        self.empty.setVisible(not self.items)
         self.rep: dict | None = None
+        if self.items:
+            self.list.selectRow(0)                       # the newest open at once
 
-    def open_version(self):
+    def open_version(self, quiet: bool = False):
         sid = selected_key(self.list)
         if sid is None:
-            return self.ctx.fail("Önce bir sürüm seçin")
+            return None if quiet else self.ctx.fail("Önce bir sürüm seçin")
         with self.ctx.scope() as s:
             self.rep = rep = report_files.version(s, self.ctx.user, sid)
-        heads = [h["t"] for h in rep["heads"]]
-        self.view.setColumnCount(len(heads))
-        self.view.setHorizontalHeaderLabels(heads)
+        _shape(self.view, [h["t"] for h in rep["heads"]])
         set_rows(self.view, [[Cell(c["t"], c.get("tone"), bold=c.get("bold", False)) for c in r["cells"]]
                              for r in rep["rows"]], list(range(len(rep["rows"]))))
         sv = rep["saved"]

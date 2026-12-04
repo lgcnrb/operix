@@ -319,6 +319,7 @@ def test_calendar_reports_departments_and_lists(tmp_path, monkeypatch):
         w.go("picklists")
         pl = w.pages["picklists"]
         assert pl.table.rowCount() >= 10
+        assert pl.table.selectedItems() and pl.tasks.rowCount() > 0      # a value chosen at once: its tasks shown
         pl.table.selectRow(0)
         pl.seg.set_current("similar")
         w.close()
@@ -559,6 +560,8 @@ def test_home_panel_shows_a_new_task_and_opens_it(tmp_path, monkeypatch):
         assert not mc.hold_detail.isHidden() and hold in mc.hold_detail.text()
         assert mc.no_delays.isVisibleTo(mc.no_delays.parentWidget()) and mc.delays.isHidden()   # no delay: one line
         assert mc.findChild(QLabel, "") is not None and mc.info.count() > 15    # the facts in the side panel
+        rp = mc.risk_pane                                           # no decision yet: one line, not an empty table
+        assert rp.decs.isHidden() and not rp.empty[id(rp.decs)].isHidden()
         mc.close()
         m.close()
     finally:

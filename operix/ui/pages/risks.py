@@ -44,14 +44,18 @@ class RisksPage(Page):
         self.matrix.setSpacing(4)
         self.m_card.body.addLayout(self.matrix)
         self.m_card.body.addStretch(1)
-        row.addWidget(self.m_card, 2)
+        row.addWidget(self.m_card, 0)                    # as wide as the matrix; the list gets the rest
         card = Card()
         self.table = make_table([""], stretch=[1])
         self.table.doubleClicked.connect(self._open)
         card.body.addWidget(self.table, 1)
+        from ..task_dialogs import _detail_box
+        self.detail = _detail_box()                     # the chosen row in full: the narrow cells cut long texts
+        card.body.addWidget(self.detail)
+        self.table.itemSelectionChanged.connect(self._show)
         self.note = label("", muted=True, wrap=True)
         card.body.addWidget(self.note)
-        row.addWidget(card, 5)
+        row.addWidget(card, 1)
         self.body.addLayout(row, 1)
         self.data: dict = {}
         self.cell: tuple[int, int] | None = None
@@ -95,7 +99,7 @@ class RisksPage(Page):
                 fg, bg = T.tone(risks.LEVEL_TONE[lv])
                 box = QLabel(f"{lv}\n{n}" if n else lv)
                 box.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                box.setMinimumSize(64, 44)
+                box.setMinimumSize(58, 44)
                 sel = self.cell == (p, j + 1)
                 box.setStyleSheet(f"background:{bg}; color:{fg}; border-radius:6px; font-weight:{700 if n else 400};"
                                   f" border:{'2px solid ' + c['text'] if sel else '1px solid ' + c['border']};")
@@ -123,7 +127,6 @@ class RisksPage(Page):
                      Cell(r["level"], r["tone"], num=risks.LEVEL_ORDER.get(r["level"], 9)), r["owner"] or "—",
                      r["prevention"] or Cell("önlem yok", "warning"), fmt.day(r["follow_up"]) or "—",
                      r["status_label"]] for r in rows]
-            keys = [r["task_id"] for r in rows]
             self.note.setText("Seviye nitel matristen gelir (puan değildir). Kritik güvenlik riskinde matris "
                               "beklenmeden İSG prosedürü uygulanır." + (" · Hücre süzgeci açık: tekrar tıklayınca "
                                                                         "kalkar." if self.cell else ""))
@@ -136,7 +139,6 @@ class RisksPage(Page):
                           num=a["due"].toordinal() if a["due"] else 0, align="left"),
                      Cell(a["status_label"] + (" · doğrulama bekliyor" if a["status"] == "DONE" else ""),
                           "danger" if a["late"] else "warning" if a["status"] == "DONE" else None)] for a in rows]
-            keys = [a["task_id"] for a in rows]
             self.note.setText("Açık ve doğrulama bekleyen aksiyonlar; termini geçen kırmızı. Yapıldı / doğrulama iş "
                               "kartının 'Risk ve aksiyon' sekmesinden.")
         elif view == "decisions":
@@ -145,14 +147,12 @@ class RisksPage(Page):
             data = [[Cell(f"#{x['task_id']}", num=x["task_id"], align="left"), Cell(x["question"], bold=True),
                      x["task_title"], x["authority"] or "—",
                      Cell(fmt.day(x["target"]) or "—", "danger" if x["late"] else None), x["username"]] for x in rows]
-            keys = [x["task_id"] for x in rows]
             self.note.setText("Haftalık toplantıda karar gerektiren işler ayrı gündemdir; hedef tarihi geçen kırmızı.")
         elif view == "warnings":
             heads = ["No", "İş", "Sorumlu", "Sinyal"]
             rows = d["warnings"]
             data = [[Cell(f"#{w['task_id']}", num=w["task_id"], align="left"), w["title"], w["owner"] or "—",
                      Cell(w["text"], "warning")] for w in rows]
-            keys = [w["task_id"] for w in rows]
             self.note.setText("Erken uyarılar risk sinyalidir, kesin gecikme tahmini değildir.")
         else:
             heads = ["No", "İş", "Sorumlu", "En erken başlangıç", "En erken bitiş", "Bolluk", "Tahmini bitiş",
@@ -164,7 +164,6 @@ class RisksPage(Page):
                      Cell(f"{r['float']} iş günü", "danger" if r["critical"] else None, num=r["float"]),
                      Cell(fmt.day(r["end_date"]), "danger" if r["late"] else None,
                           num=r["end_date"].toordinal(), align="left"), fmt.day(r["deadline"])] for r in rows]
-            keys = [r["id"] for r in rows]
             self.note.setText("Bağımlı açık işler, bugünden itibaren iş günüyle: bolluk = geç başlangıç − erken "
                               "başlangıç; 0 kritik yoldur, eksi değer termine plana göre yetişilemeyeceğini gösterir. "
                               "Tarihler kendiliğinden değiştirilmez.")
@@ -179,9 +178,53 @@ class RisksPage(Page):
         t.setProperty("stretch_cols", [1])
         t.setProperty("auto_cols", [i for i in range(len(heads)) if i != 1])
         t.setSortingEnabled(True)
-        set_rows(t, data, keys)
+        set_rows(t, data, list(range(len(rows))))           # the row's place: its detail and its task
+        self._rows, self._view = rows, view
+        if rows:
+            t.selectRow(0)
+        self._show()
+
+    def _current(self) -> dict | None:
+        k = selected_key(self.table)
+        rows = getattr(self, "_rows", [])
+        return rows[k] if k is not None and 0 <= k < len(rows) else None
+
+    def _show(self):
+        """The chosen row in full below the table, with its task."""
+        from html import escape
+        from ...i18n import t as tr_
+        x, v = self._current(), getattr(self, "_view", "")
+        self.detail.setVisible(x is not None)
+        if x is None:
+            return
+        e = lambda s: escape(str(s or "—"))
+        m = lambda k: f"<span style='color:{T.c['muted']}'>{tr_(k)}:</span> "
+        tid = x.get("task_id") or x.get("id")
+        task = x.get("task_title") or x.get("title")
+        lines = []
+        if v == "risks":
+            lines = [(f"<b>{e(x['title'])}</b> · {e(tr_(x['category_label']))} · "
+                      f"<span style='color:{T.tone(x['tone'])[0]}'><b>{e(tr_(x['level']))}</b></span>"),
+                     m("Önlem") + (e(x["prevention"]) if x["prevention"] else e(tr_("önlem yok"))),
+                     m("Sorumlu") + e(x["owner"]) + f" · {tr_('takip')} {fmt.day(x['follow_up']) or '—'} · "
+                     + e(tr_(x["status_label"]))]
+        elif v == "actions":
+            lines = [f"<b>{e(x['text'])}</b>", m("Sorumlu") + e(x["owner"]) + f" · {tr_('termin')} "
+                     f"{fmt.day(x['due']) or '—'} · " + e(tr_(x["status_label"]))]
+        elif v == "decisions":
+            lines = [f"<b>{e(x['question'])}</b>", m("Yetkili") + e(x["authority"]) + f" · {tr_('hedef')} "
+                     f"{fmt.day(x['target']) or '—'} · {tr_('isteyen')} " + e(x["username"])]
+        elif v == "warnings":
+            lines = [f"<b>{e(x['text'])}</b>", m("Sorumlu") + e(x["owner"])]
+        else:
+            lines = [m("Tahmini bitiş") + (fmt.day(x["end_date"]) or "—") + f" · {tr_('termin')} "
+                     f"{fmt.day(x['deadline']) or '—'} · {tr_('bolluk')} {x['float']} {tr_('iş günü')}"]
+        lines.append(m("İş") + f"#{tid} " + e(task) + f" <span style='color:{T.c['muted']}'>· "
+                     f"{tr_('çift tıklayınca iş açılır')}</span>")
+        self.detail.setText("<br>".join(lines))
 
     def _open(self, *_):
-        tid = selected_key(self.table)
+        x = self._current()
+        tid = x and (x.get("task_id") or x.get("id"))
         if tid:
             self.ctx.navigate.emit("tasks", {"task_id": tid})

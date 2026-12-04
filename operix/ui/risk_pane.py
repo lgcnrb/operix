@@ -9,8 +9,11 @@ from PyQt6.QtWidgets import QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 
 from .. import fmt
 from ..services import risks
-from .base import Cell, make_table, selected_key, set_rows
-from .task_dialogs import AskDialog, _combo, _Dialog, _line, _OptionalDate, _text, date_edit, _pydate, _qdate
+from ..i18n import t as tr_
+from .base import Cell, fit_rows, make_table, selected_key, set_rows
+from .task_dialogs import (AskDialog, _combo, _detail_box, _Dialog, _html, _line, _OptionalDate, _pydate, _qdate,
+                           _text, date_edit)
+from .theme import T
 from .widgets import button, label
 
 
@@ -131,6 +134,10 @@ class LinkDialog(_Dialog):
         self.accept()
 
 
+def _muted(k: str) -> str:
+    return f"<span style='color:{T.c['muted']}'>{tr_(k)}:</span> "
+
+
 class RiskPane(QWidget):
     def __init__(self, card):
         super().__init__()
@@ -143,12 +150,23 @@ class RiskPane(QWidget):
         scroll.setWidget(host)
         outer.addWidget(scroll)
         lay = QVBoxLayout(host)
+        lay.setSpacing(6)
+        self.empty: dict = {}
 
-        def section(title, heads, stretch, buttons):
-            lay.addWidget(label(title, muted=True))
+        def section(title, heads, stretch, buttons, empty_text, detail=None):
+            head = label(title)
+            head.setStyleSheet("font-weight:600;")
+            lay.addSpacing(4)
+            lay.addWidget(head)
             tb = make_table(heads, stretch=[stretch], keep=[0])
-            tb.setMinimumHeight(150)
-            lay.addWidget(tb, 1)
+            lay.addWidget(tb)                          # as tall as its rows (fit_rows)
+            none = label(empty_text, muted=True)       # nothing yet: one line, not an empty table
+            lay.addWidget(none)
+            self.empty[id(tb)] = none
+            if detail:                                 # the chosen row in full: the cells cut long texts
+                box = _detail_box()
+                lay.addWidget(box)
+                tb.itemSelectionChanged.connect(lambda: detail(tb, box))
             row = QHBoxLayout()
             for text, ic, fn in buttons:
                 b = button(text, ic)
@@ -160,17 +178,21 @@ class RiskPane(QWidget):
 
         self.risks, self.r_row = section("Riskler", ["Risk", "Kategori", "Olasılık / etki", "Seviye", "Önlem",
                                                      "Takip", "Durum"], 0,
-                                         [("Risk ekle", "plus", self.add_risk), ("Güncelle", "edit", self.risk_state)])
+                                         [("Risk ekle", "plus", self.add_risk), ("Güncelle", "edit", self.risk_state)],
+                                         "Bu işte kayıtlı risk yok.", self._risk_detail)
         self.acts, self.a_row = section("Aksiyonlar", ["Aksiyon", "Sorumlu", "Termin", "Durum", "Not"], 0,
                                         [("Aksiyon ekle", "plus", self.add_action),
                                          ("Yapıldı", "check", lambda: self.action("DONE")),
                                          ("Doğrula", "check-square", lambda: self.action("VERIFIED")),
-                                         ("İptal", "x", lambda: self.action("CANCELLED"))])
+                                         ("İptal", "x", lambda: self.action("CANCELLED"))],
+                                        "Aksiyon yok.", self._action_detail)
         self.decs, self.d_row = section("Kararlar", ["Beklenen karar", "Yetkili", "Hedef", "Karar"], 0,
-                                        [("Karar talebi", "message", self.ask), ("Kararı kaydet", "check", self.decide)])
+                                        [("Karar talebi", "message", self.ask), ("Kararı kaydet", "check", self.decide)],
+                                        "Bekleyen ya da verilmiş karar yok.", self._decision_detail)
         self.links, self.l_row = section("Bağımlılıklar", ["İş", "Yön", "Tür", "Gecikme", "Durum"], 0,
                                          [("Bağımlılık ekle", "plus", self.add_link),
-                                          ("Kaldır", "trash", self.remove_link)])
+                                          ("Kaldır", "trash", self.remove_link)], "Bağlı iş yok.")
+        lay.addStretch(1)
         self.data: dict = {}
 
     def reload(self):
@@ -199,12 +221,58 @@ class RiskPane(QWidget):
                 for p in d["before"]] + [[f"#{p['task_id']} {p['title']}", "bunu bekliyor", p["kind_label"],
                                           f"{p['lag']:+d}" if p["lag"] else "—", ""] for p in d["after"]]
         set_rows(self.links, rows, [p["id"] for p in d["before"]] + [p["id"] for p in d["after"]])
+        for tb, items in ((self.risks, d["risks"]), (self.acts, d["actions"]), (self.decs, d["decisions"]),
+                          (self.links, d["before"] + d["after"])):
+            tb.setVisible(bool(items))
+            self.empty[id(tb)].setVisible(not items)
+            fit_rows(tb, 4)
+            if items and not tb.selectedItems():
+                tb.selectRow(0)                        # its detail shows at once
         work, manage = d["can"]["work"], d["can"]["manage"]
         for row, on in ((self.r_row, work), (self.a_row, work), (self.d_row, True), (self.l_row, manage)):
             for i in range(row.count()):
                 w = row.itemAt(i).widget()
                 if w:
                     w.setEnabled(on)
+
+    def _pick(self, tb, items):
+        k = selected_key(tb)
+        return next((x for x in items if x["id"] == k), None)
+
+    @staticmethod
+    def _show(box, lines):
+        box.setVisible(bool(lines))
+        box.setText("<br>".join(lines))
+
+    def _risk_detail(self, tb, box):
+        r = self._pick(tb, self.data.get("risks", []))
+        m = _muted
+        self._show(box, [] if r is None else [
+            (f"<b>{_html(r['title'])}</b> · {_html(tr_(r['category_label']))} · "
+             f"{_html(tr_(r['probability_label']))} / {_html(tr_(r['impact_label']))} · "
+             f"<span style='color:{T.tone(r['tone'])[0]}'><b>{_html(tr_(r['level']))}</b></span>"),
+            m("Önlem") + (_html(r["prevention"]) if r["prevention"] else _html(tr_("önlem yok"))),
+            *([m("B planı") + _html(r["fallback"])] if r.get("fallback") else []),
+            m("Durum") + _html(tr_(r["status_label"])) + (f" · {tr_('takip')} {fmt.day(r['follow_up'])}"
+                                                          if r["follow_up"] else "")])
+
+    def _action_detail(self, tb, box):
+        a = self._pick(tb, self.data.get("actions", []))
+        m = _muted
+        self._show(box, [] if a is None else [
+            f"<b>{_html(a['text'])}</b>",
+            m("Sorumlu") + _html(a["owner"] or "—") + f" · {tr_('termin')} {fmt.day(a['due']) or '—'} · "
+            + _html(tr_(a["status_label"])),
+            *([m("Not") + _html(a["done_note"])] if a["done_note"] else [])])
+
+    def _decision_detail(self, tb, box):
+        x = self._pick(tb, self.data.get("decisions", []))
+        m = _muted
+        self._show(box, [] if x is None else [
+            f"<b>{_html(x['question'])}</b>",
+            m("Yetkili") + _html(x["authority"] or "—") + f" · {tr_('hedef')} {fmt.day(x['target']) or '—'}",
+            m("Karar") + (_html(x["decision"]) if x["decision"] else _html(tr_("bekleniyor")))
+            + (f" — {_html(x['rationale'])}" if x.get("rationale") else "")])
 
     def _users(self):
         return self.card._users

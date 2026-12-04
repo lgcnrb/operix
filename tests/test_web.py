@@ -378,6 +378,9 @@ def test_access_log_and_session_management(web):
         ok = next(r for r in rows if r["action"] == "WRITE" and r["status"] == 200)
         assert "task_start" in ok["detail"] and ok["username"] == "ali"
         assert any(r["status"] == 400 and "task_approve" in r["path"] for r in rows)
+        from datetime import datetime
+        sm = web_log.summary(s, datetime.now() - timedelta(days=1))          # 'Bugün işlem': the writes that went through
+        assert sm["operations"] == 1 and sm["failed_logins"] == 2
 
 
 def test_access_log_retention_and_device_names(tmp_path):

@@ -116,6 +116,8 @@ class PickListsPage(Page):
         self.b_rename.setVisible(can and not similar)
         self.b_toggle.setVisible(can and not similar)
         self.b_merge.setVisible(can and similar)
+        if rows and not self.table.selectedItems():
+            self.table.selectRow(0)                      # the right side shows its tasks at once, never empty
         self._show_tasks()
 
     def _sel(self) -> dict | None:
@@ -130,6 +132,7 @@ class PickListsPage(Page):
         set_rows(self.tasks, [[Cell(f"#{t['id']}", num=t["id"], align="left"), t["title"],
                                tasks.STATUS_LABELS.get(t["status"], t["status"])] for t in rows],
                  [t["id"] for t in rows])
+        self.tasks.empty_text = ("Bu değeri kullanan iş yok" if r else "Soldan bir değer seçin")
         self.b_rename.setEnabled(bool(r) and not r["builtin"])
         self.b_toggle.setEnabled(bool(r))
         self.b_toggle.setText("Aktif yap" if r and not r["active"] else "Pasif yap")

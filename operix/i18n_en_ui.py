@@ -3,7 +3,21 @@
 # SPDX-License-Identifier: MIT
 """English dictionary — user-interface texts (see i18n_en.py for the format)."""
 
-DATA = r"""Kişiler || People
+DATA = r"""Bu işte kayıtlı risk yok. || No risk recorded for this task.
+Bekleyen ya da verilmiş karar yok. || No pending or given decision.
+Bağlı iş yok. || No linked task.
+Bu değeri kullanan iş yok || No task uses this value
+Soldan bir değer seçin || Choose a value on the left
+Kayıtlı sürüm yok. Raporlar sayfasında 'Sürüm kaydet' ile bir raporun bu hâlini saklayın. || No saved version. Keep a report as it is now with 'Save version' on the Reports page.
+çift tıklayınca iş açılır || double-click to open the task
+B planı || Plan B
+isteyen || requested by
+bolluk || float
+hedef || target
+termin || deadline
+bekleniyor || awaited
+web'den kayıt ve dosya || records and files from the web
+Kişiler || People
 Tarihler || Dates
 Sürüm kaydet || Save version
 ort. || avg.
@@ -504,7 +518,6 @@ Başlat ile açın || Turn it on with Start
 Açık oturum || Open sessions
 Bugün istek || Requests today
 {} farklı IP · {} kullanıcı || {} different IPs · {} users
-taşıma, alan, tüketim, iade, sayım || move, area, consume, return, count
 hatalı parola veya izinsiz hesap || wrong password or account without access
 Bağlantı || Connection
 Telefonda bu adresi açın veya QR'ı okutun. Port değişirse sunucu yeniden başlar. || Open this address on the phone or scan the QR. Changing the port restarts the server.
@@ -1297,7 +1310,7 @@ yönetici değişti || manager changed
 şema + korumalar · mühür anahtarı: {} || schema + guards · seal key: {}
 — ayrıntı için zile tıklayın || — click the bell for details
 — yönetici yok — || — no manager —
-⛔ Plan bitiş tarihi {n} gün önce geçti; iş hâlâ bitmedi. || ⛔ The planned end date passed {n} days ago; the task is still not finished.
+⛔ Termin {n} iş günü önce geçti; iş hâlâ bitmedi. || ⛔ The deadline passed {n} work days ago; the task is still not done.
 ⛔ Plan bitiş tarihi {} gün önce geçti; iş hâlâ bitmedi. || ⛔ The planned end date passed {} days ago; the task is still not finished.
 ✓ Geciken iş yok. || ✓ No overdue tasks.
 ✓ Tutarlı: dosya sağlam, korumalar etkin, iş kuralları sağlanıyor, {} iş geçmişi ve {} denetim kaydının mührü doğru. || ✓ Consistent: the file is intact, the guards are active, the task rules hold, the seals of {} task history and {} audit log records are valid.

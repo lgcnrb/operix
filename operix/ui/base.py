@@ -507,3 +507,13 @@ def empty_hint(parent_layout: QVBoxLayout, text: str) -> QLabel:
     lb.setAlignment(Qt.AlignmentFlag.AlignCenter)
     parent_layout.addWidget(lb)
     return lb
+
+
+def fit_rows(table, most: int = 5):
+    """A short table as tall as its rows (up to `most`), no empty space under one row."""
+    rows = max(1, min(most, table.rowCount()))
+    hd = table.horizontalHeader()
+    h = max(hd.height(), hd.sizeHint().height()) + sum(table.rowHeight(r) for r in range(rows)) + 2 * table.frameWidth()
+    if table.horizontalScrollBar().isVisible():
+        h += table.horizontalScrollBar().height()
+    table.setFixedHeight(h + 4)

@@ -37,7 +37,7 @@ Object.assign(L, {
   iApproved: "Onaylayan", iProgress: "İlerleme", none: "yok", days: "{n} gün",
   aEdit: "Düzenle", aStart: "Başlat", aProgress: "İlerleme", aComplete: "Tamamlandı", aApprove: "Onayla",
   aReturn: "Geri gönder", aReopen: "Yeniden aç", aCancel: "İptal et",
-  msgOverdue: "⛔ Plan bitiş tarihi {n} gün önce geçti; iş hâlâ bitmedi.",
+  msgOverdue: "⛔ Termin {n} iş günü önce geçti; iş hâlâ bitmedi.",
   msgWaiting: "✔ Sorumlu işi tamamladı; birim yöneticisinin onayını bekliyor.", msgCancelled: "İptal nedeni: {x}",
   msgToday: "Bugün bitmeli.", msgLeft: "Bitişe {n} gün kaldı.",
   qStart: "İşe başladığınız tarih (bugün veya önce).", qStartDate: "Başlangıç",
@@ -71,6 +71,7 @@ Object.assign(L, {
   noneWaiting: "bekleyen yok", spNow: "ort. {a} · en uzun {m}", spDone: "biten: {n} · ort. {a}", noRecord: "kayıt yok",
   spTip: "Biten bekleme: {n} · ort. {a} · medyan {m} · %85 sınırı {p}", weeksT: "Gelen ve biten iş",
   weeksSub: "Haftalık: açılan işler ve gerçek bitişi olan işler", arrivedW: "Gelen", diffW: "Fark", inProcess: "Süreçte",
+  gPeople: "Kişiler", gDates: "Tarihler", gDurations: "Süreler", gFollow: "Takip",
   verdictB: "Darboğaz: {s} — şu an {n} iş bekliyor, ortalama {a}.", verdictNone: "Şu an hiçbir aşamada bekleyen iş yok.",
   rMachine: "Makine / ekipman", rDelays: "Gecikmeler", rPareto: "Gecikme nedenleri", rQuality: "Veri kalitesi",
   paretoSub: "Geciken iş sayısına göre, en çok görülen önce", rSlips: "Geç başlama ve hedefler", qSlipWhy: "Ne oldu, neden kaydı (zorunlu)", qLateStart: "Plan başlangıcı {d} idi: geç başlamanın nedenini girin.",
@@ -714,11 +715,12 @@ async function taskCard(id) {
   const reload = async () => { try { x = await rd("task", { id }); draw(); if (typeof LIVE === "function") LIVE(); } catch (e) { fail(e); } };
   const run = async (name, data) => { try { await act(name, { id, version: x.version, ...data }); await reload(); } catch (e) { fail(e); await reload(); } };
   const wd = n => n === null || n === undefined ? "—" : fill("wd", { n });
+  let info_ = [];
   function draw() {
     const c = x.can;
     const due = day(x.plan_end) + (x.revisions ? ` (${fill("nRev", { n: x.revisions })})` : "");
     const startKnown = x.actual_start ? day(x.actual_start) : (x.status === "PROPOSED" || x.status === "PLANNED") ? "—" : t("unknownW");
-    const info_ = [["iOwner", x.owner || t("unassigned")], ["iRequester", x.requester || "—"], ["iFirstDue", day(x.first_due)], ["iDue", due],
+    info_ = [["iOwner", x.owner || t("unassigned")], ["iRequester", x.requester || "—"], ["iFirstDue", day(x.first_due)], ["iDue", due],
       ["iPlanStart", day(x.plan_start)], ["iActStart", startKnown], ["iActEnd", day(x.actual_end)],
       ["iLateFirst", x.late_first ? wd(x.late_first) : t("none")], ["iPlanDays", wd(x.plan_days)], ["iActDays", wd(x.actual_days)],
       ["iNext", x.next_action || "—"], ["iFollow", day(x.follow_up)], ["iApproval", x.needs_approval ? t("needed") : t("notNeeded")],
@@ -922,14 +924,22 @@ async function taskCard(id) {
         ok: proposal ? t("aReject") : t("aCancel"), icon: "x", cls: "danger" });
       if (v) await run("task_cancel", { note: v.note }); });
     put(body,
-      h("div", { class: "bar" }, h("div", { class: "col grow" }, h("h3", { text: `#${x.id}  ${x.title}` }),
+      h("div", { class: "bar tc-head" }, h("div", { class: "col grow" }, h("h3", { text: `#${x.id}  ${x.title}` }),
         h("div", { class: "muted small", text: [x.department, x.place, x.machine, x.category ? tr(x.category) : "", `${t("opener")} ${x.created_by} · ${dt(x.created_at)}`].filter(Boolean).join(" · ") })),
         x.priority !== "NORMAL" ? pill(x.priority_label, PRIO_TONE[x.priority]) : null,
         x.overdue && x.status_name !== x.status_label ? pill(x.status_name, "warning") : null, pill(x.status_label, toneOf(x))),
       prog(x.progress, x.overdue ? "danger" : x.status === "DONE" ? "success" : "primary"),
-      h("div", { class: "task-info" }, info_.map(([k, v]) => h("div", {}, h("div", { class: "muted small", text: t(k) }),
-        h("b", { class: (k === "iLateFirst" && x.late_first) || (k === "iFollow" && x.follow_up_late) ? "tone-danger" : "", text: v })))),
-      alert_, tabs, h("div", { class: "tabbody" }, pane), acts.length ? h("div", { class: "bar wrap" }, ...acts) : null);
+      h("div", { class: "tc" }, sidePanel(), h("div", { class: "tc-main" }, alert_, tabs, h("div", { class: "tabbody" }, pane))),
+      acts.length ? h("div", { class: "bar wrap" }, ...acts) : null);
+  }
+  function sidePanel() {                                 // the facts beside the tabs (= desktop): grouped, long texts wrapped
+    const val = Object.fromEntries(info_), long = new Set(["iNext", "iSupport", "iApproved"]);
+    const red = k => (k === "iLateFirst" && x.late_first) || (k === "iFollow" && x.follow_up_late) ? "tone-danger" : "";
+    const groups = [["gPeople", ["iOwner", "iRequester", "iSupport", "iApproved"]], ["gDates", ["iFirstDue", "iDue", "iPlanStart", "iActStart", "iActEnd"]],
+      ["gDurations", ["iPlanDays", "iActDays", "iLateFirst", "iVariance", "iProgress"]], ["gFollow", ["iNext", "iFollow", "iApproval"]]];
+    return h("aside", { class: "tc-side" }, groups.flatMap(([g, keys]) => [h("div", { class: "gh", text: t(g) }),
+      ...keys.map(k => h("div", { class: long.has(k) && val[k] !== "—" ? "kv3" : "kv2" }, h("span", { class: "muted", text: t(k) }),
+        h("b", { class: red(k), text: val[k] })))]));
   }
   draw();
 }

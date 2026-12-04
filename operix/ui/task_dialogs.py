@@ -18,7 +18,7 @@ from .. import fmt
 from ..errors import DomainError
 from ..i18n import t as tr_
 from ..services import departments, picklists, tasks
-from .base import Cell, key_at, make_table, selected_key, set_rows
+from .base import Cell, fit_rows, key_at, make_table, selected_key, set_rows
 from .pick_combo import PickCombo
 from .theme import T
 from .widgets import Badge, button, flow_host, label
@@ -37,15 +37,6 @@ def _detail_box() -> QLabel:
 
 def _html(text) -> str:
     return escape(str(text or "")).replace("\n", "<br>")
-
-
-def _fit_rows(table, most: int = 5):
-    """A short table as tall as its rows (up to `most`), no empty space under one row."""
-    rows = max(1, min(most, table.rowCount()))
-    h = table.horizontalHeader().height() + sum(table.rowHeight(r) for r in range(rows)) + 2 * table.frameWidth()
-    if table.horizontalScrollBar().isVisible():
-        h += table.horizontalScrollBar().height()
-    table.setFixedHeight(h + 4)
 
 
 def _choose(table, keys: list):
@@ -960,8 +951,8 @@ class TaskDialog(QDialog):
         self.holds.setVisible(bool(t["holds"]))
         self.delays.setVisible(bool(t["delays"]))
         self.no_delays.setVisible(not t["delays"])
-        _fit_rows(self.delays)
-        _fit_rows(self.holds, 4)
+        fit_rows(self.delays)
+        fit_rows(self.holds, 4)
         _choose(self.holds, [h["id"] for h in t["holds"] if not h["ended_at"]] or [h["id"] for h in t["holds"]])
         self._show_hold()
         self.tabs.setTabText(2, f"Gecikme ve bekleme ({len(t['delays']) + len(t['holds'])})")

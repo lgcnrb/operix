@@ -3,6 +3,15 @@
 Newest first. "Schema N" means the database is upgraded to version N automatically on the first start, after a backup.
 
 ## 0.1.0 (not released yet)
+- **Easier to read everywhere** (desktop and web): the web task card got the same side panel as the desktop one
+  (tabs first on a phone); in the task card's risk tab an empty list is one line, the tables fit their rows and the
+  chosen risk / action / decision shows in full; the Risks page shows the chosen row in full below its table and
+  the matrix takes only its own width; saved report versions open the newest at once with readable columns;
+  wrapped notes and figure-card notes are never cut (a second line instead); figure cards in a row are equally
+  tall; the Lists page shows the first value's tasks at once; the Units page gives the table the room; the user
+  dialog shows the whole role description; the web overdue message says work days like the desktop.
+- **Fixed:** the web server's *Operations today* counted actions of another product and always showed 0; it now
+  counts the records and files saved from the web.
 - **Task card, easier to read:** the facts stand in a side panel grouped as people, dates, durations and follow-up,
   so the tabs get the full height of the card; the card opens larger on a big screen; an empty delay list is one
   line instead of an empty table, short tables are as tall as their rows, and the chosen hold / suspension shows
