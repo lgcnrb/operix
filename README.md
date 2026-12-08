@@ -1,12 +1,25 @@
 # OPERIX — Digital Operations Management Platform
 
-*All operations, one centre.* Job, task and project tracking for a business: every task is planned, assigned to an
-owner, followed up until it is finished on time and approved — and management sees the state of everything at a
-glance. A Windows desktop app with a built-in web UI for phones, tablets and other computers. The user interface is
-available in **Turkish and English** (Settings → General → Language).
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/lgcnrb/operix)](https://github.com/lgcnrb/operix/releases/latest)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D4)](https://github.com/lgcnrb/operix/releases/latest)
+
+*All operations, one centre.* Job, task, maintenance and project tracking for a business: every task is planned,
+assigned to an owner, followed up until it is finished on time and approved — and management sees the state of
+everything at a glance. A native Windows 11 Fluent desktop app (PyQt6) with a built-in HTTPS web UI for phones,
+tablets and other computers. The user interface is available in **Turkish and English** (Settings → General → Language).
 
 > Released under the **MIT License** — Copyright (c) 2026 Selim Birincioğlu (see [LICENSE](LICENSE)). It covers this
 > project's own code; third-party components keep their own licences (PyQt6: GPL v3).
+
+## Download & Install (Windows)
+
+Grab the latest zero-data build from [GitHub Releases](https://github.com/lgcnrb/operix/releases/latest):
+
+- **`OPERIX-Setup-0.1.0.exe`** — Windows 10/11 installer (x64), Turkish & English wizard.
+- **`OPERIX-Portable-0.1.0.zip`** — portable archive, no installation required.
+
+Both packages ship with **zero data** and guide you to create the initial administrator account on first launch.
 
 ## Highlights
 
@@ -28,6 +41,11 @@ available in **Turkish and English** (Settings → General → Language).
 - **Attachments and notes.** Photos and documents as proof of work, notes on every task.
 - **Web UI.** A built-in HTTPS server (standard library, a local certificate authority installed once per device)
   serves the same pages to phones and browsers on the LAN, with a per-user web permission and an access log.
+- **Windows 11 Fluent UI & scaling.** Follows Windows 11 light/dark mode, accent colour, system font, Accessibility text
+  scale and high-DPI display scaling (`PassThrough`) cleanly, with a compact layout and structured task card.
+- **Password recovery.** Administrator-verified *Forgot password?* recovery and account unlock directly from the sign-in screen.
+- **Risk & action tracking.** Qualitative 5×5 risk matrix, corrective/preventive actions, management decisions, early
+  warnings and critical path across dependent tasks.
 - **Operations.** Single instance, background tasks in the notification area (daily backup + backup copy, reminders,
   daily summary, personal notification emails, weekly Excel report, hourly consistency check).
 

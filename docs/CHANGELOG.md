@@ -2,8 +2,13 @@
 
 Newest first. "Schema N" means the database is upgraded to version N automatically on the first start, after a backup.
 
-## 0.1.0 (not released yet)
+## 0.1.0 (2026-12-08)
 
+- **Windows 11 Fluent UI & DPI scaling:** follows Windows 11 system font, Accessibility text size and fractional high-DPI scaling (`PassThrough`), with a compact layout across desktop and web UI.
+- **Redesigned Task Card & forms:** structured hero header with compact status/priority badges, 4 summary tiles with progress bar, grouped fact panel with dividers and icons, cleaner description view, and unified card-based task/user/unit dialogs.
+- **Password recovery:** administrator-verified *Forgot password?* recovery and lockout unlock directly from the sign-in screen.
+- **Actionable reports & panels:** clickable KPI cards with alert accent borders, clear empty states, and plain-language guidance with quick-jump actions on all 12 reports.
+- **Windows Setup installer (`installer/OPERIX.iss`, `tools/build_release.py`):** Inno Setup 6 installer (`OPERIX-Setup-0.1.0.exe`) and portable archive (`OPERIX-Portable-0.1.0.zip`), verified with `--selftest` and shipped with zero data.
 - Task lists, cards and reminders use the calendar date to identify work due today. If a deadline falls on an upcoming non-working day and there are zero working days left, they show the deadline date.
 - Excel import asks for an owner choice when a name matches multiple accounts. Assignment lists show usernames beside duplicate display names.
 - Excel exports preserve literal text, signed numbers and percentages in mixed indicator columns. Report exports replace the destination file only after writing succeeds.
