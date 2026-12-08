@@ -31,22 +31,23 @@ Who may do what (row level, on top of the role permissions in config.PERMISSIONS
 Every change is written to TaskLog (append-only, sealed) in the same transaction; `version` grows with every change
 and a save made on an older version is refused (two people editing the same task)."""
 import contextvars
+from collections import Counter
 import shutil
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import event, func, or_, select
 from sqlalchemy.orm import Session
 
-from .. import clock, workdays
+from .. import authz, clock, db, fmt, workdays
 from .. import log as applog
 from ..config import FILES_DIR, can
 from ..errors import DomainError
 from ..models import (Department, Notification, Task, TaskComment, TaskDelay, TaskFile, TaskHold, TaskLog,
                       TaskRequest, TaskSupport, User)
-from . import picklists
+from . import delay_reasons, picklists
 
 
 class TaskError(DomainError):
@@ -83,6 +84,7 @@ REQUEST_LABELS = {"DUE": "Termin değişikliği", "TRANSFER": "İş devri", "SUP
 EVIDENCE_RULES = {"none": "Kanıt zorunlu değil", "critical": "Kritik ve İSG işlerinde zorunlu",
                   "all": "Bütün işlerde zorunlu"}
 FIELD_LABELS = {
+    "correction": "Kayıt düzeltmesi",
     "new": "İş oluşturuldu", "title": "Başlık", "description": "Açıklama", "category": "Kategori", "place": "Hat / bölge",
     "department": "Birim", "owner": "Sorumlu", "priority": "Öncelik", "status": "Durum", "progress": "İlerleme",
     "plan_start": "Plan başlangıç", "plan_end": "Termin", "actual_start": "Gerçek başlangıç",
@@ -129,12 +131,16 @@ def _sees_all(u: User) -> bool:
 
 def manages(u: User, t: Task) -> bool:
     """May edit the plan of the task, approve / return / cancel / reopen it."""
+    return _manages_fields(u, t.department_id, t.created_by)
+
+
+def _manages_fields(u: User, department_id: int | None, created_by: str) -> bool:
     if u.role == "ADMIN":
         return True
     if not can(u.role, "task_create"):
         return False
     # a manager without a unit manages every unit (top management and the unit manager are one role)
-    return u.department_id is None or t.department_id == u.department_id or t.created_by == u.username
+    return u.department_id is None or department_id == u.department_id or created_by == u.username
 
 
 def works(u: User, t: Task) -> bool:
@@ -275,6 +281,7 @@ def facts(t: Task, v: "View | date | None" = None) -> dict:
         "overdue_first": bool(active and first and first < on),
         "due_soon": bool(days_left is not None and 0 <= days_left <= v.soon),
         "days_left": days_left,
+        "due_today": active and t.plan_end == on,
         "late_days": late,
         "late_first": late_first,
         "first_var": cal.between(first, t.actual_end) if t.actual_end and first else None,
@@ -385,33 +392,54 @@ def _stamp() -> str:
 
 
 # ---------------------------------------------------------------- reading
+LIST_LIMIT = 2000
+COUNTED_VIEWS = ("open", "mine", "overdue", "due_soon", "hold", "waiting")
+
+
+def _view_filter(view, user, on, soon, calendar):
+    if view == "open":
+        return Task.status.in_(OPEN)
+    if view == "mine":
+        return or_(Task.status.in_(OPEN) & (Task.owner_id == user.id),
+                   (Task.status == PROPOSED) & or_(Task.owner_id == user.id, Task.created_by == user.username))
+    if view == "overdue":
+        return Task.status.in_(ACTIVE) & (Task.plan_end < on)
+    if view == "due_soon":
+        # Include non-working days after the final eligible workday, within the existing list horizon.
+        last = min(calendar.add(on, soon + 1) - timedelta(days=1), on + timedelta(days=soon * 2 + 14))
+        return Task.status.in_(ACTIVE) & Task.plan_end.between(on, last)
+    if view == "waiting":
+        return Task.status.in_((WAITING, PROPOSED))
+    if view == "hold":
+        return Task.status.in_((ON_HOLD, SUSPENDED))
+    if view == "done":
+        return Task.status == DONE
+    if view == "cancelled":
+        return Task.status == CANCELLED
+    return None
+
+
+def view_counts(s: Session, who: dict) -> dict[str, int]:
+    user = actor(s, who)
+    on, soon, calendar = today(), due_soon_days(s), workdays.from_settings(s)
+    counts = [func.count().filter(_view_filter(view, user, on, soon, calendar)) for view in COUNTED_VIEWS]
+    row = s.execute(_visible(select(*counts).select_from(Task), user)).one()
+    return {view: min(count, LIST_LIMIT) for view, count in zip(COUNTED_VIEWS, row)}
+
+
 def list_tasks(s: Session, who: dict, *, view: str = "open", department_id: int | None = None,
                owner_id: int | None = None, priority: str = "", text: str = "", category: str = "", place: str = "",
-               since: date | None = None, until: date | None = None, limit: int = 2000) -> list[dict]:
+               since: date | None = None, until: date | None = None, limit: int = LIST_LIMIT, machine: str = "") -> list[dict]:
     """Tasks the user may see. view: open | overdue | due_soon | waiting (closing or plan approval) | hold | mine |
     done | cancelled | all."""
     u = actor(s, who)
     q = _visible(select(Task), u)
     v = View(s)
-    on = v.on
-    if view in ("open", "overdue", "due_soon"):
-        q = q.where(Task.status.in_(OPEN))
-    elif view == "waiting":
-        q = q.where(Task.status.in_((WAITING, PROPOSED)))
-    elif view == "hold":
-        q = q.where(Task.status.in_((ON_HOLD, SUSPENDED)))
-    elif view == "mine":                          # my open tasks and my proposals
-        q = q.where(or_(Task.owner_id == u.id, Task.created_by == u.username),
-                    or_(Task.status.in_(OPEN) & (Task.owner_id == u.id), Task.status == PROPOSED))
-    elif view == "done":
-        q = q.where(Task.status == DONE)
-    elif view == "cancelled":
-        q = q.where(Task.status == CANCELLED)
-    if view == "overdue":
-        q = q.where(Task.status.in_(ACTIVE), Task.plan_end < on)
-    if view == "due_soon":                       # a generous date window; the work-day test is done in facts()
-        q = q.where(Task.status.in_(ACTIVE), Task.plan_end >= on,
-                    Task.plan_end <= on + timedelta(days=v.soon * 2 + 14))
+    condition = _view_filter(view, u, v.on, v.soon, v.cal)
+    if condition is not None:
+        q = q.where(condition)
+    if machine:
+        q = q.where(Task.machine == machine)
     if department_id:
         q = q.where(Task.department_id == department_id)
     if owner_id:
@@ -428,14 +456,19 @@ def list_tasks(s: Session, who: dict, *, view: str = "open", department_id: int 
         q = q.where(or_(Task.plan_start <= until, Task.plan_start.is_(None)))
     out = []
     t_low = picklists.key(text) if text else ""
-    for t in s.scalars(q.order_by(Task.id.desc())):
-        d = to_dict(t, v)
-        if view == "due_soon" and not d["due_soon"]:
-            continue
-        if t_low and t_low not in picklists.key(f"{t.id} {t.title} {t.description} {t.category} {t.place} "
-                                                f"{t.machine} {d['owner']} {d['department']}"):
-            continue
-        out.append(d)
+    q = q.order_by(Task.id.desc())
+    if t_low:
+        q = q.execution_options(yield_per=256)
+    else:
+        q = q.limit(max(1, limit))
+    for t in s.scalars(q):
+        if t_low:
+            owner = v.users.get(t.owner_id, "")
+            department = v.depts.get(t.department_id, "")
+            if t_low not in picklists.key(f"{t.id} {t.title} {t.description} {t.category} {t.place} "
+                                          f"{t.machine} {owner} {department}"):
+                continue
+        out.append(to_dict(t, v))
         if len(out) >= limit:
             break
     out.sort(key=lambda d: (not d["overdue"], d["status"] in CLOSED, PRIORITY_ORDER.get(d["priority"], 9),
@@ -460,9 +493,11 @@ def get_task(s: Session, who: dict, task_id: int) -> dict:
     d["files"] = [{"id": f.id, "ts": f.ts, "username": f.username, "name": f.name, "size": f.size,
                    "removed": f.removed, "path": str(FILES_DIR / f.stored)}
                   for f in s.scalars(select(TaskFile).where(TaskFile.task_id == t.id).order_by(TaskFile.id.desc()))]
+    reason_catalog = delay_reasons.catalog(s)
+    d["delay_reasons"] = {code: row["label"] for code, row in reason_catalog.items() if row["active"]}
     d["delays"] = [{"id": x.id, "ts": x.ts, "username": x.username, "reason": x.reason, "stage": x.stage,
                     "stage_label": DELAY_STAGES.get(x.stage, x.stage),
-                    "reason_label": DELAY_REASONS.get(x.reason, x.reason), "note": x.note,
+                    "reason_label": reason_catalog.get(x.reason, {}).get("label", x.reason), "note": x.note,
                     "source_kind": x.source_kind, "source_kind_label": SOURCE_KINDS.get(x.source_kind, ""),
                     "source": x.source, "impact": x.impact, "action": x.action,
                     "action_owner": v.users.get(x.action_owner_id, ""), "revised_due": x.revised_due,
@@ -513,7 +548,7 @@ def actions(u: User, t: Task) -> dict:
     st = t.status
     approver = m and can(u.role, "task_approve")
     proposer = st == PROPOSED and t.created_by == u.username
-    return {"edit": (m and st in (PROPOSED, *OPEN)) or proposer,
+    return {"edit": u.role == "ADMIN" or (m and st in (PROPOSED, *OPEN)) or proposer,
             "approve_plan": approver and st == PROPOSED,
             "start": d and st == PLANNED,
             "progress": d and st in (PLANNED, IN_PROGRESS),
@@ -589,7 +624,8 @@ def create_task(s: Session, who: dict, *, title: str, description: str = "", cat
                 department_id: int | None = None, owner_id: int | None = None, priority: str = "NORMAL",
                 plan_start: date | None = None, plan_end: date | None = None, place: str = "",
                 import_ref: str = "", notify_owner: bool = True, machine: str = "", requester_id: int | None = None,
-                needs_approval: bool = True, next_action: str = "", follow_up: date | None = None) -> int:
+                needs_approval: bool = True, next_action: str = "", follow_up: date | None = None,
+                proposed: bool = False, engineer_form: bool = False) -> int:
     """A manager opens and assigns a task (PLANNED, first deadline fixed). A staff member proposes their own task
     (PROPOSED): it waits for the manager's plan approval and always needs closing approval."""
     u = actor(s, who)
@@ -601,21 +637,28 @@ def create_task(s: Session, who: dict, *, title: str, description: str = "", cat
         raise TaskError("Termin girilmeli (gecikme buna göre hesaplanır)")
     if not manager:                                       # a proposal: for oneself, in one's own unit
         owner_id, department_id, needs_approval = u.id, u.department_id, True
+    from . import engineer_areas
+    engineer_form = engineer_form or authz.actor() is not None
+    if engineer_form or (owner_id and engineer_areas.available(s, owner_id)):
+        department_id = engineer_areas.check(s, owner_id, place, machine)
+        if u.role == "DEPT_MANAGER" and u.department_id is not None and department_id != u.department_id:
+            raise TaskError("Yalnız kendi biriminize iş açabilirsiniz")
     dept = _check_dept(s, u, department_id) if manager else department_id
+    proposed = proposed or not manager
     t = Task(title=_clean_title(title), description=(description or "").strip()[:TEXT_MAX],
              category=picklists.canonical(s, picklists.CATEGORY, category) if category else "",
              place=picklists.canonical(s, picklists.PLACE, place, dept) if place else "",
              machine=picklists.canonical(s, picklists.MACHINE, machine) if machine else "",
              import_ref=import_ref[:160], department_id=dept, owner_id=_check_owner(s, owner_id),
              requester_id=_check_user(s, requester_id, "Talep eden") or u.id,
-             priority=_check_priority(priority), status=PLANNED if manager else PROPOSED,
-             plan_start=plan_start, plan_end=plan_end, first_due=plan_end if manager else None,
+             priority=_check_priority(priority), status=PROPOSED if proposed else PLANNED,
+             plan_start=plan_start, plan_end=plan_end, first_due=None if proposed else plan_end,
              needs_approval=bool(needs_approval), next_action=_text(next_action, 200), follow_up=follow_up,
              created_by=u.username, created_at=clock.now(), updated_at=clock.now())
     s.add(t)
     s.flush()
     _log_change(s, t, u, "new", "", t.title)
-    if not manager:
+    if proposed:
         for m in _managers_of(s, t):
             if m != u.id:
                 notify(s, m, t, "PLAN", f"#{t.id} {t.title} · {u.full_name or u.username} önerdi · termin "
@@ -652,7 +695,7 @@ EDITABLE = ("title", "description", "category", "place", "department_id", "owner
 
 
 def update_task(s: Session, who: dict, task_id: int, *, reason: str = "", version: int | None = None,
-                **fields) -> list[str]:
+                engineer_form: bool = False, **fields) -> list[str]:
     """Changes the plan of an open task; every changed field goes to the history. Returns the changed field labels.
     The deadline of an assigned task changes only with a reason (the first deadline stays as it was)."""
     u = actor(s, who)
@@ -660,13 +703,27 @@ def update_task(s: Session, who: dict, task_id: int, *, reason: str = "", versio
     proposer = t.status == PROPOSED and t.created_by == u.username
     if not (manages(u, t) or proposer):
         raise TaskError("Bu işin planını değiştirme yetkiniz yok")
-    if t.status not in (PROPOSED, *OPEN):
+    correction = t.status in CLOSED and u.role == "ADMIN"
+    if t.status in CLOSED and not correction:
         raise TaskError("Kapanmış iş değiştirilemez; önce yeniden açılmalı")
+    if correction and len(reason.strip()) < 3:
+        raise TaskError("Kayıt düzeltmesinin nedenini yazın")
     if not manages(u, t):                              # a proposer edits the plan, not who does it or where
         fields = {k: v for k, v in fields.items() if k not in ("owner_id", "department_id", "needs_approval")}
     unknown = set(fields) - set(EDITABLE)
     if unknown:
         raise TaskError("Değiştirilemeyen alan: " + ", ".join(sorted(unknown)))
+    owner = fields.get("owner_id", t.owner_id)
+    place, machine = fields.get("place", t.place), fields.get("machine", t.machine)
+    engineer_form = engineer_form or authz.actor() is not None
+    if (owner, place, machine) != (t.owner_id, t.place, t.machine):
+        from . import engineer_areas
+        if engineer_form or (owner and engineer_areas.available(s, owner)):
+            fields["department_id"] = engineer_areas.check(s, owner, place, machine)
+            if u.role == "DEPT_MANAGER" and u.department_id is not None and fields["department_id"] != u.department_id:
+                raise TaskError("Yalnız kendi biriminize iş açabilirsiniz")
+    elif engineer_form:
+        fields.pop("department_id", None)
     new = {}
     if "title" in fields:
         new["title"] = _clean_title(fields["title"])
@@ -705,43 +762,48 @@ def update_task(s: Session, who: dict, task_id: int, *, reason: str = "", versio
         raise TaskError("Termin değişikliğinin nedenini yazın (ilk termin geçmişte kalır)")
     users, depts = _names(s)
     changed = []
-    for k, v in new.items():
-        old = getattr(t, k)
-        if old == v:
-            continue
-        field = {"department_id": "department", "owner_id": "owner"}.get(k, k)
-        shown_old, shown_new = old, v
-        if k == "owner_id":
-            shown_old, shown_new = users.get(old, ""), users.get(v, "")
-        elif k == "department_id":
-            shown_old, shown_new = depts.get(old, ""), depts.get(v, "")
-        elif k == "priority":
-            shown_old, shown_new = PRIORITY_LABELS.get(old, old), PRIORITY_LABELS.get(v, v)
-        elif k == "description":
-            shown_old, shown_new = "", "güncellendi"
-        elif k == "requester_id":
-            field, shown_old, shown_new = "requester", users.get(old, ""), users.get(v, "")
-        elif k == "needs_approval":
-            shown_old, shown_new = ("gerekli" if old else "gerekmez"), ("gerekli" if v else "gerekmez")
-        setattr(t, k, v)
-        _log_change(s, t, u, field, shown_old, shown_new)
-        changed.append(FIELD_LABELS.get(field, field))
-        if k == "plan_end" and t.first_due is not None:
-            add_comment(s, who, task_id, f"Termin değişti: {_txt(old)} → {_txt(v)}. Neden: {reason.strip()}")
-        if k == "owner_id" and v and v != u.id:
-            notify(s, v, t, "ASSIGNED", _assigned_text(t, u), f"assigned|{t.id}|{_stamp()}")
-        if k == "owner_id" and old and old != u.id:
-            notify(s, old, t, "UNASSIGNED", f"#{t.id} {t.title} · yeni sorumlu: {shown_new or '—'}",
-                   f"unassigned|{t.id}|{_stamp()}")
-        if k == "owner_id" and v:                        # the new owner does the work: no longer a support person
-            x = s.scalar(select(TaskSupport).where(TaskSupport.task_id == t.id, TaskSupport.user_id == v))
-            if x is not None:
-                s.delete(x)
-        if k == "plan_end" and t.first_due is not None and t.owner_id and t.owner_id != u.id:
-            notify(s, t.owner_id, t, "DUE_CHANGED", f"#{t.id} {t.title} · {_txt(old)} → {_txt(v)}",
-                   f"duechg|{t.id}|{_stamp()}")
-    if changed:
-        t.updated_at = clock.now()
+    with db.admin_correction(t.id) if correction else nullcontext():
+        for k, v in new.items():
+            old = getattr(t, k)
+            if old == v:
+                continue
+            field = {"department_id": "department", "owner_id": "owner"}.get(k, k)
+            shown_old, shown_new = old, v
+            if k == "owner_id":
+                shown_old, shown_new = users.get(old, ""), users.get(v, "")
+            elif k == "department_id":
+                shown_old, shown_new = depts.get(old, ""), depts.get(v, "")
+            elif k == "priority":
+                shown_old, shown_new = PRIORITY_LABELS.get(old, old), PRIORITY_LABELS.get(v, v)
+            elif k == "description":
+                shown_old, shown_new = old or "", v or ""
+            elif k == "requester_id":
+                field, shown_old, shown_new = "requester", users.get(old, ""), users.get(v, "")
+            elif k == "needs_approval":
+                shown_old, shown_new = ("gerekli" if old else "gerekmez"), ("gerekli" if v else "gerekmez")
+            setattr(t, k, v)
+            _log_change(s, t, u, field, shown_old, shown_new)
+            changed.append(FIELD_LABELS.get(field, field))
+            if k == "plan_end" and t.first_due is not None and not correction:
+                add_comment(s, who, task_id, f"Termin değişti: {_txt(old)} → {_txt(v)}. Neden: {reason.strip()}")
+            if k == "owner_id" and v and v != u.id:
+                notify(s, v, t, "ASSIGNED", _assigned_text(t, u), f"assigned|{t.id}|{_stamp()}")
+            if k == "owner_id" and old and old != u.id:
+                notify(s, old, t, "UNASSIGNED", f"#{t.id} {t.title} · yeni sorumlu: {shown_new or '—'}",
+                       f"unassigned|{t.id}|{_stamp()}")
+            if k == "owner_id" and v:                        # the new owner does the work: no longer a support person
+                x = s.scalar(select(TaskSupport).where(TaskSupport.task_id == t.id, TaskSupport.user_id == v))
+                if x is not None:
+                    s.delete(x)
+            if k == "plan_end" and t.first_due is not None and t.owner_id and t.owner_id != u.id:
+                notify(s, t.owner_id, t, "DUE_CHANGED", f"#{t.id} {t.title} · {_txt(old)} → {_txt(v)}",
+                       f"duechg|{t.id}|{_stamp()}")
+        if changed:
+            if correction:
+                _log_change(s, t, u, "correction", "", reason.strip())
+            t.updated_at = clock.now()
+        if correction:
+            s.flush()
     return changed
 
 
@@ -863,7 +925,7 @@ def update_follow_up(s: Session, who: dict, task_id: int, next_action: str, foll
 
 def complete_task(s: Session, who: dict, task_id: int, on: date | None = None, note: str = "", *, result: str = "",
                   solution: str = "", delay: dict | None = None, version: int | None = None,
-                  unknown_start: bool = False, notify_owner: bool = True) -> str:
+                  unknown_start: bool = False, notify_owner: bool = True, request_approval: bool = False) -> str:
     """Reports the task done on `on` (default today) with its result (required). Finishing after the first deadline
     needs a delay reason: an existing delay record, or `delay` given here. Returns the new status: DONE when the task
     needs no approval or the person may approve it, WAITING_APPROVAL otherwise (the unit manager is notified)."""
@@ -900,7 +962,7 @@ def complete_task(s: Session, who: dict, task_id: int, on: date | None = None, n
     t.progress = 100
     t.result, t.solution = result[:TEXT_MAX], solution
     self_approve = manages(u, t) and can(u.role, "task_approve")
-    if self_approve or not t.needs_approval:
+    if not request_approval and (self_approve or not t.needs_approval):
         t.status, t.approved_by, t.approved_at = DONE, u.username, clock.now()
     else:
         t.status = WAITING
@@ -1181,7 +1243,8 @@ def add_delay(s: Session, who: dict, task_id: int, reason: str, note: str, actio
         raise TaskError("Gecikme kaydını yalnız işin sorumlusu girer")
     if t.status not in ACTIVE:
         raise TaskError("Bu durumdaki iş için gecikme kaydı girilemez")
-    if reason not in DELAY_REASONS:
+    reason_label = delay_reasons.labels(s, active_only=True).get(reason)
+    if reason_label is None:
         raise TaskError("Gecikme nedenini listeden seçin")
     note = (note or "").strip()
     if len(note) < 3:
@@ -1206,12 +1269,12 @@ def add_delay(s: Session, who: dict, task_id: int, reason: str, note: str, actio
                   resolved_at=clock.now() if stage in ("START", "TARGET") else None)
     s.add(x)
     s.flush()
-    _log_change(s, t, u, "delay", "", f"{DELAY_STAGES[stage]} · {reason} {DELAY_REASONS[reason]}")
+    _log_change(s, t, u, "delay", "", f"{DELAY_STAGES[stage]} · {reason} {reason_label}")
     if stage == "DUE":
         _set_follow_up(s, t, u, action, follow_up)
     _seen(s, u.id, t.id, "NO_REASON")
     if revised_due and revised_due != t.plan_end:
-        why = f"{reason} {DELAY_REASONS[reason]}: {note}"
+        why = f"{reason} {reason_label}: {note}"
         if manages(u, t):
             update_task(s, who, task_id, reason=why, plan_end=revised_due)
         else:
@@ -1290,7 +1353,7 @@ def decide_request(s: Session, who: dict, request_id: int, approve: bool, note: 
         if r.kind == "DUE":
             update_task(s, who, t.id, reason=f"Talep ({r.username}): {r.reason}", plan_end=date.fromisoformat(r.value))
         elif r.kind == "TRANSFER":
-            update_task(s, who, t.id, owner_id=int(r.value))
+            update_task(s, who, t.id, owner_id=int(r.value), engineer_form=True)
         elif r.kind == "SUPPORT":
             add_supporter(s, who, t.id, int(r.value))
         elif r.kind == "PRIORITY":
@@ -1320,7 +1383,7 @@ def to_decide(s: Session, who: dict) -> list[dict]:
     u = actor(s, who)
     if not can(u.role, "task_approve"):
         return []
-    return [r for r in list_tasks(s, who, view="waiting") if manages(u, s.get(Task, r["id"]))]
+    return [r for r in list_tasks(s, who, view="waiting") if _manages_fields(u, r["department_id"], r["created_by"])]
 
 
 def open_requests(s: Session, who: dict) -> list[dict]:
@@ -1509,6 +1572,7 @@ def trend(s: Session, who: dict, weeks: int = 12, rows: list[dict] | None = None
     created, finished, late = [0] * weeks, [0] * weeks, [0] * weeks
     if rows is None:
         rows = list_tasks(s, who, view="all", limit=10 ** 9)
+    week_ends = [lb + timedelta(days=6) for lb in labels]
     open_at = [0] * weeks
     for r in rows:
         if r["status"] == PROPOSED:
@@ -1522,8 +1586,7 @@ def trend(s: Session, who: dict, weeks: int = 12, rows: list[dict] | None = None
             finished[i] += 1
             late[i] += 1 if r["on_time"] is False else 0
         closed_on = e or (r["updated_at"].date() if r["status"] == CANCELLED and r["updated_at"] else None)
-        for i, lb in enumerate(labels):
-            week_end = lb + timedelta(days=6)
+        for i, week_end in enumerate(week_ends):
             if c and c <= week_end and (closed_on is None or closed_on > week_end):
                 open_at[i] += 1
     return {"labels": labels, "created": created, "finished": finished, "late": late, "open": open_at}
@@ -1597,8 +1660,7 @@ def reminders(s: Session, on: date | None = None) -> int:
                     n += notify(s, uid, t, "ESCALATE", f"#{t.id} {t.title} · {f['late_days']} iş günü gecikmede — "
                                                        f"yönetim aksiyonu", f"esctop|{t.id}|{t.plan_end}")
         elif f["due_soon"]:
-            left = f["days_left"]
-            text = f"#{t.id} {t.title} · " + ("bugün bitmeli" if left == 0 else f"{left} iş günü kaldı")
+            text = f"#{t.id} {t.title} · " + fmt.due_text(t.plan_end, f["days_left"], f["due_today"])
             n += notify(s, t.owner_id, t, "DUE_SOON", text, f"due|{t.id}|{t.plan_end}")
         if f["follow_up_late"]:
             d = s.scalar(select(TaskDelay).where(TaskDelay.task_id == t.id, TaskDelay.resolved_at.is_(None)))
@@ -1709,7 +1771,8 @@ def my_panel(s: Session, who: dict) -> dict:
               "follow_up_late": sum(r["follow_up_late"] for r in open_rows),
               "approve": len(approve) + len(requests), "assigned": len(assigned),
               "unseen": sum(r["seen"] is False for r in assigned),
-              "assigned_late": sum(r["overdue"] for r in assigned)}
+              "assigned_late": sum(r["overdue"] for r in assigned),
+              "unread": unread_count(s, who) if len(unread) == 30 else len(unread)}
     return {"notices": [{"id": n.id, "task_id": n.task_id, "ts": n.ts, "kind": n.kind,
                          "title": NOTIFY_LABELS.get(n.kind, n.kind), "text": n.text, "read": False} for n in unread],
             "mine": mine, "approve": approve, "requests": requests, "assigned": assigned, "counts": counts,
@@ -1736,7 +1799,14 @@ def assignable_users(s: Session, who: dict, department_id: int | None = None) ->
     users = list(s.scalars(select(User).where(User.active.is_(True)).order_by(User.full_name, User.username)))
     users.sort(key=lambda x: (department_id is not None and x.department_id != department_id,
                               (x.full_name or x.username).lower()))
-    return [{"id": x.id, "name": x.full_name or x.username, "department_id": x.department_id} for x in users]
+    counts = Counter((u.full_name or u.username).casefold() for u in users)
+    choices = []
+    for user in users:
+        name = user.full_name or user.username
+        if counts[name.casefold()] > 1:
+            name = f"{name} ({user.username})"
+        choices.append({"id": user.id, "name": name, "department_id": user.department_id, "role": user.role})
+    return choices
 
 
 def integrity(s: Session) -> list[str]:

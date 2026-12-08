@@ -26,7 +26,8 @@ def _refuse_if_others(s: Session, own_session: int | None):
                            "kapatılabilir).")
 
 
-def restore(engine, username: str, password: str, path: str | Path, own_session: int | None = None) -> Path:
+def restore(engine, username: str, password: str, path: str | Path, own_session: int | None = None,
+            *, allowed_missing=frozenset()) -> Path:
     """Restores a backup; returns the safety backup of the state before it."""
     with session_scope(engine) as s:
         user = auth.confirm_admin(s, username, password)
@@ -40,7 +41,7 @@ def restore(engine, username: str, password: str, path: str | Path, own_session:
         with session_scope(engine) as s:
             _refuse_if_others(s, own_session)
             auth.audit(s, user["username"], "RESTORE", text)
-        safety = restore_database(engine, path)
+        safety = restore_database(engine, path, allowed_missing=allowed_missing)
         with session_scope(engine) as s:                     # also in the database that is used from now on
             auth.audit(s, user["username"], "RESTORE", text)
     return safety

@@ -92,10 +92,12 @@ class WebServer:
     after every successful write so the desktop can refresh. Sessions carry who / IP / device for the Web server page;
     every request (except page files) goes to the access log, written in batches by a background thread."""
 
-    def __init__(self, engine, data_dir: Path, port: int = DEFAULT_PORT, on_change=None, host: str = "0.0.0.0"):
+    def __init__(self, engine, data_dir: Path, port: int = DEFAULT_PORT, on_change=None, host: str = "0.0.0.0", alias: str = ""):
         self.engine, self.data_dir, self.port, self.host = engine, Path(data_dir), int(port), host
         from ..services import changes
         self.watch = changes.Watcher(engine)        # data version for the browsers' live refresh (GET /api/version)
+        from .tls import local_alias
+        self.alias = local_alias(alias)
         self.on_change = on_change
         self.sessions: dict[str, dict] = {}
         self.kicked: dict[str, str] = {}             # token → why it was ended (signed in on another platform)
@@ -117,7 +119,7 @@ class WebServer:
     # ---- life cycle ----
     def start(self):
         from . import tls
-        cert, key, self.fingerprint = tls.ensure(self.data_dir / "web")
+        cert, key, self.fingerprint = tls.ensure(self.data_dir / "web", self.alias)
         self.cert_until = tls.valid_until(self.data_dir / "web")
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.minimum_version = ssl.TLSVersion.TLSv1_2
@@ -132,6 +134,8 @@ class WebServer:
         main = tls.lan_address()
         first = [main] if main in lan else lan              # unknown: every address, as before
         self.urls = [f"https://{ip}:{self.port}" for ip in first] + [f"https://{host}:{self.port}"]
+        if self.alias:
+            self.urls.insert(0, f"https://{self.alias}:{self.port}")
         self.other_urls = [f"https://{ip}:{self.port}" for ip in lan if ip not in first]
         self.started_at, self.requests = datetime.now(), 0
         self._stop.clear()

@@ -232,6 +232,19 @@ def _pem(kind: str, der: bytes) -> str:
 
 
 # ---------------------------------------------------------------- this computer
+def local_alias(value: str) -> str:
+    """Allow only names in the reserved private DNS namespaces."""
+    import re
+    name = value.strip().lower().removesuffix(".")
+    if not name:
+        return ""
+    labels = name.split(".")
+    if (len(name) > 253 or not name.endswith((".internal", ".home.arpa"))
+            or not all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in labels)):
+        raise ValueError("Yerel ad .internal veya .home.arpa ile bitmeli (ör. operix.internal).")
+    return name
+
+
 def local_names() -> tuple[str, list[str], list[str]]:
     """(host name, DNS names, IPv4 addresses) of this computer for subjectAltName and the address shown to users."""
     host = socket.gethostname()
@@ -302,12 +315,14 @@ def ensure_ca(folder: Path, host: str, dns: list[str]) -> tuple[dict, str, str]:
     return _read_key(ca_keyf.read_text(encoding="ascii")), have["cn"], have["sha256"]
 
 
-def ensure(folder: Path) -> tuple[Path, Path, str]:
+def ensure(folder: Path, alias: str = "") -> tuple[Path, Path, str]:
     """cert.pem (server certificate + CA) + key.pem in `folder` for this computer's current names; the server
     certificate is regenerated when names change, it nears expiry or the CA changed. Returns (cert, key, SHA-256)."""
     folder.mkdir(parents=True, exist_ok=True)
     cert, keyf, meta = folder / "cert.pem", folder / "key.pem", folder / "cert.json"
     host, dns, ips = local_names()
+    if alias := local_alias(alias):
+        dns = sorted({*dns, alias})
     ca_key, ca_cn, ca_sha = ensure_ca(folder, host, dns)
     want = {"dns": dns, "ips": ips}
     have = _load_json(meta)

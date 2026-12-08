@@ -59,10 +59,8 @@ HELP: dict[str, tuple[str, list[tuple[str, str]]]] = {
         ("Görünümler", ("Üstteki sekmeler: Açık, Bana atanan, Geciken, Yaklaşan, Beklemede, Onay bekleyen (kapanış ve "
           "plan onayı), Tamamlanan, İptal, Tümü. Birim, hat, sorumlu, öncelik ve kategori ile daraltabilir, arama "
           "kutusuna iş no, makine veya kelime yazabilirsiniz.")),
-        ("Yeni iş", ("Yönetici: 'Yeni iş' — tanım, birim, sorumlu, öncelik (düşük / normal / yüksek / kritik), hat, "
-          "makine, kategori, plan başlangıcı ve termin; 'Tamamlanınca onayıma gelsin' kutusuyla kapanış onayını seçer. "
-          "İş hemen planlanır, sorumluya bildirim gider. Personel: 'İş öner' — plan ve kapanış birim yöneticisinin "
-          "onayına gider.")),
+        ("Yeni iş", ("Yönetici sorumlu ekip liderini seçer. Birimi otomatik gelir. Hat ve makine seçenekleri ekip liderinin "
+         "atamalarına göre gösterilir. Ekip liderinin önerdiği iş yöneticinin plan onayına gider.")),
         ("İşi kim yürütür", ("İşi yalnız sorumlusu başlatır, günceller, bekletir, gecikme bildirir, talep açar ve "
           "tamamlar. Yönetici planlar, atar, askıya alır, karar verir, onaylar, geri gönderir, iptal eder ve yeniden "
           "açar.")),
@@ -140,7 +138,7 @@ HELP: dict[str, tuple[str, list[tuple[str, str]]]] = {
           "Yönetim panelini, raporları ve denetim kaydını görür. Personel yalnız kendine atanan işleri görür ve günceller.")),
         ("Birim ve e-posta", ("Kullanıcının birimi hangi işleri göreceğini belirler; e-posta adresine iş "
           "bildirimleri gider.")),
-        ("Silme", "İş kayıtlarında geçen kullanıcı silinmez, pasife alınır."),
+        ("Hesaplar ve sorumluluklar", "Ayrılan kullanıcının hesabını pasife alın. Ekip liderinin hat ve makinelerini Ekip lideri sorumlulukları bölümünde atayın."),
     ]),
     "SettingsPage": ("Ayarlar", [
         ("Bölümler", ("Görünüm ve dil, iş kuralları (çalışma günleri, tatiller, yaklaşan iş ve gecikme uyarıları), "
@@ -175,19 +173,19 @@ def app_base():
 # ---------------------------------------------------------------- the user guide (one HTML page)
 # Quick start per role: (role, what the role is for, the first steps)
 ROLES_GUIDE = [
-    ("Personel", "İşi yapan kişi.", [
+    ("Ekip Lideri", "İşi yapan kişi.", [
         "Panelim'i açın: 'Yapmanız gerekenler' size bugün ne yapacağınızı söyler.",
         "Yeni işinizi açıp okuyun; başladığınızda 'Başlat' deyin.",
         "İş ilerledikçe 'Güncelle' ile yüzdeyi, sıradaki adımı ve takip tarihini girin.",
         "Parça, servis ya da başka birim bekliyorsanız 'Beklet' deyin; termin değişmeli ise 'Talep' açın.",
         "Bitince 'Tamamlandı' deyin: gerçek bitiş tarihi ve ne yaptığınızı yazın."]),
-    ("Birim yöneticisi", "İşi planlayan, atayan ve onaylayan kişi.", [
+    ("Müdür", "İşi planlayan, atayan ve onaylayan kişi.", [
         "Panelim'de 'Yapmanız gerekenler' ve 'Kararımı bekleyenler'e bakın: onaylar ve talepler.",
         "'Yeni iş' ile işi açın: sorumlu, öncelik, plan başlangıcı ve termin; kapanış onayınıza gelsin mi seçin.",
         "'Atadığım işler'de sorumlunun işi görüp görmediğini izleyin.",
         "Tamamlanan işi kontrol edin: onaylayın ya da nedenini yazarak geri gönderin.",
         "Haftada bir Yönetim paneli ve Raporlar'a bakın: gecikmeler, nedenleri, iş yükü."]),
-    ("Sistem yöneticisi", "Programı kuran ve ayakta tutan kişi.", [
+    ("Yönetici (Admin)", "Programı kuran ve ayakta tutan kişi.", [
         "Birimler: birimleri açın ve her birime bir birim yöneticisi seçin.",
         "Kullanıcılar: yöneticileri ve personeli ekleyin, birimini ve rolünü seçin.",
         "Listeler: kategoriler, hatlar / bölgeler ve makineler.",

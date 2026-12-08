@@ -7,7 +7,7 @@ filters and Excel export. Refreshes itself every few seconds while it is on scre
 from datetime import datetime, timedelta
 
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QMessageBox, QSpinBox, QTabWidget,
+from PyQt6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QSpinBox, QTabWidget,
                              QVBoxLayout, QWidget)
 
 from ...config import ROLES
@@ -60,6 +60,20 @@ class WebAdminPage(Page):
         pr.addWidget(b)
         pr.addStretch(1)
         box.addLayout(pr)
+        alias_row = flow_host(8)
+        alias_layout = alias_row.layout()
+        alias_layout.addWidget(label("Yerel yayın adı", muted=True))
+        self.alias = QLineEdit()
+        self.alias.setMaxLength(253)
+        self.alias.setPlaceholderText("örn. operix.internal")
+        self.alias.setMinimumWidth(190)
+        alias_layout.addWidget(self.alias)
+        apply_alias = button("Yerel adı uygula")
+        apply_alias.clicked.connect(self.apply_alias)
+        alias_layout.addWidget(apply_alias)
+        box.addWidget(alias_row)
+        box.addWidget(label("Yerel DNS kaydı bu bilgisayara yönlendirilmelidir. Ad değişirse cihazlarda sertifikayı yeniden yüklemek gerekebilir.",
+                            muted=True, wrap=True))
         cr = QHBoxLayout()                                   # the local CA: trusted once per device, no warning
         self.trust_btn = button("Bu bilgisayara güven", "shield",
                                 tip="Yerel sertifikayı bu Windows kullanıcısının güvenilen kök sertifikalarına ekler: "
@@ -148,6 +162,8 @@ class WebAdminPage(Page):
     def refresh(self, *_):
         super().refresh()
         self.port.setValue(web_control.WebControl.port())
+        if not self.alias.isModified():
+            self.alias.setText(web_control.WebControl.alias())
         self._fill_users()
         self.tick()
 
@@ -273,6 +289,21 @@ class WebAdminPage(Page):
             return
         ctl.configure(ctl.enabled(), self.port.value())
         self._audit(f"port {self.port.value()}")
+        if ctl.error:
+            self.ctx.fail(ctl.error)
+        self.tick()
+
+    def apply_alias(self):
+        ctl = self._ctl()
+        if ctl is None:
+            return
+        try:
+            ctl.configure(ctl.enabled(), ctl.port(), self.alias.text())
+        except ValueError as error:
+            return self.ctx.fail(str(error))
+        self.alias.setText(ctl.alias())
+        self.alias.setModified(False)
+        self._audit("yerel yayın adı güncellendi")
         if ctl.error:
             self.ctx.fail(ctl.error)
         self.tick()

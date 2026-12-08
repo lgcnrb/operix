@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from ..config import PERMISSION_LABELS, PERMISSIONS, ROLE_INFO, ROLES, can
-from . import auth, departments, picklists, tasks
+from . import auth, delay_reasons, departments, picklists, tasks
 
 REG: dict[str, tuple] = {}          # name → (function, "r" | "w", permission | None)
 EXPORT_NAMES = ("access_log", "tasks", "report")
@@ -199,7 +199,7 @@ def report(s, user, p):
 # ================================================================ tasks
 ROW_KEYS = ("id", "title", "category", "place", "department_id", "department", "owner_id", "owner", "priority",
             "priority_label", "status", "status_label", "tone", "progress", "plan_start", "plan_end", "actual_start",
-            "actual_end", "overdue", "due_soon", "days_left", "late_days", "plan_days", "actual_days",
+            "actual_end", "overdue", "due_soon", "due_today", "days_left", "late_days", "plan_days", "actual_days",
             "variance_days", "updated_at", "machine", "first_due", "late_first", "on_time", "delay_missing",
             "follow_up", "follow_up_late", "next_action", "status_name", "created_at")
 
@@ -218,8 +218,7 @@ def task_list(s, user, p):
                             category=p.get("category", ""), place=p.get("place", ""), text=p.get("q", ""))
     if p.get("priority") == "HIGH+":
         rows = [r for r in rows if r["priority"] in ("HIGH", "CRITICAL")]
-    counts = {v: len(tasks.list_tasks(s, user, view=v)) for v in ("open", "mine", "overdue", "due_soon", "hold",
-                                                                    "waiting")}
+    counts = tasks.view_counts(s, user)
     return {"rows": [_row(r) for r in rows], "counts": counts}
 
 
@@ -232,14 +231,16 @@ def task_options(s, user, p):
         own = [d for d in depts if d[0] == me.department_id]
     else:
         own = depts
-    return {"departments": [{"id": i, "name": n} for i, n in depts],
+    from . import engineer_areas
+    return {"areas": engineer_areas.task_areas(s, me.id if me.role == "STAFF" else None),
+            "departments": [{"id": i, "name": n} for i, n in depts],
             "form_departments": [{"id": i, "name": n} for i, n in (depts if me.role == "ADMIN" else own)],
             "users": tasks.assignable_users(s, user), "categories": picklists.values(s, picklists.CATEGORY),
             "places": picklists.values(s, picklists.PLACE),
             "place_links": picklists.place_links(s),           # unit → its departments ([] = shared by all)
             "machines": picklists.values(s, picklists.MACHINE),
             "priorities": [{"key": k, "label": v} for k, v in tasks.PRIORITY_LABELS.items()],
-            "reasons": [{"key": k, "label": v} for k, v in tasks.DELAY_REASONS.items()],
+            "reasons": [{"key": k, "label": v} for k, v in delay_reasons.labels(s, active_only=True).items()],
             "sources": [{"key": k, "label": v} for k, v in tasks.SOURCE_KINDS.items()],
             "solutions": [{"key": k, "label": v} for k, v in tasks.SOLUTION_LABELS.items()],
             "requests": [{"key": k, "label": v} for k, v in tasks.REQUEST_LABELS.items()],
@@ -278,14 +279,15 @@ def task_create(s, user, p):
     manager = can(user["role"], "task_create")
     if not manager and not can(user["role"], "task_propose"):
         raise PageError(f"Yetkiniz yok: {PERMISSION_LABELS['task_create']}")
-    tid = tasks.create_task(s, user, **_fields(p, manager))
+    tid = tasks.create_task(s, user, engineer_form=True, **_fields(p, manager))
     return {"id": tid, "text": f"İş açıldı: #{tid}" if manager else f"İş önerildi: #{tid} · yönetici onayına gitti"}
 
 
 @write("task_update")
 def task_update(s, user, p):
     changed = tasks.update_task(s, user, _i(p, "id"), reason=str(p.get("reason", "")), version=_v(p),
-                                **_fields(p, can(user["role"], "task_create")))
+                                engineer_form=True, **{k: v for k, v in _fields(p, can(user["role"], "task_create")).items()
+                                                       if k in p})
     return {"text": "İş güncellendi" + (f": {', '.join(changed)}" if changed else " (değişiklik yok)")}
 
 
@@ -580,6 +582,21 @@ def _kind(p: dict) -> str:
     return kind
 
 
+@read("delay_reason_catalog", "settings")
+def delay_reason_catalog(s, user, p):
+    return {"rows": [{"code": code, **row} for code, row in delay_reasons.catalog(s).items()]}
+
+
+@write("delay_reason_edit", "settings")
+def delay_reason_edit(s, user, p):
+    code, name, active = p.get("code"), p.get("label"), p.get("active")
+    if ((code is not None and not isinstance(code, str)) or (name is not None and not isinstance(name, str))
+            or (active is not None and not isinstance(active, bool))):
+        raise PageError("Geçersiz istek")
+    delay_reasons.change(s, user, code=code, label=name, active=active)
+    return {"text": "Gecikme nedenleri güncellendi"}
+
+
 @read("picklists", "lists")
 def picklist_rows(s, user, p):
     kind = _kind(p)
@@ -625,6 +642,7 @@ def settings(s, user, p):
             "work_week": get_setting(s, "work_week", workdays.DEFAULT_WEEK),
             "evidence_rule": get_setting(s, "evidence_rule", "none"),
             "evidence_rules": [[k, v] for k, v in tasks.EVIDENCE_RULES.items()],
+            "production_schedule": workdays.PRODUCTION_SCHEDULE,
             "work_weeks": [[k, v] for k, v in workdays.WEEKS.items()],
             "holidays": "\n".join(d.strftime("%d.%m.%Y") for d in workdays.parse_holidays(get_setting(s, "holidays", ""))),
             "session_idle_min": get_setting(s, "session_idle_min", str(IDLE_DEFAULT_MIN)),
@@ -740,10 +758,21 @@ def user_unlock(s, user, p):
     return {"text": "Hesabın kilidi açıldı"}
 
 
-@write("user_delete", "users")
-def user_delete(s, user, p):
-    auth.delete_user(s, _i(p, "id"), user["username"])
-    return {"text": "Kullanıcı silindi"}
+@read("engineer_assignments", "users")
+def engineer_assignments(s, user, p):
+    from . import engineer_areas
+    return {"rows": engineer_areas.assignments(s, _i(p, "id")), "places": picklists.values(s, picklists.PLACE),
+            "machines": picklists.values(s, picklists.MACHINE)}
+
+
+@write("engineer_assignment", "users")
+def engineer_assignment(s, user, p):
+    from . import engineer_areas
+    if not isinstance(p.get("active"), bool):
+        raise PageError("Geçerli bir atama işlemi seçin")
+    engineer_areas.change(s, user, _i(p, "id"), p.get("place", ""), p.get("machine", ""),
+                          active=p.get("active") is True)
+    return {"text": "Sorumluluklar güncellendi"}
 
 
 # ================================================================ exports (Excel files)

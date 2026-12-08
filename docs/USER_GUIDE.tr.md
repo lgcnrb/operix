@@ -165,7 +165,7 @@ mantıkla ilerler.
 1. **İşler → Yeni iş** deyin (Panelim'deki **Yeni iş** de aynısıdır).
 2. **İş tanımı**nı kısa ve açık yazın: `TX-2 banyo pompası salmastra değişimi`. **Açıklama**ya kapsamı ve dikkat edilecekleri
    yazın.
-3. **Birim**, **Sorumlu**, **Öncelik**, **Hat / bölge**, **Makine / ekipman** ve **Kategori**yi listeden seçin.
+3. **Sorumlu ekip lideri**i seçin. Birimi otomatik gelir. Ekip liderine atanmış **Hat / bölge**lerden birini seçin. İş belirli bir makinedeyse o hatta atanmış **Makine / ekipman**ı seçin. Hat genelindeki işlerde makineyi boş bırakın.
 4. **Plan başlangıcı** ve **Termin**i girin. İşin kapanışını görmek istiyorsanız **Tamamlanınca onayıma gelsin**
    kutusunu işaretli bırakın.
 5. **Kaydet** deyin.
@@ -613,7 +613,9 @@ birden çok birimde olabilir; hiçbir birime bağlı olmayan hat ortaktır.
 ### 2 · Kullanıcılar
 
 **Kullanıcılar → Yeni kullanıcı**: ad, kullanıcı adı, rol, **birim** ve e-posta. Birim, kişinin hangi işleri
-göreceğini belirler. Web'den girecekse **web erişimi** verin. İşlerde geçen kullanıcı silinmez, pasife alınır.
+yöneteceğini belirler. Web erişimini buradan açabilirsiniz. Ayrılan kişinin hesabını pasife alın.
+
+Admin olarak ekip liderini seçip **Ekip lideri sorumlulukları**nı açın. Hat ve makineyi seçip **Sorumluluk ata** düğmesine basın. Aynı ekip liderine birden fazla hat veya makine atayabilirsiniz. **Atamayı kaldır** önceki işlerin geçmişini korur. Admin, kapanmış işteki bir hatayı **İşi düzenle** üzerinden gerekçesiyle düzeltebilir.
 
 ![Kullanıcılar](guide/tr/23_users.png)
 

@@ -21,6 +21,14 @@ def pct(v: float | None) -> str:
     return "—" if v is None else f"%{num(v)}"
 
 
+def due_text(end: date, left: int, due_today: bool) -> str:
+    if due_today:
+        return "bugün bitmeli"
+    if left == 0:
+        return f"Termin: {day(end)}"
+    return f"{left} iş günü kaldı"
+
+
 def day(d: date | datetime | None) -> str:
     if d is None:
         return ""

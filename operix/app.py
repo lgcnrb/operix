@@ -6,7 +6,7 @@ import sys
 import traceback
 from datetime import datetime
 
-from PyQt6.QtCore import QSettings
+from PyQt6.QtCore import QSettings, Qt
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from . import log as applog
@@ -107,6 +107,8 @@ def run(db_url: str | None = None, demo: bool = False, tray: bool = False) -> in
     if "qt.gui.icc" not in rules:
         os.environ["QT_LOGGING_RULES"] = ";".join(r for r in (rules, "qt.gui.icc=false") if r)
     _quiet_qt_warnings()
+    # Follow Windows 11 fractional display scaling (125%, 150%, etc.) cleanly without rounding blur.
+    QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setOrganizationName(APP_ORG)

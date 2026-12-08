@@ -12,7 +12,7 @@ from operix.services import auth, departments, mailer, picklists, reports, tasks
 
 TODAY = date.today()
 PW = "abc12345"
-CAL = workdays.DEFAULT                     # Monday–Friday, no holidays (the default settings)
+CAL = workdays.DEFAULT                     # Monday–Saturday, no holidays (the default settings)
 wd = CAL.between
 LATE = {"reason": "G03", "note": "Tedarikçi parçayı geç getirdi"}
 
@@ -57,6 +57,32 @@ def test_done_needs_the_actual_end_date(org):
         assert t.status == tasks.WAITING and t.actual_end == TODAY and t.actual_start
     with session_scope(eng) as s:
         assert tasks.integrity(s) == []
+
+
+def test_friday_deadline_on_saturday_and_monday(org):
+    eng, users, _ = org
+    friday = date(2026, 12, 4)
+    with session_scope(eng) as session:
+        tid = tasks.create_task(session, users["mudur"], title="Hafta sonu işi", plan_end=friday)
+        task = session.get(Task, tid)
+        for day, expected in [(5, 1), (6, 1), (7, 2)]:
+            facts = tasks.facts(task, date(2026, 12, day))
+            assert facts["overdue"] and facts["late_days"] == expected
+
+
+def test_weekend_deadline_shows_its_date_until_the_due_day(org):
+    from operix import fmt
+    from operix.services import web_pages
+    eng, users, _ = org
+    sunday = date(2026, 12, 6)
+    with session_scope(eng) as s:
+        tid = tasks.create_task(s, users["mudur"], title="Hafta sonu kontrolü", plan_end=sunday)
+        task = s.get(Task, tid)
+        for on, expected in ((sunday - timedelta(days=1), "Termin: 06.12.2026"), (sunday, "bugün bitmeli")):
+            row = tasks.to_dict(task, tasks.View(s, on))
+            assert row["days_left"] == 0 and row["due_soon"]
+            assert web_pages._row(row)["due_today"] == (on == sunday)
+            assert fmt.due_text(row["plan_end"], row["days_left"], row["due_today"]) == expected
 
 
 def test_planned_and_actual_durations_are_separate(org):
@@ -378,9 +404,10 @@ def test_user_with_history_is_never_deleted(org):
     eng, u, _ = org
     with session_scope(eng) as s:
         _new(s, u["mudur"], u["ali"])
-        with pytest.raises(auth.AuthError, match="iş kayıtlarında"):
+        with pytest.raises(auth.AuthError, match="silinemez"):
             auth.delete_user(s, u["ali"]["id"], "admin")
-        auth.delete_user(s, u["top"]["id"], "admin")                       # never in a task: may go
+        with pytest.raises(auth.AuthError, match="silinemez"):
+            auth.delete_user(s, u["top"]["id"], "admin")
         acts = auth.user_activity(s, "mudur")
         assert acts and acts[0]["kind"] == "İş"
 
@@ -431,6 +458,30 @@ def test_email_summary_personal_and_weekly(org):
         assert att[0][0].endswith(".xlsx") and att[0][1][:2] == b"PK"
 
 
+def test_excel_exports_literal_text_and_preserves_previous_file(tmp_path, monkeypatch):
+    from openpyxl import Workbook, load_workbook
+    from operix.services import excel
+    path = tmp_path / "rapor.xlsx"
+    excel.write(path, "Rapor", ["İş", "Değer"], [["=Kontrol", 2], ["#N/A", -5]])
+    with path.open("rb") as source:
+        book = load_workbook(source, data_only=True)
+        try:
+            assert list(book.active.values)[4:] == [("=Kontrol", 2), ("#N/A", -5)]
+            assert book.active["A6"].data_type == "s"
+        finally:
+            book.close()
+    original = path.read_bytes()
+
+    def fail_save(self, staged):
+        staged.write_bytes(b"partial")
+        raise OSError("test write failure")
+
+    monkeypatch.setattr(Workbook, "save", fail_save)
+    with pytest.raises(OSError, match="write failure"):
+        excel.write(path, "Yeni rapor", ["İş"], [["Bakım"]])
+    assert path.read_bytes() == original and list(tmp_path.iterdir()) == [path]
+
+
 def test_excel_export_has_the_separate_durations(org, tmp_path):
     from openpyxl import load_workbook
     from operix.services import excel
@@ -451,6 +502,25 @@ def test_excel_export_has_the_separate_durations(org, tmp_path):
     assert row["Gecikme (iş günü)"] == wd(t(-5), t(-2))
     assert row["Durum"] == "Tamamlandı" and book["Özet"][f"B{excel.HEAD_ROW + 1}"].value == 1
     assert book["İşler"]["A1"].value == "OPERIX · İş listesi" and book["İşler"].print_title_rows
+
+
+def test_mixed_indicator_units_survive_report_export(tmp_path):
+    from openpyxl import load_workbook
+    from operix.services import excel
+    rep = {"title": "Kapanış kalitesi", "heads": [{"t": "Gösterge", "n": False}, {"t": "Değer", "n": True}],
+           "rows": [{"cells": [reports.cell(label), reports.cell(shown, value)]}
+                    for label, shown, value in [("Sayı", "12", 12), ("Oran", "%25", 25), ("Sapma", "-1", -1),
+                                                ("Eksik", "—", -1)]]}
+    dest = tmp_path / "karisik.xlsx"
+    excel.report_book(rep, dest)
+    book = load_workbook(dest, data_only=True)
+    try:
+        values = [book.active.cell(row, 2) for row in range(5, 9)]
+        assert [c.value for c in values] == [12, 0.25, -1, "—"]
+        assert ["%" in c.number_format for c in values] == [False, True, False, False]
+        assert reports.excel_rows(rep)[1][2][1] == -1
+    finally:
+        book.close()
 
 
 def test_excel_report_is_a_finished_report(org, tmp_path):
@@ -746,6 +816,32 @@ def test_a_save_on_an_old_version_is_refused(org):
         assert s.get(Task, tid).title == "Birinci kişinin başlığı" and s.get(Task, tid).version > v
 
 
+def test_admin_can_add_and_retire_delay_reason(org):
+    from operix.errors import DomainError
+    from operix.services import delay_reasons, web_pages
+
+    eng, users, _ = org
+    admin, manager, lead = users["admin"], users["mudur"], users["ali"]
+    with session_scope(eng) as s:
+        with pytest.raises(DomainError):
+            delay_reasons.change(s, manager, label="Kalibrasyon bekleniyor")
+        code = delay_reasons.change(s, admin, label="Kalibrasyon bekleniyor")
+        assert code == "G17"
+        with pytest.raises(DomainError):
+            delay_reasons.change(s, admin, label="kalibrasyon BEKLENIYOR")
+        tid = _new(s, manager, lead)
+        tasks.add_delay(s, lead, tid, code, "Cihaz kalibrasyonda", "Servisi arayın", follow_up=TODAY)
+        assert {"key": code, "label": "Kalibrasyon bekleniyor"} in web_pages.task_options(s, lead, {})["reasons"]
+        delay_reasons.change(s, admin, code=code, label="Kalibrasyon süreci", active=False)
+    with session_scope(eng) as s:
+        card = tasks.get_task(s, lead, tid)
+        assert code not in card["delay_reasons"]
+        assert card["delays"][0]["reason_label"] == "Kalibrasyon süreci"
+        assert any("Kalibrasyon bekleniyor" in log["new"] for log in card["history"])
+        with pytest.raises(tasks.TaskError):
+            tasks.add_delay(s, lead, tid, code, "Cihaz kalibrasyonda", "Servisi arayın", follow_up=TODAY)
+
+
 def test_delay_records_reasons_actions_and_the_missing_reason_flag(org):
     eng, u, _ = org
     with session_scope(eng) as s:
@@ -799,6 +895,47 @@ def test_requests_are_decided_by_the_manager(org):
         assert s.get(Task, tid).owner_id == u["ali"]["id"]
 
 
+def test_calendar_partial_weeks_and_holidays_match_daily_count():
+    start = date(2026, 12, 1)
+    for week in ("1", "67", "135", "12345", "1234567"):
+        cal = workdays.WorkCalendar(week, [start + timedelta(days=d) for d in (0, 2, 6, 7, 20)])
+        for offset in range(7):
+            first = start + timedelta(days=offset)
+            expected = 0
+            for span in range(22):
+                last = first + timedelta(days=span)
+                expected += int(span > 0 and cal.is_workday(last))
+                assert cal.between(first, last) == expected and cal.between(last, first) == -expected
+
+
+def test_approval_queue_scopes_managers_to_their_units(org):
+    eng, users, _ = org
+    with session_scope(eng) as s:
+        first = _new(s, users["ali"])
+        second = _new(s, users["emre"])
+        for who, expected in (("mudur", {first}), ("umudur", {second}), ("top", {first, second}),
+                              ("admin", {first, second}), ("ali", set())):
+            assert {r["id"] for r in tasks.to_decide(s, users[who])} == expected
+
+
+def test_view_counts_respect_visibility_and_calendar(org):
+    from operix.db import set_setting
+    eng, users, _ = org
+    with session_scope(eng) as s:
+        set_setting(s, "work_week", "13")
+        set_setting(s, "holidays", (TODAY + timedelta(days=3)).isoformat())
+        for offset in range(-1, 22):
+            _new(s, users["mudur"], users["ali"], start=None, end=offset)
+        _new(s, users["umudur"], users["emre"], start=None)
+        _new(s, users["ali"], start=None)
+        for role in ("admin", "mudur", "ali", "emre"):
+            who = users[role]
+            counts = tasks.view_counts(s, who)
+            assert counts == {v: len(tasks.list_tasks(s, who, view=v)) for v in counts}
+            due = [r for r in tasks.list_tasks(s, who, view="open") if r["due_soon"]]
+            assert counts["due_soon"] == len(due)
+
+
 def test_durations_are_work_days_with_holidays(org):
     from operix.db import set_setting
     eng, u, _ = org
@@ -810,7 +947,7 @@ def test_durations_are_work_days_with_holidays(org):
         d = tasks.get_task(s, u["ali"], tid)
         assert d["plan_days"] == 3                                        # Tue, Thu, Fri (Wed is a holiday)
     assert workdays.WorkCalendar().between(mon, mon) == 0 and workdays.WorkCalendar().between(mon + timedelta(4),
-                                                                                             mon + timedelta(7)) == 1
+                                                                                             mon + timedelta(7)) == 2
 
 
 # ---------------------------------------------------------------- stage 2: data quality, report engine, dashboard
@@ -824,6 +961,8 @@ def test_data_quality_findings_and_the_two_rates(org):
         _new(s, u["mudur"], None, start=-1, end=5, title="Sahipsiz iş", category="Proje")
         _new(s, u["mudur"], u["ali"], start=0, end=9, title="Kompresör bakımı ", category="Proje")
         q = quality.findings(s, u["admin"])
+        compact = quality.findings(s, u["admin"], details=False)
+        assert compact == {**q, "items": []}
         codes = {(x["code"], x["task_id"]) for x in q["items"]}
         assert ("Q01", late) in codes and ("Q03", late) in codes                 # reason and follow-up missing
         assert any(c == "Q04" for c, _ in codes) and sum(c == "Q07" for c, _ in codes) == 2   # no owner; twins
@@ -1116,9 +1255,12 @@ def test_report_period_unit_and_printable_document(org):
         late = report_files.html_doc(reports.build(s, u["admin"], "delays"), web=True)
         assert "Kompresör &lt;b&gt;bakımı&lt;/b&gt;" in late and "<b>bakımı" not in late    # data never markup
         assert "/print.js" in late and "id='print'" in late
-        assert "size: A4 portrait" in late and "counter(pages)" in late           # the browser: portrait, page n / m
+        assert "size: A4 portrait" in late and "counter(pages)" in late
         assert "DÖNEM" in doc and "BİRİM" in doc                                  # Turkish capitals: İ, not I
-        assert b"/MediaBox [0 0 595 842]" in report_files.pdf_bytes(one)          # the PDF: A4 portrait
+        assert b"/MediaBox [0 0 595 842]" in report_files.pdf_bytes(one)
+        sections = report_files._detail_tables(one)
+        assert len(sections) == 2 and all(heads[0] == one["heads"][0] for heads, _ in sections)
+        assert {h["t"] for heads, _ in sections for h in heads} == {h["t"] for h in one["heads"]}
         fl = reports.build(s, u["admin"], "flow")
         fdoc = report_files.html_doc(fl)
         assert all(x in fdoc for x in ("Aşamalar", "Ana akış", "Haftalık akış", "Aşama ayrıntısı", "Darboğaz: "))
@@ -1261,3 +1403,49 @@ def test_my_panel_tells_each_role_what_to_do(org, monkeypatch, tmp_path):
         adm = keys(u["admin"])
         assert {"backup", "holidays", "mail"} <= set(adm) and adm["backup"]["params"] == {"section": "data"}
         assert todo.todo(s, u["emre"]) == []                     # nothing waits for him
+
+
+def test_engineer_assignment_revocation_and_closed_correction(org):
+    from operix.errors import DomainError
+    from operix.services import engineer_areas
+    eng, users, depts = org
+    admin, ali = users["admin"], users["ali"]
+    with session_scope(eng) as s:
+        picklists.canonical(s, picklists.PLACE, "Hat A")
+        picklists.canonical(s, picklists.MACHINE, "Pres A")
+        with pytest.raises(DomainError):
+            engineer_areas.change(s, users["mudur"], ali["id"], "Hat A", "Pres A")
+        engineer_areas.change(s, admin, ali["id"], "Hat A", "Pres A")
+        assert engineer_areas.available(s, ali["id"]) == {ali["id"]: {"Hat A": ["Pres A"]}}
+        for owner, place, machine in ((ali, "Hat B", ""), (ali, "Hat A", "Pres B"), (admin, "", "")):
+            with pytest.raises(DomainError):
+                _new(s, admin, owner, place=place, machine=machine, engineer_form=True)
+        tid = _new(s, admin, ali, place="Hat A", machine="Pres A", engineer_form=True)
+        assert s.get(Task, tid).department_id == depts["bakim"]
+        engineer_areas.change(s, admin, ali["id"], "Hat A", "Pres A", active=False)
+        with pytest.raises(DomainError):
+            _new(s, admin, ali, place="Hat A", machine="Pres A", engineer_form=True)
+        tasks.cancel_task(s, admin, tid, "Proje durduruldu")
+        with pytest.raises(DomainError):
+            tasks.update_task(s, admin, tid, title="Düzeltilmiş kayıt")
+        tasks.update_task(s, admin, tid, title="Düzeltilmiş kayıt", reason="Başlık yanlış girilmiş", engineer_form=True)
+    with session_scope(eng) as s:
+        record = s.get(Task, tid)
+        assert (record.title, record.status, record.machine) == ("Düzeltilmiş kayıt", tasks.CANCELLED, "Pres A")
+        log = s.scalar(select(TaskLog).where(TaskLog.task_id == tid, TaskLog.field == "correction"))
+        assert (log.username, log.new) == ("admin", "Başlık yanlış girilmiş")
+
+
+def test_task_areas_inherit_unit_lines_and_machines(org):
+    from operix.services import engineer_areas
+
+    eng, users, depts = org
+    with session_scope(eng) as s:
+        _new(s, users["admin"], users["ayse"], department_id=depts["bakim"], place="Hat A", machine="Pres A")
+        _new(s, users["admin"], users["emre"], department_id=depts["uretim"], place="Hat B", machine="Pres B")
+        picklists.link_place(s, "Hat A", depts["uretim"], True)
+        _new(s, users["admin"], users["emre"], department_id=depts["uretim"], place="Hat A", machine="Pres C")
+        uid = users["ali"]["id"]
+        assert engineer_areas.task_areas(s, uid) == {uid: {"Hat A": ["Pres A"]}}
+        tid = _new(s, users["mudur"], users["ali"], place="Hat A", machine="Pres A", engineer_form=True)
+        assert s.get(Task, tid).department_id == depts["bakim"]

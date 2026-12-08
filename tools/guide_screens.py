@@ -99,11 +99,11 @@ def shoot(lang: str) -> int:
     from operix.ui.login import LoginDialog
     dialog("01_login", lambda: LoginDialog(eng))
     page("02_home_staff", "ali.k", "home")
-    page("03_home_manager", "wet.lider", "home")
+    page("03_home_manager", "bakim.mudur", "home")
     page("04_home_admin", "admin", "home")
-    page("05_tasks", "wet.lider", "tasks", {"view": "open"})
-    mgr, ali = window("wet.lider"), window("ali.k")
-    dialog("06_task_form", lambda: td.TaskFormDialog(mgr.ctx, parent=mgr))
+    page("05_tasks", "bakim.mudur", "tasks", {"view": "open"})
+    mgr, ali = window("bakim.mudur"), window("ali.k")
+    dialog("06_task_form", lambda: td.TaskFormDialog(mgr.ctx, preset={"owner_id": user("ali.k")["id"]}, parent=mgr))
     hose = task("TX-2 banyo pompası salmastra değişimi", "ali.k")                          # Ali's planned task
     comp = task("DI su ünitesi filtre değişimi", "ali.k")                     # Ali's task in progress
     dialog("07_task_card", lambda: td.TaskDialog(ali.ctx, comp["id"], ali))

@@ -10,7 +10,7 @@ import platform
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import QSettings, Qt
+from PyQt6.QtCore import QSettings, QSize, Qt
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFormLayout, QGridLayout,
                              QHBoxLayout, QLabel, QLineEdit, QListWidget, QScrollArea, QSpinBox, QStackedWidget,
                              QVBoxLayout, QWidget)
@@ -41,18 +41,46 @@ class SettingsPage(Page):
 
     def __init__(self, ctx):
         super().__init__(ctx)
+        self.section_picker = QComboBox()
+        self.section_picker.setAccessibleName("Ayar bölümü")
+        self.section_picker.setMinimumHeight(36)
+        self.section_picker.hide()
+        self.body.addWidget(self.section_picker)
         row = QHBoxLayout()
         row.setSpacing(18)
         self.body.addLayout(row, 1)
+        self.nav_host = QWidget()
+        self.nav_host.setFixedWidth(228)
+        nav_col = QVBoxLayout(self.nav_host)
+        nav_col.setContentsMargins(0, 0, 0, 0)
+        nav_col.setSpacing(10)
         self.nav = QListWidget()
         self.nav.setObjectName("settingsNav")
-        self.nav.setFixedWidth(220)
+        self.nav.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.nav.setFixedHeight(len(SECTIONS) * 40 + 18)
+        self.nav.setCursor(Qt.CursorShape.PointingHandCursor)
+        nav_col.addWidget(self.nav)
+        meta_card = Card()
+        meta_card.layout().setContentsMargins(14, 12, 14, 12)
+        meta_card.layout().setSpacing(6)
+        mrow = QHBoxLayout()
+        mrow.setSpacing(6)
+        mrow.addWidget(Badge(f"v{VERSION}", "primary"))
+        mrow.addWidget(Badge(ROLES.get(ctx.user["role"], ctx.user["role"]), "muted"))
+        mrow.addStretch(1)
+        meta_card.body.addLayout(mrow)
+        meta_card.body.addWidget(label("Ayarlar bu bilgisayar ve OPERIX veritabanı için yönetilir.", muted=True, wrap=True))
+        nav_col.addWidget(meta_card)
+        nav_col.addStretch(1)
         self.stack = QStackedWidget()
-        row.addWidget(self.nav)
+        row.addWidget(self.nav_host)
         row.addWidget(self.stack, 1)
         self.pages: dict[str, QVBoxLayout] = {}
         for key, title, _ in SECTIONS:
             self.nav.addItem(title)
+            self.nav.item(self.nav.count() - 1).setSizeHint(QSize(0, 38))
+            self.section_picker.addItem(title, key)
             if key == "web":                             # the web server page, embedded (its own tables scroll)
                 from .web_admin import WebAdminPage
                 self.web_page = WebAdminPage(ctx)
@@ -73,6 +101,7 @@ class SettingsPage(Page):
             self.stack.addWidget(scroll)
             self.pages[key] = lay
         self.nav.currentRowChanged.connect(self._section)
+        self.section_picker.currentIndexChanged.connect(self.nav.setCurrentRow)
         admin = ctx.can("settings")
         self._build_general(ctx)
         self._build_rules(ctx, admin)
@@ -89,8 +118,18 @@ class SettingsPage(Page):
 
     def _section(self, i: int):
         self.stack.setCurrentIndex(i)
+        if self.section_picker.currentIndex() != i:
+            self.section_picker.blockSignals(True)
+            self.section_picker.setCurrentIndex(i)
+            self.section_picker.blockSignals(False)
         if 0 <= i < len(SECTIONS):
             QSettings(APP_ORG, "OPERIX").setValue("settings/section", SECTIONS[i][0])
+
+    def resizeEvent(self, e):                        # noqa: N802 (Qt name)
+        super().resizeEvent(e)
+        narrow = e.size().width() < 860
+        self.nav_host.setVisible(not narrow)
+        self.section_picker.setVisible(narrow)
 
     def open_with(self, section: str | None = None, **kw):
         super().open_with(**kw)
@@ -275,14 +314,16 @@ class SettingsPage(Page):
         self.evidence.setToolTip("Kapanışta fotoğraf / belge (kanıt) hangi işlerde zorunlu")
         dr.addWidget(label("Kapanış kanıtı", muted=True))
         dr.addWidget(self.evidence)
-        wr.addWidget(label("Çalışma günleri", muted=True))
+        due.body.addWidget(label(workdays.PRODUCTION_SCHEDULE, muted=True, wrap=True))
+        wr.addWidget(label("Personel çalışma günleri", muted=True))
         wr.addWidget(self.week)
-        wr.addWidget(self.holidays, 1)
+        wr.addStretch(1)
         dsv = button("Kaydet", "check", variant="primary")
         dsv.clicked.connect(self.save_rules)
         dsv.setEnabled(admin)
         wr.addWidget(dsv, 0, Qt.AlignmentFlag.AlignTop)
         due.body.addLayout(wr)
+        due.body.addWidget(self.holidays)
         lay.addWidget(due)
 
         sec = Card("Oturum güvenliği", "Bilgisayar bu süre kullanılmazsa (klavye, fare) oturum kendiliğinden "
@@ -537,9 +578,13 @@ class SettingsPage(Page):
         for k, v in (("Uygulama", f"{i18n.t(APP_NAME)} {VERSION}"),
                      ("Veritabanı şeması", str(SCHEMA_VERSION)), ("Geliştirici", AUTHOR),
                      ("Çalışma ortamı", f"Python {platform.python_version()} · PyQt {PYQT_VERSION_STR} · Qt {QT_VERSION_STR}"),
-                     ("İşletim sistemi", f"{platform.system()} {platform.release()} ({platform.machine()})"),
-                     ("Veri klasörü", str(DATA_DIR))):
+                     ("İşletim sistemi", f"{platform.system()} {platform.release()} ({platform.machine()})")):
             tg.addRow(label(k, muted=True), self._about_value(v))
+        location = QLineEdit(str(DATA_DIR))
+        location.setReadOnly(True)
+        location.setToolTip(str(DATA_DIR))
+        location.setCursorPosition(0)
+        tg.addRow(label("Veri klasörü", muted=True), location)
         tech.body.addLayout(tg)
         lay.addWidget(tech)
 

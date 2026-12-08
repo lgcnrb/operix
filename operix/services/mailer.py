@@ -116,20 +116,13 @@ def _sections(sections: list[tuple[str, list[str]]]) -> tuple[str, str]:
     return body_h, body_t
 
 
-def _all_tasks(s: Session, view: str) -> list[dict]:
+def _all_tasks(s: Session) -> list[dict]:
     """Every task (the summary goes to management): read without a user's visibility limits."""
     from . import tasks
     from ..models import Task
     from sqlalchemy import select
     v = tasks.View(s)
-    rows = [tasks.to_dict(t, v) for t in s.scalars(select(Task))]
-    if view == "overdue":
-        return sorted((r for r in rows if r["overdue"]), key=lambda r: -r["late_days"])
-    if view == "due_soon":
-        return sorted((r for r in rows if r["due_soon"]), key=lambda r: r["days_left"])
-    if view == "waiting":
-        return [r for r in rows if r["status"] == tasks.WAITING]
-    return rows
+    return [tasks.to_dict(t, v) for t in s.scalars(select(Task))]
 
 
 def build_summary(s: Session) -> tuple[str, str, str, int]:
@@ -137,8 +130,10 @@ def build_summary(s: Session) -> tuple[str, str, str, int]:
     from .. import fmt
     from . import tasks
     today = datetime.now().date()
-    overdue, soon, waiting = _all_tasks(s, "overdue"), _all_tasks(s, "due_soon"), _all_tasks(s, "waiting")
-    rows = _all_tasks(s, "all")
+    rows = _all_tasks(s)
+    overdue = sorted((r for r in rows if r["overdue"]), key=lambda r: -r["late_days"])
+    soon = sorted((r for r in rows if r["due_soon"]), key=lambda r: r["days_left"])
+    waiting = [r for r in rows if r["status"] == tasks.WAITING]
     done = sum(1 for r in rows if r["status"] == tasks.DONE)
     cancelled = sum(1 for r in rows if r["status"] == tasks.CANCELLED)
     mirror_err = get_setting(s, "backup_mirror_error", "")
@@ -147,11 +142,10 @@ def build_summary(s: Session) -> tuple[str, str, str, int]:
         return f"#{r['id']} {r['title']} · {r['department'] or '—'} · {r['owner'] or 'sorumlu yok'} — {extra}"
     sections = []
     if overdue:
-        sections.append(("Geciken işler", [line(r, f"{r['late_days']} gün gecikti (plan {fmt.day(r['plan_end'])})")
+        sections.append(("Geciken işler", [line(r, f"{r['late_days']} iş günü gecikti (plan {fmt.day(r['plan_end'])})")
                                            for r in overdue]))
     if soon:
-        sections.append(("Bitişi yaklaşan işler", [line(r, "bugün" if r["days_left"] == 0 else
-                                                        f"{r['days_left']} gün kaldı") for r in soon]))
+        sections.append(("Bitişi yaklaşan işler", [line(r, fmt.due_text(r["plan_end"], r["days_left"], r["due_today"])) for r in soon]))
     if waiting:
         sections.append(("Onay bekleyen işler", [line(r, f"bitti {fmt.day(r['actual_end'])}") for r in waiting]))
     if mirror_err:
@@ -276,7 +270,7 @@ def build_weekly(s: Session, now: datetime | None = None) -> tuple[str, str, str
     import tempfile
     from . import excel, tasks
     now = now or datetime.now()
-    rows = _all_tasks(s, "all")
+    rows = _all_tasks(s)
     done = sum(1 for r in rows if r["status"] == tasks.DONE)
     cancelled = sum(1 for r in rows if r["status"] == tasks.CANCELLED)
     overdue = sum(1 for r in rows if r["overdue"])

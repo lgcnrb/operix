@@ -7,7 +7,7 @@ no seal key (operix/_seal_keys.py must not exist — refused if it does) and no 
 computer: only the program, the web pages, the user guide and the licence texts.
 
 Usage (Git Bash, the build environment .venv-build with PyInstaller):
-    .venv-build/Scripts/python.exe tools/build_demo.py [--zip PATH]
+    .venv-build/Scripts/python.exe tools/build_demo.py [--dist-dir DIR] [--zip PATH]
 """
 import argparse
 import os
@@ -29,10 +29,14 @@ Başlatmak
 
 Giriş (bütün hesapların parolası: Demo1234)
   admin          Sistem yöneticisi
-  bakim.mudur    Bakım müdürü — bütün birimler
-  wet.lider      WET birimi ekip lideri (diğerleri: dif.lider, poly.lider, ald.lider, pecvd.lider,
+  bakim.mudur    Müdür — bütün birimler
+  wet.lider      WET sorumlu ekip liderini / ekip lideri (diğerleri: dif.lider, poly.lider, ald.lider, pecvd.lider,
                  screen.lider, agv.lider)
-  ali.k          WET birimi teknisyeni (personel görünümü)
+  ali.k          WET birimi ekip liderini
+
+Ekip lideri sorumlulukları
+  Admin olarak Kullanıcılar sayfasında ekip liderini seçip Ekip lideri sorumlulukları düğmesini açın.
+  Hat ve makineyi seçerek sorumluluk atayın. Yeni işte birim, seçilen mühendisten gelir.
 
 Örnek veriler
   Bir güneş hücresi fabrikasının bakımı: WET, DIFFUSION, POLY, ALD, PECVD, SCREEN ve AGV birimleri,
@@ -55,14 +59,18 @@ Bildirim ve arka plan bölümünden açılabilir.
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--zip", default=str(ROOT / "dist" / f"{NAME}.zip"))
+    ap.add_argument("--dist-dir", type=Path, default=ROOT / "dist")
+    ap.add_argument("--zip", type=Path)
     a = ap.parse_args()
     if (ROOT / "operix" / "_seal_keys.py").exists():
         sys.exit("operix/_seal_keys.py var: demo paketine mühür anahtarı girmez. Dosyayı taşıyıp tekrar deneyin.")
     import importlib.util
     if importlib.util.find_spec("PyInstaller") is None:
         sys.exit("PyInstaller yok: .venv-build/Scripts/python.exe ile çalıştırın")
-    dist, work = ROOT / "dist", ROOT / "build"
+    dist, work = a.dist_dir.resolve(), ROOT / "build"
+    out = dist / NAME
+    if (out / "veri").exists():
+        sys.exit("Hedefte demo verileri var. Yeni paket için --dist-dir ile başka bir klasör seçin.")
     sep = ";" if sys.platform == "win32" else ":"
     data = [("operix/web/static", "operix/web/static"), ("docs/legal", "docs/legal"), ("docs/guide", "docs/guide")]
     data += [(f"docs/USER_GUIDE.{lang}.{ext}", "docs") for lang in ("tr", "en") for ext in ("md", "html")]
@@ -80,12 +88,10 @@ def main() -> int:
         env["PATH"] = f"{lib}{os.pathsep}{env.get('PATH', '')}"
     print("PyInstaller…", flush=True)
     subprocess.run(cmd, check=True, cwd=ROOT, env=env)
-    out = dist / NAME
     if any(out.rglob("_seal_keys*")):
         sys.exit("pakette mühür anahtarı bulundu — paket kullanılmamalı")
     # the packaged exe itself must load every page and the modules loaded by name (a folder without __init__.py
     # is left out by PyInstaller and fails only when the main window opens)
-    shutil.rmtree(out / "veri", ignore_errors=True)
     check = subprocess.run([str(out / f"{NAME}.exe")], timeout=180,
                            env=dict(env, OPERIX_DEMO_CHECK="1", QT_QPA_PLATFORM="offscreen"))
     report = out / "veri" / "paket_denetimi.txt"
@@ -95,7 +101,7 @@ def main() -> int:
     print("paket denetimi: bütün sayfalar yükleniyor", flush=True)
     (out / "BENIOKU.txt").write_text(README.replace("\n", "\r\n"), encoding="utf-8-sig")
     shutil.rmtree(out / "veri", ignore_errors=True)        # never ship a started demo's data
-    z = Path(a.zip)
+    z = a.zip or dist / f"{NAME}.zip"
     z.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for f in sorted(out.rglob("*")):

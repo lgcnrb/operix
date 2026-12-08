@@ -210,7 +210,7 @@ class Gantt(QWidget):
                 text += " · " + t("gecikme nedeni eksik")
             rows.append(("", f"<b style='color:{T.c['danger']}'>{_esc(text)}</b>"))
         elif r["status"] in tasks.ACTIVE and r.get("days_left") is not None:
-            rows.append(("", _esc(t("Termine {} iş günü kaldı.").replace("{}", str(r["days_left"])))))
+            rows.append(("", _esc(t(fmt.due_text(r["plan_end"], r["days_left"], r["due_today"])))))
         body = "".join(f"<tr><td style='color:{T.c['muted']};padding-right:10px'>{k}</td><td>{v}</td></tr>" for k, v in rows)
         return f"<b>#{r['id']} {_esc(r['title'])}</b><table style='margin-top:4px'>{body}</table>"
 

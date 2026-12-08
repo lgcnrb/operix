@@ -3,10 +3,10 @@
 # SPDX-License-Identifier: MIT
 """Shared lists: task categories and units / lines. The task form only picks from these lists, so the same name is
 never written two ways (reports group by them). Similar spellings already in the data can be merged."""
-from PyQt6.QtWidgets import QHBoxLayout, QInputDialog, QMessageBox
+from PyQt6.QtWidgets import QDialog, QHBoxLayout, QInputDialog, QMessageBox, QVBoxLayout
 
 from ...errors import DomainError
-from ...services import picklists, tasks
+from ...services import delay_reasons, picklists, tasks
 from ..base import Cell, Page, make_table, selected_key, set_rows
 from ..widgets import Card, Segmented, button, label, search_edit
 
@@ -17,6 +17,10 @@ class PickListsPage(Page):
 
     def __init__(self, ctx):
         super().__init__(ctx)
+        if ctx.user["role"] == "ADMIN":
+            reasons = button("Gecikme nedenleri", "clock")
+            reasons.clicked.connect(lambda: DelayReasonsDialog(ctx, self).exec())
+            self.actions.addWidget(reasons)
         self.kind = picklists.CATEGORY
         self.items: dict[str, dict] = {}
         self.kinds = Segmented([(picklists.CATEGORY, "İş kategorileri"), (picklists.PLACE, "Hatlar / bölgeler")],
@@ -197,3 +201,69 @@ class PickListsPage(Page):
                 != QMessageBox.StandardButton.Yes:
             return
         self._run(lambda s: picklists.merge(s, self.kind, r["name"], others, self.ctx.username), "Birleştirildi")
+
+
+class DelayReasonsDialog(QDialog):
+    def __init__(self, ctx, parent):
+        super().__init__(parent)
+        self.ctx = ctx
+        self.setWindowTitle("Gecikme nedenleri")
+        self.resize(660, 510)
+        layout = QVBoxLayout(self)
+        layout.addWidget(label("Gecikme nedenleri", h2=True))
+        layout.addWidget(label("Pasif nedenler önceki kayıtlarda görünür. Yeni kayıtlarda etkin nedenler seçilir.",
+                               muted=True, wrap=True))
+        self.table = make_table(["Kod", "Gecikme nedeni", "Durum"], stretch=[1])
+        layout.addWidget(self.table, 1)
+        self.table.itemSelectionChanged.connect(self._selection_changed)
+        bar = QHBoxLayout()
+        add = button("Yeni neden", "plus", variant="primary")
+        add.clicked.connect(lambda: self.edit())
+        self.rename = button("Düzelt", "edit")
+        self.rename.clicked.connect(lambda: self.edit(selected_key(self.table)))
+        self.toggle = button("Pasif yap", "archive")
+        self.toggle.clicked.connect(self._toggle)
+        close = button("Kapat")
+        close.clicked.connect(self.accept)
+        for btn in (add, self.rename, self.toggle):
+            bar.addWidget(btn)
+        bar.addStretch(1)
+        bar.addWidget(close)
+        layout.addLayout(bar)
+        self.reload()
+
+    def reload(self):
+        with self.ctx.scope() as s:
+            self.rows = delay_reasons.catalog(s)
+        set_rows(self.table, [[code, row["label"], "Etkin" if row["active"] else "Pasif"]
+                              for code, row in self.rows.items()], list(self.rows), preserve_selection=True)
+        self._selection_changed()
+
+    def _selection_changed(self):
+        code = selected_key(self.table)
+        row = self.rows.get(code)
+        self.rename.setEnabled(row is not None)
+        self.toggle.setEnabled(row is not None and code != delay_reasons.FALLBACK)
+        self.toggle.setText("Etkinleştir" if row and not row["active"] else "Pasif yap")
+
+    def edit(self, code=None):
+        title = "Yeni neden" if code is None else "Gecikme nedenini düzelt"
+        name, ok = QInputDialog.getText(self, title, "Gecikme nedeni",
+                                        text=self.rows[code]["label"] if code else "")
+        if ok:
+            self._save(code=code, label=name)
+
+    def _toggle(self):
+        code = selected_key(self.table)
+        if code in self.rows:
+            self._save(code=code, active=not self.rows[code]["active"])
+
+    def _save(self, **data):
+        try:
+            with self.ctx.scope() as s:
+                delay_reasons.change(s, self.ctx.user, **data)
+        except DomainError as error:
+            self.ctx.fail(str(error))
+            return
+        self.reload()
+        self.ctx.data_changed.emit()

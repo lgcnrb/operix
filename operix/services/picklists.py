@@ -246,7 +246,20 @@ def merge(s: Session, kind: str, keep: str, others: list[str], actor: str = "") 
         pv = s.scalar(select(PickValue).where(PickValue.kind == kind, PickValue.value == o))
         if pv:
             _move_links(s, pv.id, kept)          # a unit's departments follow the kept spelling
-            s.delete(pv)
+            if kind in (PLACE, MACHINE):
+                from ..models import EngineerArea
+                col = EngineerArea.place_id if kind == PLACE else EngineerArea.machine_id
+                for area in s.scalars(select(EngineerArea).where(col == pv.id, EngineerArea.active)).all():
+                    pid = kept if kind == PLACE else area.place_id
+                    mid = kept if kind == MACHINE else area.machine_id
+                    existing = s.scalar(select(EngineerArea).where(EngineerArea.user_id == area.user_id,
+                                        EngineerArea.place_id == pid, EngineerArea.machine_id == mid))
+                    if existing:
+                        existing.active = True
+                    else:
+                        s.add(EngineerArea(user_id=area.user_id, place_id=pid, machine_id=mid))
+                    area.active = False
+            pv.active = False
     s.flush()
     _audit(s, actor, f"{_label(kind)} birleştirildi: {', '.join(others)} → {keep} ({n} iş)")
     return n
@@ -270,9 +283,10 @@ def _apply(s: Session, kind: str, old: str, new: str) -> int:
 def place_links(s: Session) -> dict[str, list[int]]:
     """Unit / line name → the departments working in it ([] = shared by every department)."""
     from ..models import PlaceDepartment
-    out = {v: [] for v in s.scalars(select(PickValue.value).where(PickValue.kind == PLACE))}
+    out = {v: [] for v in s.scalars(select(PickValue.value).where(PickValue.kind == PLACE, PickValue.active))}
     for name, did in s.execute(select(PickValue.value, PlaceDepartment.department_id)
                                .join(PlaceDepartment, PlaceDepartment.place_id == PickValue.id)
+                               .where(PickValue.active)
                                .order_by(PlaceDepartment.department_id)):
         out.setdefault(name, []).append(did)
     return out

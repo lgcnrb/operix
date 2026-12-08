@@ -20,7 +20,8 @@ from ...services import tasks, todo
 from ..base import Page
 from ..main_window import today_tr
 from ..theme import T
-from ..widgets import Badge, Card, DonutChart, ElideLabel, HBarChart, KpiCard, TileRow, button, clear_layout, label
+from ..widgets import (Badge, Card, DonutChart, ElideLabel, HBarChart, KpiCard, TileRow, button, clear_layout,
+                       empty_box, label)
 from .dashboard import PRIORITY_TONE, ago, when_text
 
 NOTICE_TONE = {"OVERDUE": "danger", "RETURNED": "warning", "DUE_SOON": "warning", "APPROVAL": "warning",
@@ -36,7 +37,7 @@ class HomePage(Page):
         super().__init__(ctx)
         u = ctx.user
         self.h1.setText(f"Merhaba, {u['full_name'].split()[0] if u['full_name'] else u['username']}")
-        self.h_sub.setText(f"{today_tr()} · size özel: yeni işleriniz, bildirimleriniz ve takip ettikleriniz")
+        self.h_sub.setText(today_tr())
         if ctx.can("task_create") or ctx.can("task_propose"):
             b = button("Yeni iş" if ctx.can("task_create") else "İş öner", "plus", variant="primary")
             b.clicked.connect(lambda: ctx.navigate.emit("tasks", {"new": True}))
@@ -64,8 +65,7 @@ class HomePage(Page):
             from sqlalchemy import func, select
             self.works = ctx.user["role"] == "STAFF" or bool(s.scalar(
                 select(func.count()).select_from(Task).where(Task.owner_id == ctx.user["id"])))
-        self.todo_card = Card("Yapmanız gerekenler", "Sizi bekleyen işler, önce yapılacaklar üstte · satıra tıklayınca "
-                                                     "ilgili sayfa açılır")
+        self.todo_card = Card("Yapmanız gerekenler", icon_name="check-square")
         self.todo_grid = QGridLayout()                  # one or two columns, by the card's width
         self.todo_grid.setHorizontalSpacing(18)
         self.todo_grid.setVerticalSpacing(4)
@@ -73,7 +73,6 @@ class HomePage(Page):
         self.todo_items: list = []
         self._todo_cols = 0
         self.todo_card.installEventFilter(self)
-        self.grid.addWidget(self.todo_card, 0, 0, 1, 12)
 
         # (key, title, icon, tone, where it leads)
         spec = [] if not self.works else [("open", "Açık işlerim", "check-square", "primary", ("tasks", {"view": "mine"})),
@@ -82,45 +81,51 @@ class HomePage(Page):
                 ("today", "Bugünkü termin", "calendar", "warning", ("tasks", {"view": "mine"})),
                 ("hold", "Bekleyen", "clock", "warning", ("tasks", {"view": "hold"})),
                 ("new", "Yeni atanan", "inbox", "primary", ("tasks", {"view": "mine"}))]
-        if ctx.can("task_approve") and self.works:
+        if ctx.can("task_approve"):
             spec.append(("approve", "Onayımı bekleyen", "check", "warning", ("tasks", {"view": "waiting"})))
-        if ctx.can("task_create") and self.works:
+        if ctx.can("task_create"):
             spec.append(("assigned", "Atadığım işler", "user-check", "primary", None))
+        if not self.works:
+            spec.extend([
+                ("assigned_late", "Atadığım geciken işler", "alert", "danger", None),
+                ("notices", "Okunmamış bildirimler", "bell", "primary", None),
+            ])
         self.kpis = {}
         for key, title, ic, tone, target in spec:
             k = KpiCard(title, ic, tone)
+            k.setProperty("panelTile", True)
             if target:
-                k.setCursor(Qt.CursorShape.PointingHandCursor)
-                k.mousePressEvent = lambda _e, t=target: self.ctx.navigate.emit(t[0], dict(t[1]))
+                k.set_clickable(lambda t=target: self.ctx.navigate.emit(t[0], dict(t[1])))
             self.kpis[key] = k
         if self.kpis:
-            self.grid.addWidget(TileRow(self.kpis.values(), min_w=150), 1, 0, 1, 12)
+            self.grid.addWidget(TileRow(self.kpis.values(), min_w=150), 0, 0, 1, 12)
 
         self.mine_card = Card("Öncelikli işlerim", "Önce yapılacaklar: gecikme nedeni eksik, takibi gelen, geciken, "
-                                                   "bugün biten, yeni · satıra tıklayınca iş açılır")
+                                                   "bugün biten, yeni · satıra tıklayınca iş açılır", icon_name="flag")
         more = button("Tümü", variant="link")
         more.clicked.connect(lambda: ctx.navigate.emit("tasks", {"view": "mine"}))
         self.mine_card.actions.addWidget(more)
         self.mine_list = self._list(self.mine_card)
         if self.works:
-            self.grid.addWidget(self.mine_card, 2, 0, 1, 7)
+            self.grid.addWidget(self.mine_card, 1, 0, 1, 7)
         else:
             self.mine_card.hide()
 
-        self.note_card = Card("Bildirimlerim", "Okunmamış · tıklayınca iş açılır ve okundu sayılır")
+        self.note_card = Card("Bildirimlerim", "Okunmamış · tıklayınca iş açılır ve okundu sayılır", icon_name="bell")
         self.read_all = button("Tümünü okundu say", variant="link")
         self.read_all.clicked.connect(self._read_all)
         self.note_card.actions.addWidget(self.read_all)
         self.note_list = self._list(self.note_card)
         if self.works:
-            self.grid.addWidget(self.note_card, 2, 7, 1, 5)
+            self.grid.addWidget(self.note_card, 1, 7, 1, 5)
 
-        self.week_card = Card("Bu haftaki iş yoğunluğum", "Termini bu hafta olan açık işlerim, güne göre")
+        self.week_card = Card("Bu haftaki iş yoğunluğum", "Termini bu hafta olan açık işlerim, güne göre",
+                              icon_name="calendar")
         self.week_bars = HBarChart(0)
         self.week_card.body.addWidget(self.week_bars)
         self.week_card.body.addStretch(1)
         chart_row = 5                                   # the user's own charts: below the decisions
-        self.state_card = Card("İşlerimin durum dağılımı", "Bana atanan bütün işler")
+        self.state_card = Card("İşlerimin durum dağılımı", "Bana atanan bütün işler", icon_name="activity")
         self.donut = DonutChart()
         self.state_card.body.addWidget(self.donut)
         if self.works:
@@ -132,16 +137,18 @@ class HomePage(Page):
 
         self.assigned_card = self.approve_card = None
         if ctx.can("task_create"):
-            self.assigned_card = Card("Atadığım işler", "Başkasına verdiğiniz açık işler · görmeyenler önce")
+            self.assigned_card = Card("Atadığım işler", "Başkasına verdiğiniz açık işler · görmeyenler önce",
+                                      icon_name="user-check")
             self.assigned_list = self._list(self.assigned_card)
         if ctx.can("task_approve"):
-            self.approve_card = Card("Kararımı bekleyenler", "Plan onayı, kapanış onayı ve talepler")
+            self.approve_card = Card("Kararımı bekleyenler", "Plan onayı, kapanış onayı ve talepler", icon_name="shield")
             b = button("Tümü", variant="link")
             b.clicked.connect(lambda: ctx.navigate.emit("tasks", {"view": "waiting"}))
             self.approve_card.actions.addWidget(b)
             self.approve_list = self._list(self.approve_card)
         # a manager: what waits for the decision next to the notifications, then the tasks given to others
         if self.works:
+            self.grid.addWidget(self.todo_card, 2, 0, 1, 12)
             row = 3
             if self.approve_card:
                 self.grid.addWidget(self.approve_card, row, 0, 1, 7 if self.assigned_card else 12)
@@ -153,13 +160,14 @@ class HomePage(Page):
             sl = QVBoxLayout(side)
             sl.setContentsMargins(0, 0, 0, 0)
             sl.setSpacing(14)
+            sl.addWidget(self.todo_card)
             sl.addWidget(self.note_card)
             if self.assigned_card:
                 sl.addWidget(self.assigned_card)
             sl.addStretch(1)
             if self.approve_card:
-                self.grid.addWidget(self.approve_card, 2, 0, 1, 7, Qt.AlignmentFlag.AlignTop)
-            self.grid.addWidget(side, 2, 7 if self.approve_card else 0, 1, 5 if self.approve_card else 12)
+                self.grid.addWidget(self.approve_card, 1, 0, 1, 7, Qt.AlignmentFlag.AlignTop)
+            self.grid.addWidget(side, 1, 7 if self.approve_card else 0, 1, 5 if self.approve_card else 12)
         for w in host.findChildren(Card) + list(self.kpis.values()):
             w.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.grid.setRowStretch(6, 1)
@@ -168,7 +176,7 @@ class HomePage(Page):
     @staticmethod
     def _list(card: Card) -> QVBoxLayout:
         lay = QVBoxLayout()
-        lay.setSpacing(10)
+        lay.setSpacing(6)
         card.body.addLayout(lay)
         card.body.addStretch(1)
         return lay
@@ -184,7 +192,18 @@ class HomePage(Page):
         self._place_todo()
         c = d["counts"]
         self._fill_decisions(d)
-        if not self.works:                           # no personal tiles / charts (see __init__)
+        if "approve" in self.kpis:
+            self.kpis["approve"].set(fmt.num(c["approve"]), "onayınızı bekliyor" if c["approve"] else "bekleyen yok",
+                                     "warning" if c["approve"] else "muted")
+        if "assigned" in self.kpis:
+            sub = (f"{c['unseen']} kişi henüz görmedi" if c["unseen"] else
+                   f"{c['assigned_late']} gecikmede" if c["assigned_late"] else "hepsi görüldü")
+            self.kpis["assigned"].set(fmt.num(c["assigned"]), sub,
+                                      "warning" if c["unseen"] else "danger" if c["assigned_late"] else "muted")
+        if "assigned_late" in self.kpis:
+            self.kpis["assigned_late"].set(fmt.num(c["assigned_late"]))
+            self.kpis["notices"].set(fmt.num(c["unread"]))
+        if not self.works:
             return
         self.kpis["open"].set(fmt.num(c["open"]), f"{c['ongoing']} devam ediyor", "muted")
         self.kpis["done"].set(fmt.num(c["done"]), "bana atanan", "success")
@@ -205,14 +224,6 @@ class HomePage(Page):
         self.donut.set_data([("Tamamlanan", st["done"]), ("Devam eden", st["ongoing"]), ("Beklemede", st["hold"]),
                              ("Geciken", st["overdue"])], "iş",
                             [tone("success"), tone("primary"), tone("warning"), tone("danger")])
-        if "approve" in self.kpis:
-            self.kpis["approve"].set(fmt.num(c["approve"]), "onayınızı bekliyor" if c["approve"] else "bekleyen yok",
-                                     "warning" if c["approve"] else "muted")
-        if "assigned" in self.kpis:
-            sub = (f"{c['unseen']} kişi henüz görmedi" if c["unseen"] else
-                   f"{c['assigned_late']} gecikmede" if c["assigned_late"] else "hepsi görüldü")
-            self.kpis["assigned"].set(fmt.num(c["assigned"]), sub,
-                                      "warning" if c["unseen"] else "danger" if c["assigned_late"] else "muted")
         self._fill(self.mine_list, d["mine"], self._mine_row, "Size atanmış açık iş yok. ✓", ("tasks", {"view": "mine"}))
 
     def _fill_decisions(self, d: dict):
@@ -224,7 +235,7 @@ class HomePage(Page):
         if self.approve_card:                         # grouped: plan approvals, closing approvals, requests
             plans = [("task", r) for r in d["approve"] if r["status"] == tasks.PROPOSED]
             closings = [("task", r) for r in d["approve"] if r["status"] != tasks.PROPOSED]
-            reqs = [("req", r) for r in d["requests"]]
+            reqs = [("req", r) for r in reversed(d["requests"])]
             items = []
             for head, rows in (("Plan onayı", plans), ("Kapanış onayı", closings), ("Talepler", reqs)):
                 if rows:
@@ -241,7 +252,7 @@ class HomePage(Page):
         clear_layout(self.todo_grid)
         items = self.todo_items[:12]
         if not items:
-            self.todo_grid.addWidget(label("Şu an sizi bekleyen bir şey yok. ✓", muted=True), 0, 0)
+            self.todo_grid.addWidget(empty_box("Şu an sizi bekleyen bir şey yok.", "success"), 0, 0)
             return
         per = -(-len(items) // cols)
         for c in range(cols):                        # each column stacks on its own: a long hint moves only its column
@@ -262,7 +273,8 @@ class HomePage(Page):
     def _fill(self, lay: QVBoxLayout, rows: list, make, empty: str, more_target, shown: int = SHOWN):
         clear_layout(lay)
         if not rows:
-            lay.addWidget(label(empty, muted=True))
+            clean = empty.replace(" ✓", "")
+            lay.addWidget(empty_box(clean, "success" if "✓" in empty else "muted"))
         for r in rows[:shown]:
             lay.addWidget(make(r))
         if len(rows) > shown and more_target:
@@ -284,7 +296,7 @@ class HomePage(Page):
         w = self._panel_row()
         w.mousePressEvent = lambda _e: (on_click or (lambda: self._open(task_id)))()
         row = QHBoxLayout(w)
-        row.setContentsMargins(8, 5, 8, 5)
+        row.setContentsMargins(12, 8, 12, 8)
         col = QVBoxLayout()
         col.setSpacing(1)
         head = ElideLabel(title)
@@ -310,7 +322,7 @@ class HomePage(Page):
         w = self._panel_row()
         w.mousePressEvent = lambda _e: self.ctx.navigate.emit(it["page"], dict(it["params"]))
         row = QHBoxLayout(w)
-        row.setContentsMargins(8, 6, 8, 6)
+        row.setContentsMargins(10, 8, 10, 8)
         row.setSpacing(12)
         n = Badge(fmt.num(it["count"]), it["tone"])
         n.setMinimumWidth(36)
@@ -331,7 +343,8 @@ class HomePage(Page):
         h.setWordWrap(True)
         col.addWidget(h)
         row.addLayout(col, 1)
-        go = button("Aç", variant="link")
+        go = button("", "chevron-right", variant="ghost", tip="Aç")
+        go.setAccessibleName(tr_("Aç"))
         go.clicked.connect(lambda: self.ctx.navigate.emit(it["page"], dict(it["params"])))
         row.addWidget(go, 0, Qt.AlignmentFlag.AlignVCenter)
         return w

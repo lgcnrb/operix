@@ -10,7 +10,7 @@
 from datetime import date, timedelta
 
 from PyQt6.QtCore import QEvent, QPointF, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QFontMetrics, QPainterPath, QPen
+from PyQt6.QtGui import QFontMetrics, QHelpEvent, QPainterPath, QPen
 
 from .. import fmt
 from .theme import T, qcolor
@@ -221,17 +221,17 @@ class StagePipeline(_Chart):
         self.update()
 
     def event(self, e):
-        if e.type() == QEvent.Type.ToolTip:
-            hit = next((s for r, s in self.rects if r.contains(e.position())), None)
+        if isinstance(e, QHelpEvent) and e.type() == QEvent.Type.ToolTip:
+            from PyQt6.QtWidgets import QToolTip
+            position = QPointF(e.pos())
+            hit = next((s for r, s in self.rects if r.contains(position)), None)
             if hit:
-                from PyQt6.QtWidgets import QToolTip
                 lines = [f"<b>{hit['key']}</b>", hit["hint"],
                          f"Biten bekleme: {hit['done']}" + (f" · ort. {_days_text(hit['avg'])} · medyan "
                                                              f"{_days_text(hit['median'])} · %85 sınırı "
                                                              f"{_days_text(hit['p85'])}" if hit["done"] else "")]
-                QToolTip.showText(e.globalPosition().toPoint(), "<br>".join(lines), self)
+                QToolTip.showText(e.globalPos(), "<br>".join(lines), self)
             else:
-                from PyQt6.QtWidgets import QToolTip
                 QToolTip.hideText()
             return True
         return super().event(e)

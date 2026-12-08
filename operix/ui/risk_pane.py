@@ -5,7 +5,7 @@
 waits for, and its dependencies (what it waits for, what waits for it). Every change goes through services/risks.py."""
 from datetime import date, timedelta
 
-from PyQt6.QtWidgets import QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QMessageBox, QScrollArea, QVBoxLayout, QWidget
 
 from .. import fmt
 from ..services import risks
@@ -15,6 +15,26 @@ from .task_dialogs import (AskDialog, _combo, _detail_box, _Dialog, _html, _line
                            _text, date_edit)
 from .theme import T
 from .widgets import button, label
+
+
+SECTION_HELP = {
+    'Riskler': (
+        'İşi etkileyebilecek bir olay için Risk ekle seçeneğini kullanın. Seviye, seçtiğiniz olasılık ve etkiden hesaplanır.',
+        'Önlem, olayın olasılığını veya etkisini azaltmak içindir. B planı, olay gerçekleşirse ne yapılacağını belirtir. Takip tarihi, riski yeniden değerlendireceğiniz gündür.',
+    ),
+    'Aksiyonlar': (
+        'Yapılacak somut işi, sorumlusunu ve terminini kaydedin. Aksiyonu isterseniz bir riske bağlayabilirsiniz.',
+        'İş tamamlanınca Yapıldı ile bildirin. Müdür veya Yönetici (Admin), sonucu kontrol edip Doğrula ile kaydeder. İptal için gerekçe gerekir.',
+    ),
+    'Kararlar': (
+        'Yönetim kararı gerektiren bir konu için Karar talebi açın. Beklenen kararı yazın, gerekiyorsa yetkiliyi ve hedef tarihi belirtin.',
+        'Müdür veya Yönetici (Admin), seçili talebe verilen yanıtı Kararı kaydet ile iş geçmişine işler.',
+    ),
+    'Bağımlılıklar': (
+        'Bu iş başka bir işe bağlıysa öncül işi ve bağlantı türünü seçin. Örneğin Bitiş → başlangıç, öncül iş tamamlanınca bu işin başlayabileceğini ifade eder.',
+        'Gecikme alanı iki iş arasındaki zaman farkını iş günü olarak gösterir. Bağlantıyı işin yönetim yetkisine sahip kişi düzenler.',
+    ),
+}
 
 
 class RiskDialog(_Dialog):
@@ -157,7 +177,15 @@ class RiskPane(QWidget):
             head = label(title)
             head.setStyleSheet("font-weight:600;")
             lay.addSpacing(4)
-            lay.addWidget(head)
+            heading = QHBoxLayout()
+            heading.setSpacing(6)
+            heading.addWidget(head)
+            info = button("", "info", variant="ghost", tip="Bu bölüm nasıl kullanılır?")
+            info.setAccessibleName(tr_("Bu bölüm nasıl kullanılır?") + " " + tr_(title))
+            info.clicked.connect(lambda: self._show_section_help(title))
+            heading.addWidget(info)
+            heading.addStretch(1)
+            lay.addLayout(heading)
             tb = make_table(heads, stretch=[stretch], keep=[0])
             lay.addWidget(tb)                          # as tall as its rows (fit_rows)
             none = label(empty_text, muted=True)       # nothing yet: one line, not an empty table
@@ -194,6 +222,9 @@ class RiskPane(QWidget):
                                           ("Kaldır", "trash", self.remove_link)], "Bağlı iş yok.")
         lay.addStretch(1)
         self.data: dict = {}
+
+    def _show_section_help(self, title: str):
+        QMessageBox.information(self, tr_(title), "\n\n".join(tr_(line) for line in SECTION_HELP[title]))
 
     def reload(self):
         c = self.card

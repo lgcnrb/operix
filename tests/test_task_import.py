@@ -74,7 +74,7 @@ def test_headers_of_the_old_plan_and_of_the_own_export_are_recognised():
     assert got == {"title": "İş tanımı", "category": "Kategori", "place": "Hat / bölge", "owner": "Sorumlu",
                    "priority": "Öncelik", "status": "Durum", "plan_start": "Plan başlangıç", "plan_end": "Termin",
                    "first_due": "İlk termin", "machine": "Makine / ekipman", "actual_end": "Gerçek bitiş",
-                   "notes": "Açıklama"}
+                   "notes": "Açıklama", "result": "Sonuç"}
     assert f("Birim") is None and f("Gecikme (gün)") is None
 
 
@@ -127,6 +127,23 @@ def test_import_creates_tasks_through_the_rules_and_never_twice(org):
         assert again.owners["Q"] == u["q"]["id"]                                  # suggested from the last import
 
 
+def test_ambiguous_owner_requires_selection_and_remembers_it(org, tmp_path):
+    eng, users, dept, _ = org
+    source = _plan(tmp_path / "isimler.xlsx", [
+        ("Kontrol", D(-2), D(2), None, "Normal", "", "", "Ali Koç"),
+        ("Bakım", D(-2), D(2), None, "Normal", "", "", "ali.k"),
+    ])
+    with session_scope(eng) as s:
+        other = auth.create_user(s, "ali.ikinci", "Ali Koç", "STAFF", "abc12345", department_id=dept)
+        s.flush()
+        preview = task_import.read(s, users["mgr"], source)
+        assert preview.owners == {"Ali Koç": None, "ali.k": users["q"]["id"]}
+        labels = {u["id"]: u["name"] for u in tasks.assignable_users(s, users["mgr"])}
+        assert labels[other.id] == "Ali Koç (ali.ikinci)" and labels[users["q"]["id"]] == "Ali Koç (ali.k)"
+        task_import.apply(s, users["mgr"], preview, {**preview.owners, "Ali Koç": other.id}, dept)
+        assert task_import.read(s, users["mgr"], source).owners["Ali Koç"] == other.id
+
+
 def test_user_choices_on_the_preview_are_applied(org):
     eng, u, d, path = org
     with session_scope(eng) as s:
@@ -155,6 +172,31 @@ def test_only_task_creators_import_and_bad_files_are_explained(org, tmp_path):
         wb.save(empty)
         with pytest.raises(task_import.ImportError_, match="İş tanımı"):
             task_import.read(s, u["mgr"], empty)
+
+
+def test_every_workflow_status_survives_excel_export_and_import(org, tmp_path):
+    from operix.services import excel
+    eng, users, dept, _ = org
+    path = tmp_path / "durum.xlsx"
+    states = list(tasks.STATUS_LABELS)
+    source = [(state + " görev", D(-5), D(-2), D(-3) if state in (tasks.WAITING, tasks.DONE) else None,
+               "Normal", "", tasks.STATUS_LABELS[state], "W") for state in states]
+    with session_scope(eng) as session:
+        preview = task_import.read(session, users["mgr"], _plan(path, source))
+        task_import.apply(session, users["mgr"], preview, preview.owners, dept)
+        rows = tasks.list_tasks(session, users["mgr"], view="all")
+        assert {r["status"] for r in rows} == set(states)
+        out = tmp_path / "export.xlsx"
+        excel.export_tasks(rows, str(out))
+        session.rollback()  # the destination has the same users and no tasks
+    with session_scope(eng) as session:
+        back = task_import.read(session, users["mgr"], out)
+        assert all(r.include for r in back.rows)
+        task_import.apply(session, users["mgr"], back, back.owners, dept)
+        assert {t.title: t.status for t in session.scalars(select(Task))} == {r["title"]: r["status"] for r in rows}
+        assert {r.title: r.target for r in back.rows} == {r["title"]: r["status"] for r in rows}
+        waiting = session.scalar(select(Task).where(Task.status == tasks.WAITING))
+        assert waiting.actual_end == TODAY - timedelta(days=3) and not waiting.approved_by
 
 
 def test_template_and_own_export_read_back(org, tmp_path):
@@ -203,12 +245,25 @@ def test_import_window(org, monkeypatch):
     from operix.ui.task_import_dialog import TaskImportDialog
     eng, u, d, path = org
     dlg = TaskImportDialog(Context(eng, u["mgr"]), path=str(path))
+    dlg.resize(800, 600)
+    dlg.show()
+    from PyQt6.QtWidgets import QApplication
+    QApplication.processEvents()
+    assert not dlg.mapping_panel.isVisible() and dlg.table.height() >= 180
+    dlg.mapping_toggle.click()
+    assert dlg.mapping_panel.isVisible()
     assert dlg.body.isVisibleTo(dlg) and dlg.table.rowCount() == 9 and "Aktar (8 iş)" == dlg.ok_btn.text()
-    assert set(dlg.owner_boxes) == {"E", "Q", "R", "W"} and dlg.owner_boxes["W"].currentData() == u["w"]["id"]
+    assert set(dlg.owner_boxes) == {"", "E", "Q", "R", "W"} and dlg.owner_boxes["W"].currentData() == u["w"]["id"]
     dlg.owner_boxes["Q"].setCurrentIndex(dlg.owner_boxes["Q"].findData(u["q"]["id"]))
+    for code in ("E", "R"):
+        dlg.owner_boxes[code].setCurrentIndex(dlg.owner_boxes[code].findData(u["staff"]["id"]))
     assert "Ali Koç" in dlg.table.item(0, 4).text()
     dlg.table.item(8, 0).setCheckState(Qt.CheckState.Unchecked)                  # untick the last row
     assert dlg.ok_btn.text() == "Aktar (7 iş)"
+    dlg.dates[0].setDate(QDate(TODAY.year, TODAY.month, TODAY.day).addDays(-100))
+    assert not dlg.ok_btn.isEnabled()
+    dlg.dates[0].setDate(QDate(TODAY.year, TODAY.month, TODAY.day))
+    assert dlg.ok_btn.isEnabled()
     dlg.only_warn.setChecked(True)
     assert dlg.table.isRowHidden(0) and not dlg.table.isRowHidden(1)
     dlg.dates[3].setDate(QDate(TODAY.year, TODAY.month, TODAY.day).addDays(9))  # the suggested end of row 4

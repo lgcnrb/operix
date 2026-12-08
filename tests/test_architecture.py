@@ -152,6 +152,36 @@ def test_backup_restore_roundtrip(tmp_path, monkeypatch):
     eng.dispose()
 
 
+def test_recover_mirrored_attachment_on_empty_install(engine, tmp_path, monkeypatch):
+    source_files = tmp_path / "original"
+    monkeypatch.setattr(db, "FILES_DIR", source_files)
+    monkeypatch.setattr(tasks, "FILES_DIR", source_files)
+    with session_scope(engine) as session:
+        tid = _with_task(session)
+        user = auth.user_dict(session.scalar(select(auth.User)))
+        fid = tasks.add_file(session, user, tid, "kanit.txt", data=b"evidence")
+    backup = db.mirror_backup(engine, tmp_path)
+    fresh = make_engine(f"sqlite:///{tmp_path / 'fresh.db'}")
+    init_db(fresh)
+    monkeypatch.setattr(db, "FILES_DIR", tmp_path / "new-files")
+    monkeypatch.setattr(tasks, "FILES_DIR", db.FILES_DIR)
+    mirrored = next((backup.parent / "files").iterdir())
+    mirror_bytes = mirrored.read_bytes()
+    mirrored.write_bytes(b"")
+    assert db.restore_attachments_preview(backup) == (0, 0, {mirrored.name})
+    with pytest.raises(ValueError, match="eksik"):
+        db.restore_database(fresh, backup)
+    assert db.inspect_backup(fresh.url.database)["tasks"] == 0
+    mirrored.write_bytes(mirror_bytes)
+    assert db.restore_attachments_preview(backup) == (0, 1, frozenset())
+    db.restore_database(fresh, backup)
+    with session_scope(fresh) as session:
+        path, name = tasks.file_path(session, user, fid)
+        assert name == "kanit.txt" and path.read_bytes() == b"evidence"
+    assert db.restore_attachments_preview(backup) == (1, 0, frozenset())
+    fresh.dispose()
+
+
 def test_schema_matches_models(tmp_path, monkeypatch):
     """Every table / column in the model exists in the database. If a new column is added and _NEW_COLUMNS / the
     migration is forgotten, this test and the health check catch it."""
@@ -345,3 +375,19 @@ def test_every_code_folder_is_a_package():
     missing = [str(d.relative_to(root.parent)) for d in [root, *root.rglob("*")]
                if d.is_dir() and d.name != "__pycache__" and any(d.glob("*.py")) and not (d / "__init__.py").exists()]
     assert missing == []
+
+
+def test_staff_calendar_migration_from_every_day(engine):
+    from datetime import date
+    from operix.workdays import from_settings
+
+    with db.session_scope(engine) as s:
+        db.set_setting(s, "work_week", "1234567")
+    with engine.begin() as c:
+        c.exec_driver_sql("PRAGMA user_version = 9")
+    db.migrate(engine, backup=False)
+    with db.session_scope(engine) as s:
+        calendar = from_settings(s)
+        assert calendar.is_workday(date(2026, 12, 5))
+        assert not calendar.is_workday(date(2026, 12, 6))
+        assert calendar.between(date(2026, 12, 4), date(2026, 12, 7)) == 2

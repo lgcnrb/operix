@@ -48,6 +48,16 @@ class PlaceDepartment(Base):
     department_id: Mapped[int] = mapped_column(ForeignKey("department.id"), primary_key=True, index=True)
 
 
+class EngineerArea(Base):
+    __tablename__ = "engineer_area"
+    __table_args__ = (UniqueConstraint("user_id", "place_id", "machine_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id"), index=True)
+    place_id: Mapped[int] = mapped_column(ForeignKey("pick_value.id"))
+    machine_id: Mapped[int | None] = mapped_column(ForeignKey("pick_value.id"), nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
 class User(Base):
     __tablename__ = "app_user"
     id: Mapped[int] = mapped_column(primary_key=True)

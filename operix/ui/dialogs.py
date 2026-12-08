@@ -2,11 +2,12 @@
 # OPERIX — Digital Operations Management Platform. See LICENSE.
 # SPDX-License-Identifier: MIT
 """User dialogs: new / edit user, reset password."""
-from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLineEdit, QVBoxLayout)
+from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLineEdit, QScrollArea,
+                             QVBoxLayout, QWidget)
 
 from ..config import ROLES
 from ..services import auth
-from .widgets import button, label
+from .widgets import Card, button, dialog_header, divider, label
 
 
 def _err_label() -> object:
@@ -52,12 +53,26 @@ class UserDialog(QDialog):
         self.ctx, self.user = ctx, user
         self.role_info = ROLE_INFO
         self.setWindowTitle("Kullanıcıyı düzenle" if user else "Yeni kullanıcı")
-        self.setMinimumWidth(620)
+        screen = self.screen().availableGeometry()
+        self.resize(min(620, screen.width() - 32), min(720, screen.height() - 72))
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(24, 22, 24, 20)
-        lay.setSpacing(10)
-        lay.addWidget(label(self.windowTitle(), h2=True))
+        lay.setContentsMargins(20, 16, 20, 16)
+        lay.setSpacing(12)
+        lay.addWidget(dialog_header(
+            self.windowTitle(),
+            "Kullanıcı bilgileri, rol, birim ve açık sayfalar" if user else "Yeni kullanıcı hesabı ve erişim yetkileri",
+            "user", tone="primary"))
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        content = QWidget()
+        fields = QVBoxLayout(content)
+        fields.setContentsMargins(0, 0, 8, 0)
+        fields.setSpacing(12)
+        scroll.setWidget(content)
+        lay.addWidget(scroll, 1)
+        acc_card = Card("Hesap bilgileri", icon_name="user")
         form = QFormLayout()
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         form.setVerticalSpacing(10)
         self.username, self.full = QLineEdit(), QLineEdit()
         self.username.setPlaceholderText("örn. ayse.k  (harf, rakam, . veya _ · en az 3)")
@@ -86,8 +101,12 @@ class UserDialog(QDialog):
             w.setMinimumHeight(36)
         form.addRow("Kullanıcı adı", self.username)
         form.addRow("Ad soyad", self.full)
-        form.addRow("Rol", self.role)
-        form.addRow("", self.role_desc)
+        role_col = QVBoxLayout()
+        role_col.setContentsMargins(0, 0, 0, 0)
+        role_col.setSpacing(6)
+        role_col.addWidget(self.role)
+        role_col.addWidget(self.role_desc)
+        form.addRow("Rol", role_col)
         form.addRow("Birim", self.dept)
         form.addRow("E-posta", self.email)
         self_edit = bool(user) and user["username"] == ctx.username
@@ -115,13 +134,16 @@ class UserDialog(QDialog):
         else:
             form.addRow("Geçici parola", _password_row(self.pw))
             form.addRow("", self.web)
-        lay.addLayout(form)
-        self._pages_box(lay, user)
+        acc_card.body.addLayout(form)
+        fields.addWidget(acc_card)
+        self._pages_box(fields, user)
         if not user:
-            lay.addWidget(label("Kullanıcı ilk girişte parolasını değiştirmek zorunda kalır. Geçici parolayı "
+            fields.addWidget(label("Kullanıcı ilk girişte parolasını değiştirmek zorunda kalır. Geçici parolayı "
                                 "kullanıcıya güvenli bir yoldan iletin.", muted=True, wrap=True))
+        fields.addStretch(1)
         self.err = _err_label()
         lay.addWidget(self.err)
+        lay.addWidget(divider())
         row = QHBoxLayout()
         row.addStretch(1)
         c = button("Vazgeç")
@@ -138,29 +160,25 @@ class UserDialog(QDialog):
     def _role_changed(self, *_):
         self.role_desc.setText(self.role_info.get(self.role.currentData(), ""))
         # a wrapped label in a form keeps the height of one line: give it the height its text needs
-        width = max(self.role.width(), self.minimumWidth() - 180)
-        self.role_desc.setMinimumHeight(self.role_desc.heightForWidth(width))
-        self.adjustSize()
+        self.role_desc.updateGeometry()
         if hasattr(self, "page_checks"):
             self._fill_pages(default=True)
 
     # ---- pages this user sees (the administrator chooses; role default otherwise)
     def _pages_box(self, lay, user):
-        from PyQt6.QtWidgets import QGridLayout, QGroupBox
-        from ..navigation import NAV
-        box = QGroupBox("Açık sayfalar")
-        v = QVBoxLayout(box)
-        v.addWidget(label("Kullanıcının menüsünde görünen sayfalar. İşaretlenmeyen sayfa menüde çıkmaz ve açılamaz. "
-                          "Yönetici her sayfayı görür.", muted=True, wrap=True))
+        from PyQt6.QtWidgets import QGridLayout
+        from ..navigation import NAV, NOT_CHOSEN
+        box = Card("Açık sayfalar",
+                   "Kullanıcının menüsünde görünen sayfalar. İşaretlenmeyen sayfa menüde çıkmaz ve açılamaz. "
+                   "Yönetici her sayfayı görür.", icon_name="shield")
         self.page_grid = QGridLayout()
         self.page_grid.setHorizontalSpacing(18)
-        from ..navigation import NOT_CHOSEN
         self.page_checks: dict[str, QCheckBox] = {key: QCheckBox(title) for key, title, *_r in NAV
                                                   if key not in NOT_CHOSEN}      # part of Settings, not a page
-        v.addLayout(self.page_grid)
+        box.body.addLayout(self.page_grid)
         reset = button("Rol varsayılanına dön", "refresh", variant="ghost")
         reset.clicked.connect(lambda: self._fill_pages(default=True))
-        v.addWidget(reset)
+        box.actions.addWidget(reset)
         lay.addWidget(box)
         self._chosen = user.get("pages") if user else None
         self._fill_pages(default=False)
@@ -215,18 +233,23 @@ class ResetPasswordDialog(QDialog):
         super().__init__(parent)
         self.ctx, self.user = ctx, user
         self.setWindowTitle("Parola sıfırla")
-        self.setMinimumWidth(460)
+        self.setMinimumWidth(480)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(24, 22, 24, 20)
-        lay.setSpacing(10)
-        lay.addWidget(label(f"{user['full_name']} ({user['username']}) için geçici parola", h2=True))
+        lay.setContentsMargins(20, 16, 20, 16)
+        lay.setSpacing(12)
+        lay.addWidget(dialog_header("Parola sıfırla",
+                                    f"{user['full_name']} ({user['username']}) için geçici parola",
+                                    "lock", tone="warning"))
+        card = Card()
         self.pw = QLineEdit()
         self.pw.setPlaceholderText("En az 8 karakter, harf ve rakam · Oluştur ile üretebilirsiniz")
-        lay.addLayout(_password_row(self.pw))
-        lay.addWidget(label("Hesap kilitliyse kilit de açılır. Kullanıcı bir sonraki girişte yeni parolasını belirler.",
-                            muted=True, wrap=True))
+        card.body.addLayout(_password_row(self.pw))
+        card.body.addWidget(label("Hesap kilitliyse kilit de açılır. Kullanıcı bir sonraki girişte yeni parolasını belirler.",
+                                  muted=True, wrap=True))
+        lay.addWidget(card)
         self.err = _err_label()
         lay.addWidget(self.err)
+        lay.addWidget(divider())
         row = QHBoxLayout()
         row.addStretch(1)
         c = button("Vazgeç")

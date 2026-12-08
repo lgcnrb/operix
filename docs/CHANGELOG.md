@@ -3,6 +3,12 @@
 Newest first. "Schema N" means the database is upgraded to version N automatically on the first start, after a backup.
 
 ## 0.1.0 (not released yet)
+
+- Task lists, cards and reminders use the calendar date to identify work due today. If a deadline falls on an upcoming non-working day and there are zero working days left, they show the deadline date.
+- Excel import asks for an owner choice when a name matches multiple accounts. Assignment lists show usernames beside duplicate display names.
+- Excel exports preserve literal text, signed numbers and percentages in mixed indicator columns. Report exports replace the destination file only after writing succeeds.
+- The Windows demo builder accepts a separate output folder with `--dist-dir` and preserves existing demo data when rebuilding.
+
 - **Calendar, free to move** (desktop and web): widths of 1 week, 2 weeks, a month, 3 / 6 months and a year, or any
   range by its start and end date; the arrows move by half of what is shown, *Today* brings today into view; drag
   the time line to move it, Ctrl + wheel zooms around the date under the mouse, Shift + wheel / ← → move, + / −

@@ -11,19 +11,18 @@ from ... import fmt
 from ...services import departments, picklists, tasks
 from ..base import Cell, Page, make_table, selected_key, set_rows
 from ..task_dialogs import PRIORITY_TONE, TaskFormDialog, open_card
-from ..widgets import Card, Segmented, button, flow_host, label, search_edit
+from ..widgets import Card, Segmented, button, divider, flow_host, label, search_edit
 
 VIEWS = [("open", "Açık"), ("mine", "Bana atanan"), ("overdue", "Geciken"), ("due_soon", "Yaklaşan"),
          ("hold", "Beklemede"), ("waiting", "Onay bekleyen"), ("done", "Tamamlanan"), ("cancelled", "İptal"),
          ("all", "Tümü")]
-COUNTED = ("open", "mine", "overdue", "due_soon", "hold", "waiting")
 
 
 def when(r: dict) -> Cell:
     """Remaining / late work days as a coloured, sortable cell (late: against the current deadline; a missing delay
     reason is said)."""
     if r["overdue"]:
-        text = f"{r['late_days']} iş günü gecikti" if r["late_days"] else "gecikti"
+        text = f"{r['late_days']} iş günü gecikti" if r["late_days"] else "Termin geçti (0 iş günü)"
         return Cell(text + (" · neden yok" if r["delay_missing"] else ""), "danger", num=-r["late_days"] - 1,
                     bold=True)
     if r["status"] in (tasks.DONE, tasks.WAITING):
@@ -33,7 +32,7 @@ def when(r: dict) -> Cell:
     if r["status"] in (tasks.CANCELLED, tasks.PROPOSED) or r["days_left"] is None:
         return Cell("—", "muted", num=10 ** 6)
     left = r["days_left"]
-    return Cell("bugün" if left == 0 else f"{left} iş günü kaldı", "warning" if r["due_soon"] else None, num=left)
+    return Cell(fmt.due_text(r["plan_end"], left, r["due_today"]), "warning" if r["due_soon"] else None, num=left)
 
 
 class TasksPage(Page):
@@ -79,19 +78,22 @@ class TasksPage(Page):
         for k, v in tasks.PRIORITY_LABELS.items():
             self.f_prio.addItem(v, k)
         self.f_prio.addItem("Yüksek + kritik", "HIGH+")
-        clear = button("", "x", variant="ghost", tip="Filtreleri temizle")
-        clear.clicked.connect(self.clear_filters)
-        filters.layout().addWidget(clear)
+        self.b_clear = button("Temizle", "x", variant="ghost", tip="Filtreleri temizle")
+        self.b_clear.clicked.connect(self.clear_filters)
+        self.b_clear.setVisible(False)
+        filters.layout().addWidget(self.b_clear)
         card.body.addLayout(bar)
         card.body.addWidget(filters)
+        card.body.addWidget(divider())
         self.table = make_table(["No", "İş tanımı", "Birim", "Hat / bölge", "Makine", "Sorumlu", "Öncelik", "Durum",
                                  "İlerleme", "Termin", "Süre durumu"], stretch=[1], keep=[0, 7, 9, 10])
         self.table.doubleClicked.connect(lambda _: self.open_task(selected_key(self.table)))
         card.body.addWidget(self.table, 1)
+        card.body.addWidget(divider())
         foot = QHBoxLayout()
         self.count = label("", muted=True)
         foot.addWidget(self.count, 1)
-        self.b_open = button("İşi aç", "check-square")
+        self.b_open = button("İşi aç", "check-square", variant="primary")
         self.b_open.clicked.connect(lambda: self.open_task(selected_key(self.table)))
         foot.addWidget(self.b_open)
         card.body.addLayout(foot)
@@ -166,9 +168,9 @@ class TasksPage(Page):
         self._fill_filters()
         with self.ctx.scope() as s:
             self.rows = tasks.list_tasks(s, self.ctx.user, view=self.seg.current)
-            counts = {v: len(tasks.list_tasks(s, self.ctx.user, view=v)) for v in COUNTED if v in self.seg.buttons}
+            counts = tasks.view_counts(s, self.ctx.user)
         for key, text in VIEWS:
-            if key in counts:
+            if key in counts and key in self.seg.buttons:
                 self.seg.set_text(key, f"{text} ({counts[key]})")
         self._fill()
 
@@ -190,8 +192,18 @@ class TasksPage(Page):
             out.append(r)
         return out
 
+    def _active_filter_count(self) -> int:
+        n = sum(1 for box in (self.f_dept, self.f_place, self.f_owner, self.f_prio, self.f_cat) if box.currentData())
+        return n + (1 if self.search.text().strip() else 0)
+
     def _fill(self, *_):
         rows = self._visible_rows()
+        af = self._active_filter_count()
+        self.b_clear.setVisible(af > 0)
+        if af > 0:
+            self.b_clear.setText(f"Temizle ({af})")
+        self.table.empty_text = ("Seçili filtrelere uyan iş yok — filtreleri temizleyin" if af else
+                                 "Bu görünümde henüz iş yok")
         set_rows(self.table, [[Cell(f"#{r['id']}", num=r["id"], align="left"),
                                Cell(r["title"], bold=r["priority"] in ("HIGH", "CRITICAL")), r["department"] or "—",
                                r["place"] or "—", r["machine"] or "—",
@@ -221,13 +233,16 @@ class TasksPage(Page):
             self.seg.set_current("all")
 
     def new_task(self):
-        if not self.ctx.can("task_create"):
+        manager = self.ctx.can("task_create")
+        if not (manager or self.ctx.can("task_propose")):
             return
         preset = {"department_id": self.f_dept.currentData(), "owner_id": self.f_owner.currentData(),
                   "place": self.f_place.currentData() or ""}
         dlg = TaskFormDialog(self.ctx, None, self, preset)
         if dlg.exec():
-            self.ctx.ok(f"İş açıldı: #{dlg.task_id}", action=("Aç", lambda: self.open_task(dlg.task_id)))
+            text = (f"İş açıldı: #{dlg.task_id}" if manager else
+                    f"İş önerildi: #{dlg.task_id} · yönetici onayına gitti")
+            self.ctx.ok(text, action=("Aç", lambda: self.open_task(dlg.task_id)))
             self.ctx.data_changed.emit()
 
     def export(self):

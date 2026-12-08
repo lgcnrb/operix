@@ -58,7 +58,7 @@ Object.assign(L, {
   backHalf: "Geri (görünen aralığın yarısı)", fwdHalf: "İleri (görünen aralığın yarısı)", lgDrag: "sürükleyerek kaydırın · Ctrl + tekerlek: yakınlaştır",
   openOnly: "Açık işler", allTasks2: "Tüm işler", noneInRange: "Bu aralıkta iş yok",
   gNone: "Gruplama yok", gDept: "Birime göre", gOwner: "Sorumluya göre", gPlace: "Hat / bölgeye göre",
-  lateWd: "{n} iş günü gecikti", lateG: "Gecikti", leftWd: "Termine {n} iş günü kaldı.", passedG: "geçti",
+  lateWd: "{n} iş günü gecikti", lateG: "Termin geçti (0 iş günü)", leftWd: "Termine {n} iş günü kaldı.", passedG: "geçti",
   delayMissingG: "gecikme nedeni eksik", planG: "Plan", actualG: "Gerçek",
   lgRun: "devam ediyor", lgWait: "beklemede / onay bekliyor", lgHold: "askıda", lgDone: "tamamlandı", lgLate: "gecikti",
   lgProg: "çubuğun içi: ilerleme", lgAct: "alttaki ince çizgi: gerçekleşen", lgFu: "takip tarihi", lgFirst: "ilk termin",
@@ -158,7 +158,7 @@ Object.assign(L, {
   msgHold: "{s}: {r}", msgParty: " · bekleniyor: {p}", msgFollow: "Takip tarihi ({d}) geçti; durumu güncelleyin.",
   msgNoReason: " Gecikme nedeni ve aksiyonu girilmedi — 'Gecikme bildir' ile kaydedin.", msgOverdueNoDays: "⛔ Termin geçti; iş hâlâ bitmedi.",
   needResult: "Yapılan işi / sonucu yazın", needAction: "Yapılacak aksiyonu yazın", needNote: "Açıklamayı yazın",
-  lateNoReason: " · neden yok", lateW: "gecikti", lateDoneNoDays: "geç bitti", tResult: "Sonuç", tQuality: "Veri kalitesi",
+  lateNoReason: " · neden yok", lateW: "Termin geçti (0 iş günü)", lateDoneNoDays: "geç bitti", tResult: "Sonuç", tQuality: "Veri kalitesi",
   wkDays: "Pzt,Sal,Çar,Per,Cum,Cmt,Paz", kMyOpen: "Açık işlerim",
   iSupport: "Destek", aSupport: "Destek personeli", current: "Şu an",
   qSupport: "Destek verenler işi görür, not ve dosya ekler; iş sorumlusunun kalır, destek verenin iş sayısına eklenmez.",
@@ -225,13 +225,18 @@ const PRIO_ORDER = { CRITICAL: 0, HIGH: 1, NORMAL: 2, LOW: 3 };
 const toneOf = r => r.overdue ? "danger" : r.tone === "neutral" ? "" : r.tone;
 function svgEl(tag, attrs) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; }
 const lateText = r => r.late_days ? fill("lateBy", { n: r.late_days }) : t("lateW");
+function remainingText(r) {
+  if (r.due_today) return t("dueToday");
+  if (r.days_left === 0) return t("iDue") + ": " + day(r.plan_end);
+  return fill("daysLeft", { n: r.days_left });
+}
 function whenText(r) {                                   // work days: '3 iş günü gecikti', 'bugün bitmeli', '2 iş günü kaldı'
   if (r.overdue) return lateText(r);
   if ((r.status === "DONE" || r.status === "WAITING_APPROVAL") && r.actual_end)
     return fill("doneOn", { d: day(r.actual_end) }) + (r.late_first ? " · " + fill("lateFin", { n: r.late_first }) : "");
   if (r.status === "CANCELLED") return t("cancelledW");
   if (r.days_left === null || r.days_left === undefined) return t("noDate");
-  return r.days_left === 0 ? t("dueToday") : fill("daysLeft", { n: r.days_left });
+  return remainingText(r);
 }
 function whenCell(r) {
   if (r.overdue) return { node: h("b", { class: "tone-danger", text: lateText(r) + (r.delay_missing ? t("lateNoReason") : "") }), v: -r.late_days - 1 };
@@ -239,7 +244,7 @@ function whenCell(r) {
     return { node: h("span", { class: r.on_time === false ? "tone-warning" : "tone-success",
       text: r.late_first ? fill("lateDoneW", { n: r.late_first }) : r.on_time === false ? t("lateDoneNoDays") : t("onTimeW") }), v: 1e5 + (r.late_first || 0) };
   if (r.status === "CANCELLED" || r.status === "PROPOSED" || r.days_left === null) return { t: "—", v: 1e6 };
-  return { node: h("span", { class: r.due_soon ? "tone-warning" : "", text: r.days_left === 0 ? t("dueToday") : fill("daysLeft", { n: r.days_left }) }), v: r.days_left };
+  return { node: h("span", { class: r.due_soon ? "tone-warning" : "", text: remainingText(r) }), v: r.days_left };
 }
 const pct = v => v === null || v === undefined ? "—" : "%" + fmt(v);
 function prog(value, tone) {
@@ -616,52 +621,93 @@ function newTaskBtn() {                                 // managers open tasks; 
   return can("task_propose") ? btn(t("proposeTask"), "plus", "primary", () => taskForm(null), t("proposeTip")) : null;
 }
 
+async function editAreas(x, refresh = async () => {}) {
+    if (x.role !== "STAFF" || !x.active) return fail(tr("Aktif bir ekip lideri seçin"));
+    const options = await rd("engineer_assignments", { id: x.id });
+    const place = sel([["", tr("Hat seçin")], ...options.places.map(n => [n, n])]);
+    const machine = sel([["", tr("Hat geneli / makine seçilmedi")], ...options.machines.map(n => [n, n])]);
+    const list = h("div", { class: "list" });
+    const win = dialog(tr("Ekip lideri sorumlulukları") + " · " + x.full_name, h("div", { class: "col" },
+      form([[t("colPlace"), place], [t("fMachine"), machine]]), list), [{ text: tr("Sorumluluk ata"), onclick: async () => {
+        await act("engineer_assignment", { id: x.id, place: place.value, machine: machine.value, active: true });
+        await refresh();
+      } }]);
+    for (const row of options.rows) list.append(h("div", { class: "bar" },
+      h("span", { text: row.place + " · " + (row.machine || tr("Hat geneli")) }),
+      btn(tr("Atamayı kaldır"), "minus", "", async () => {
+        try { await act("engineer_assignment", { id: x.id, ...row, active: false }); await refresh(); win.close(); await editAreas(x, refresh); }
+        catch (e) { fail(e); }
+      })));
+  }
+
 async function taskForm(task, preset = {}) {
   let opt;
   try { opt = await taskOptions(true); } catch (e) { return fail(e); }
   const x = task || {}, manager = opt.manager, proposal = !manager && !task;
   const title = inp("text", x.title || "", { maxlength: 160, placeholder: t("titlePh") });
   const desc = h("textarea", { rows: 3, placeholder: t("descPh") }); desc.value = x.description || "";
-  const depts = opt.form_departments.length ? opt.form_departments : opt.departments.filter(d => d.id === opt.my_department);
-  const dept = sel([...(opt.admin ? [["", t("noDept")]] : []), ...depts.map(d => [d.id, d.name])],
-    x.department_id ?? preset.department_id ?? opt.my_department ?? "");
-  const owner = sel([]);
-  const fillOwners = keep => {
-    const did = Number(dept.value) || null;
-    const same = opt.users.filter(u => did && u.department_id === did), other = opt.users.filter(u => !same.includes(u));
-    owner.replaceChildren(h("option", { value: "", text: t("noOwnerOpt") }), ...[...same, ...other].map(u => h("option", { value: u.id, text: u.name })));
-    if (keep && !opt.users.some(u => u.id === keep) && x.owner) owner.append(h("option", { value: keep, text: x.owner }));
-    owner.value = keep ? String(keep) : "";
-  };
-  fillOwners(x.owner_id ?? preset.owner_id ?? (manager ? null : opt.me));
-  dept.addEventListener("change", () => fillOwners(Number(owner.value) || null));
+  const engineers = opt.users.filter(u => u.role === "STAFF" && (opt.admin || !opt.my_department || u.department_id === opt.my_department));
+  const owners = [["", tr("Ekip lideri seçin")], ...engineers.map(u => [u.id, u.name])];
+  if (x.owner_id && !engineers.some(u => u.id === x.owner_id)) owners.push([x.owner_id, x.owner]);
+  const owner = sel(owners, x.owner_id ?? (manager ? preset.owner_id : opt.me) ?? "");
+  const dept = h("span", { class: "muted" });
   const prio = sel(opt.priorities.map(p => [p.key, tr(p.label)]), x.priority || "NORMAL");
   const cats = [...opt.categories]; if (x.category && !cats.includes(x.category)) cats.push(x.category);
   const cat = sel([["", t("noCat")], ...cats.map(c => [c, tr(c)])], x.category || "");
-  const machines = [...opt.machines]; if (x.machine && !machines.includes(x.machine)) machines.push(x.machine);
-  const machine = sel([["", t("noMachine")], ...machines.map(c => [c, c])], x.machine || "");
-  const place = sel([]);
-  const fillPlaces = keep => {                         // the unit's lines / areas and the shared ones
-    const did = Number(dept.value) || null, links = opt.place_links || {};
-    const plc = opt.places.filter(n => !did || !(links[n] || []).length || links[n].includes(did));
-    if (keep && !plc.includes(keep)) plc.push(keep);
-    place.replaceChildren(...[["", t("noPlace")], ...plc.map(c => [c, c])].map(([v, l]) => h("option", { value: v, text: l })));
-    place.value = keep || "";
+  const machine = sel([]), place = sel([]);
+  const choices = (box, names, empty, keep) => {
+    box.replaceChildren(...[["", tr(empty)], ...names.map(n => [n, n])].map(([v, l]) => h("option", { value: v, text: l })));
+    box.value = keep || "";
+    box.disabled = !names.length;
   };
-  fillPlaces(x.place || preset.place || "");
-  dept.addEventListener("change", () => fillPlaces(place.value));
+  const fillMachines = initial => {
+    const lines = opt.areas[owner.value] || {};
+    const names = [...(lines[place.value] || [])];
+    if (initial && x.machine && !names.includes(x.machine)) names.push(x.machine);
+    choices(machine, names, place.value && !names.length ? "Bu hatta kayıtlı makine yok" : "Hat geneli / makine seçilmedi", initial ? x.machine : "");
+  };
+  const fillLines = initial => {
+    const person = opt.users.find(u => u.id === Number(owner.value));
+    dept.textContent = opt.departments.find(d => d.id === person?.department_id)?.name || "—";
+    const names = Object.keys(opt.areas[owner.value] || {});
+    if (initial && x.place && !names.includes(x.place)) names.push(x.place);
+    choices(place, names, names.length ? "Hat seçin" : "Atanmış hat yok",
+      initial && task ? x.place : names.length === 1 ? names[0] : "");
+    fillMachines(initial);
+  };
+  const hint = h("p", { class: "muted small" });
+  const manage = btn(tr("Hat ve makine ata"), "plus", "", async () => {
+    const lead = engineers.find(u => String(u.id) === owner.value);
+    if (!lead) return;
+    try {
+      await editAreas({ ...lead, active: true, full_name: lead.name }, async () => {
+        opt = await taskOptions(true);
+        refreshAreas();
+      });
+    } catch (error) { fail(error); }
+  });
+  const refreshAreas = (initial = false) => {
+    fillLines(initial);
+    manage.disabled = !engineers.some(u => String(u.id) === owner.value);
+    hint.textContent = tr(owner.value && !Object.keys(opt.areas[owner.value] || {}).length
+      ? "Bu ekip lideri için hat bulunamadı. Birimler ekranındaki hat bağlantılarını kontrol edin."
+      : "Hat genelindeki işler için makineyi boş bırakın.");
+  };
+  refreshAreas(true);
+  owner.addEventListener("change", () => refreshAreas());
+  place.addEventListener("change", () => fillMachines(false));
   const start = inp("date", x.plan_start || (task ? "" : iso(new Date())));
   const end = inp("date", x.plan_end || iso(new Date()), { required: true });
   const approval = h("input", { type: "checkbox" }); approval.checked = x.needs_approval !== false;
-  const reason = inp("text", "", { maxlength: 200, placeholder: t("reasonPh") });
-  if (!manager) { dept.disabled = true; owner.disabled = true; }
-  const rows = [[t("fTitle"), title], [t("fDesc"), desc], [t("colDept"), dept], [t("colOwner"), owner],
+  const reason = inp("text", "", { maxlength: 200, placeholder: ["DONE", "CANCELLED"].includes(x.status) ? tr("Kayıt düzeltmesinin nedeni (zorunlu)") : t("reasonPh") });
+  owner.disabled = !manager;
+  const rows = [[t("fTitle"), title], [t("fDesc"), desc], [tr("Sorumlu ekip lideri"), owner], [tr("Ekip liderinin birimi"), dept],
     [t("colPrio"), prio], [t("colPlace"), place], [t("fMachine"), machine], [t("fCat"), cat], [t("fStart"), start], [t("fEnd"), end]];
   if (task && x.status !== "PROPOSED") rows.push([t("fReason"), reason]);
   if (manager) rows.push([t("fApproval"), h("label", { class: "chk" }, approval, " " + t("approvalMine"))]);
   dialog(task ? `${t("editTask")} · #${task.id}` : proposal ? t("proposeTask") : t("newTask"), h("div", { class: "col" }, form(rows),
-    h("p", { class: "muted small", text: proposal ? t("proposeHint") : t("formHint") })), [{ text: proposal ? t("sendForApproval") : t("save"), icon: "check", onclick: async () => {
-      const body = { title: title.value, description: desc.value, department_id: dept.value, owner_id: owner.value, priority: prio.value,
+    opt.admin ? manage : null, hint), [{ text: proposal ? t("sendForApproval") : t("save"), icon: "check", onclick: async () => {
+      const body = { title: title.value, description: desc.value, owner_id: owner.value, priority: prio.value,
         category: cat.value, place: place.value, machine: machine.value, plan_start: start.value,
         plan_end: end.value, needs_approval: approval.checked ? 1 : 0 };
       const r = task ? await act("task_update", { id: task.id, version: x.version, reason: reason.value, ...body }) : await act("task_create", body);
@@ -736,7 +782,7 @@ async function taskCard(id) {
       : x.status === "WAITING_APPROVAL" ? msg("warn", t("msgWaiting"))
       : x.status === "CANCELLED" ? msg("info", fill("msgCancelled", { x: x.cancel_reason }))
       : x.follow_up_late ? msg("warn", fill("msgFollow", { d: day(x.follow_up) }))
-      : x.due_soon ? msg("warn", x.days_left === 0 ? t("msgToday") : fill("msgLeft", { n: x.days_left })) : null;
+      : x.due_soon ? msg("warn", remainingText(x)) : null;
     const openReq = x.requests.filter(r => r.status === "OPEN").length;
     const tabs = seg([["desc", t("tDesc")], ["notes", `${t("tNotes")} (${x.comments.length})`], ["delays", `${t("tDelays")} (${x.delays.length + x.holds.length})`],
       ["requests", `${t("tRequests")} (${openReq || x.requests.length})`], ["files", `${t("tFiles")} (${x.files.filter(f => !f.removed).length})`],
@@ -809,7 +855,7 @@ async function taskCard(id) {
     add("edit", "aEdit", "edit", "", async () => { d.close(); await taskForm(x); });
     // a slip (late start, missed follow-up target, missed deadline) needs its reason: the rows show only then
     const lateRows = () => {
-      const reason = sel(opt.reasons.map(r => [r.key, `${r.key} · ${tr(r.label)}`])), why = area(t("qSlipWhy"), 2);
+      const reason = sel(Object.entries(x.delay_reasons).map(([code, label]) => [code, `${code} · ${tr(label)}`])), why = area(t("qSlipWhy"), 2);
       const hint = h("p", { class: "tone-danger small" });
       const show = text => {
         for (const el of [reason, why, hint]) {
@@ -855,7 +901,7 @@ async function taskCard(id) {
       if (v) await run("task_resume", { note: v.note }); });
     add("delay", "aDelay", "alert", "", async () => {
       const v = await formDialog(t("aDelay"), t("qDelay") + " " + (c.edit ? t("qDelayMgr") : t("qDelayStaff")), [
-        ["reason", t("dReason"), sel(opt.reasons.map(r => [r.key, `${r.key} · ${tr(r.label)}`]))],
+        ["reason", t("dReason"), sel(Object.entries(x.delay_reasons).map(([code, label]) => [code, `${code} · ${tr(label)}`]))],
         ["note", t("dNote"), area(t("qDelayNote"))],
         ["source_kind", t("dSource"), sel([["", t("noSource")], ...opt.sources.map(r => [r.key, tr(r.label)])])],
         ["source", "", inp("text", "", { maxlength: 120, placeholder: t("qSourceName") })],
@@ -890,7 +936,7 @@ async function taskCard(id) {
     add("complete", "aComplete", "check", "primary", async () => {
       const direct = !x.needs_approval || c.approve || (can("task_approve") && c.edit);
       const date = inp("date", today, { max: today, min: x.actual_start || null });
-      const reason = sel(opt.reasons.map(r => [r.key, `${r.key} · ${tr(r.label)}`])), why = area(t("qLateWhy"), 2);
+      const reason = sel(Object.entries(x.delay_reasons).map(([code, label]) => [code, `${code} · ${tr(label)}`])), why = area(t("qLateWhy"), 2);
       const lateHint = h("p", { class: "tone-danger small" });
       const late = () => !!(x.first_due && date.value > x.first_due && !x.delays.some(r => r.stage === "DUE" || r.stage === "FINISH"));
       const showLate = () => {                         // the delay rows (and their labels) only when it ends late
@@ -1189,7 +1235,7 @@ ROUTES.calendar = async root => {
     if (r.next_action) lines.push(`${t("iNext")}: ${r.next_action}`);
     if (r.follow_up && OPEN.includes(r.status)) lines.push(`${t("iFollow")}: ${day(r.follow_up)}${r.follow_up_late ? ` (${t("passedG")})` : ""}`);
     if (r.overdue) lines.push(lateText(r) + (r.delay_missing ? " · " + t("delayMissingG") : ""));
-    else if (r.days_left != null && ["PLANNED", "IN_PROGRESS"].includes(r.status)) lines.push(fill("leftWd", { n: r.days_left }));
+    else if (r.days_left != null && ["PLANNED", "IN_PROGRESS"].includes(r.status)) lines.push(remainingText(r));
     return lines.join("\n");
   }
   let busy = false, again = false;
@@ -1393,6 +1439,7 @@ ROUTES.departments = async root => {
 
 // ================================================================ Lists (task categories)
 ROUTES.picklists = async (root, tab = "values", kind = "category") => {
+  if (kind === "delay" && can("settings")) return delayReasonPage(root);
   if (!["category", "place"].includes(kind)) kind = "category";
   header(root, "picklists");
   const d = await rd("picklists", { kind });
@@ -1414,10 +1461,33 @@ ROUTES.picklists = async (root, tab = "values", kind = "category") => {
         nameDialog(t("fix"), name, v => ed({ action: "rename", old: name, name: v })); })),
       btn(t("makePassive") + " / " + t("makeActive"), "archive", "", () => selRow(tb, name => { const r = rows.find(x => x.name === name); ed({ action: "active", name, active: !r.active }); }))];
   root.append(h("div", { class: "bar" }, seg([["category", t("cats")], ["place", t("places")]], kind, v => go(`#/picklists/${tab}/${v}`)),
+    can("settings") ? btn(tr("Gecikme nedenleri"), "clock", "", () => go("#/picklists/values/delay")) : null,
     h("span", { class: "grow" }), seg([["values", t("values")], ["similar", t("similar")]], tab, v => go(`#/picklists/${v}/${kind}`))),
     card(null, similar ? (rows.length ? t("mergeHint") : t("noSimilar")) : null, null, tb.el, can("lists") ? h("div", { class: "bar" }, ...bar) : null));
   root.lastChild.classList.add("fill");
 };
+
+async function delayReasonPage(root) {
+  header(root, "picklists");
+  const { rows } = await rd("delay_reason_catalog");
+  const tb = table([{ t: tr("Kod") }, { t: tr("Gecikme nedeni"), wrap: 1 }, { t: t("status") }],
+    rows.map(r => ({ key: r.code, cells: [r.code, tr(r.label), r.active ? t("active") : t("passive")] })), { select: "single" });
+  const save = async data => { await act("delay_reason_edit", data); render(); };
+  const edit = row => {
+    const input = inp("text", row?.label || "", { maxlength: 100 });
+    dialog(row ? tr("Gecikme nedenini düzelt") : tr("Yeni neden"), form([[tr("Gecikme nedeni"), input]]),
+      [{ text: t("save"), onclick: () => save({ code: row?.code, label: input.value }) }]);
+  };
+  const selected = fn => () => selRow(tb, code => fn(rows.find(r => r.code === code)));
+  root.append(card(tr("Gecikme nedenleri"),
+    tr("Pasif nedenler önceki kayıtlarda görünür. Yeni kayıtlarda etkin nedenler seçilir."), null,
+    h("div", { class: "bar" }, btn(t("back"), null, "", () => go("#/picklists/values/category")),
+      btn(tr("Yeni neden"), "plus", "primary", () => edit()),
+      btn(t("fix"), "edit", "", selected(edit)),
+      btn(t("makePassive") + " / " + t("makeActive"), "archive", "", selected(async row => {
+        try { await save({ code: row.code, active: !row.active }); } catch (error) { fail(error); }
+      }))), tb.el));
+}
 
 // ================================================================ Audit log
 ROUTES.audit_log = root => auditLog(root, true);
@@ -1489,7 +1559,7 @@ ROUTES.users = async (root, tab = "list") => {
     h("div", { class: "bar" }, btn(t("edit"), "edit", "", withSel(edit)), btn(t("resetPw"), "lock", "", withSel(async x => pwShow(await act("user_reset", { id: x.id })))),
       btn(t("unlock"), "unlock", "", withSel(async x => { await act("user_unlock", { id: x.id }); render(); })),
       btn(t("passiveAct"), "archive", "", withSel(async x => { await act("user_update", { id: x.id, full_name: x.full_name, role: x.role, active: !x.active, must_change: x.must_change, web_access: x.web_access, department_id: x.department_id, email: x.email }); render(); })),
-      h("span", { class: "grow" }), btn(t("delete"), "trash", "danger", withSel(async x => { if (await ask(t("delete") + " · " + x.username)) { await act("user_delete", { id: x.id }); render(); } }))))),
+      btn(tr("Ekip lideri sorumlulukları"), "edit", "", withSel(x => editAreas(x)))))),
     h("div", { class: "w2" }, detail)));
   fillU();
 };

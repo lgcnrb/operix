@@ -169,8 +169,7 @@ same way.
 1. Press **Tasks → New task** (**New task** on My panel does the same).
 2. Write a short, clear **Task description**: what and where. Put the scope and the points to watch in
    **Description**.
-3. Pick the **Unit**, **Owner**, **Priority**, **Line / area**, **Machine / equipment** and **Category** from the
-   lists.
+3. Select the **Responsible engineer**. Their unit appears automatically. Select an assigned line and, for machine-specific work, one of the machines assigned on that line. Leave the machine empty for line-wide work.
 4. Enter the **Start** and **Deadline**. To see the closing yourself, leave **Send it to me for approval when
    completed** ticked.
 5. Press **Save**.
@@ -625,8 +624,9 @@ line can belong to several units; a line linked to no unit is shared.
 ### 2 · Users
 
 **Users → New user**: name, user name, role, **unit** and email. The unit decides which tasks the person sees. If
-they will sign in from the web, give them **web access**. A user who appears in tasks is never deleted, only made
-inactive.
+they will sign in from the web, give them **web access**. Deactivate accounts when people leave.
+
+As admin, select the engineer, open **Engineer responsibilities**, select a line and machine, then press **Assign responsibility**. Repeat for additional lines or machines. Removing an assignment preserves earlier tasks. To correct a closed task, open **Edit task** as admin and record the reason.
 
 ![Users](guide/en/23_users.png)
 

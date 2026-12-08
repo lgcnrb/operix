@@ -11,7 +11,7 @@ from ... import fmt
 from ...services import risks
 from ..base import Cell, Page, make_table, selected_key, set_rows
 from ..theme import T
-from ..widgets import Card, KpiCard, Segmented, TileRow, label
+from ..widgets import Card, KpiCard, Segmented, TileRow, button, divider, label
 
 VIEWS = [("risks", "Riskler"), ("actions", "Aksiyonlar"), ("decisions", "Kararlar"), ("warnings", "Erken uyarılar"),
          ("critical", "Kritik yol")]
@@ -29,17 +29,21 @@ class RisksPage(Page):
                                                                       "warning"),
             ("warnings", "Erken uyarı", "activity", "primary"), ("critical_path", "Kritik yoldaki iş", "trend", "danger"))}
         for key, card in self.k.items():
-            card.setCursor(Qt.CursorShape.PointingHandCursor)
             view = {"risks": "risks", "critical": "risks", "actions_late": "actions", "decisions": "decisions",
                     "warnings": "warnings", "critical_path": "critical"}[key]
-            card.mousePressEvent = lambda _e, v=view: self.seg.set_current(v)
+            card.set_clickable(lambda v=view: self.seg.set_current(v))
         self.body.addWidget(TileRow(self.k.values(), min_w=150))
         self.seg = Segmented(VIEWS, "risks")
         self.seg.changed.connect(lambda _: self._fill())
         self.body.addWidget(self.seg)
         row = QHBoxLayout()
         row.setSpacing(14)
-        self.m_card = Card("Risk matrisi", "Açık riskler · olasılık × etki · hücreye tıklayınca liste süzülür")
+        self.m_card = Card("Risk matrisi", "Açık riskler · olasılık × etki · hücreye tıklayınca liste süzülür",
+                           icon_name="shield")
+        self.b_clear_cell = button("Süzgeci kaldır", "x", variant="ghost")
+        self.b_clear_cell.clicked.connect(self._clear_cell)
+        self.b_clear_cell.hide()
+        self.m_card.actions.addWidget(self.b_clear_cell)
         self.matrix = QGridLayout()
         self.matrix.setSpacing(4)
         self.m_card.body.addLayout(self.matrix)
@@ -51,8 +55,16 @@ class RisksPage(Page):
         card.body.addWidget(self.table, 1)
         from ..task_dialogs import _detail_box
         self.detail = _detail_box()                     # the chosen row in full: the narrow cells cut long texts
-        card.body.addWidget(self.detail)
+        detail_row = QHBoxLayout()
+        detail_row.setSpacing(10)
+        detail_row.addWidget(self.detail, 1)
+        self.b_open = button("İşi aç", "check-square", variant="primary")
+        self.b_open.clicked.connect(self._open)
+        self.b_open.hide()
+        detail_row.addWidget(self.b_open, 0, Qt.AlignmentFlag.AlignVCenter)
+        card.body.addLayout(detail_row)
         self.table.itemSelectionChanged.connect(self._show)
+        card.body.addWidget(divider())
         self.note = label("", muted=True, wrap=True)
         card.body.addWidget(self.note)
         row.addWidget(card, 1)
@@ -108,8 +120,15 @@ class RisksPage(Page):
                 box.mousePressEvent = lambda _e, pp=p, ii=j + 1: self._pick(pp, ii)
                 self.matrix.addWidget(box, i + 1, j + 1)
 
+    def _clear_cell(self):
+        self.cell = None
+        self.b_clear_cell.hide()
+        self._matrix()
+        self._fill()
+
     def _pick(self, p: int, i: int):
         self.cell = None if self.cell == (p, i) else (p, i)
+        self.b_clear_cell.setVisible(self.cell is not None)
         self.seg.set_current("risks")
         self._matrix()
         self._fill()
@@ -195,6 +214,7 @@ class RisksPage(Page):
         from ...i18n import t as tr_
         x, v = self._current(), getattr(self, "_view", "")
         self.detail.setVisible(x is not None)
+        self.b_open.setVisible(x is not None)
         if x is None:
             return
         e = lambda s: escape(str(s or "—"))

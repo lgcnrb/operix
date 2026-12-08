@@ -30,7 +30,7 @@ RULES = {
 STALE_DAYS = 14                         # an open task not touched for this many calendar days
 
 
-def findings(s: Session, who: dict, rows: list[dict] | None = None) -> dict:
+def findings(s: Session, who: dict, rows: list[dict] | None = None, *, details: bool = True) -> dict:
     """{checked, with_issue, completeness, validity, by_rule: {code: n}, items: [{code, label, hint, task_id, title,
     owner, department}]} over the tasks the user may see (proposals and cancelled tasks are not checked)."""
     if rows is None:
@@ -38,16 +38,23 @@ def findings(s: Session, who: dict, rows: list[dict] | None = None) -> dict:
     on = tasks.today()
     checked = [r for r in rows if r["status"] not in (tasks.PROPOSED, tasks.CANCELLED)]
     keys: dict[str, list[int]] = {}
-    for r in checked:
-        keys.setdefault(picklists.key(r["title"]), []).append(r["id"])
+    titles = [picklists.key(r["title"]) for r in checked]
+    for r, title in zip(checked, titles):
+        keys.setdefault(title, []).append(r["id"])
+    bad = set()
+    by_rule = dict.fromkeys(RULES, 0)
     items, filled, applicable = [], 0, 0
 
     def add(code: str, r: dict, detail: str = ""):
+        bad.add(r["id"])
+        by_rule[code] += 1
+        if not details:
+            return
         label, hint = RULES[code]
         items.append({"code": code, "label": label, "hint": hint, "detail": detail, "task_id": r["id"],
                       "title": r["title"], "owner": r["owner"], "department": r["department"]})
 
-    for r in checked:
+    for r, title in zip(checked, titles):
         is_open = r["status"] in tasks.OPEN
         working = r["status"] in (tasks.IN_PROGRESS, tasks.ON_HOLD, tasks.SUSPENDED)
         # required fields of the standard (§2): owner, deadline, category; for open work next action + follow-up;
@@ -71,17 +78,15 @@ def findings(s: Session, who: dict, rows: list[dict] | None = None) -> dict:
             add("Q05", r, f"plan başlangıcı {r['plan_start']:%d.%m.%Y}")
         if r["quality_note"]:
             add("Q06", r, r["quality_note"])
-        twins = keys.get(picklists.key(r["title"]), [])
+        twins = keys[title]
         if len(twins) > 1:
-            add("Q07", r, ", ".join(f"#{x}" for x in twins if x != r["id"]))
+            add("Q07", r, ", ".join(f"#{x}" for x in twins if x != r["id"]) if details else "")
         if r["status"] in (tasks.DONE, tasks.WAITING) and not r["result"]:
             add("Q08", r)
         if is_open and r["updated_at"] and r["updated_at"].date() < on - timedelta(days=STALE_DAYS):
             add("Q09", r, f"son değişiklik {r['updated_at']:%d.%m.%Y}")
         if not r["category"]:
             add("Q10", r)
-    bad = {x["task_id"] for x in items}
-    by_rule = {code: sum(1 for x in items if x["code"] == code) for code in RULES}
     return {"checked": len(checked), "with_issue": len(bad), "by_rule": by_rule,
             "labels": {k: v[0] for k, v in RULES.items()},
             "completeness": tasks.rate(filled, applicable), "validity": tasks.rate(len(checked) - len(bad),

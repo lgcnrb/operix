@@ -15,7 +15,7 @@ Veri koruması işlemi durdurdu, hiçbir şey kaydedilmedi: || Data protection s
 Veritabanı şu an başka bir bilgisayardaki işlem nedeniyle meşgul. || The database is busy with an operation on another computer.
 İşleminiz kaydedilmedi; birkaç saniye sonra tekrar deneyin. || Your operation was not saved; try again in a few seconds.
 Veritabanı kontrolünde sorun bulundu: || The database check found problems:
-Yönetici || Administrator
+Yönetici || Manager
 Operatör || Operator
 Denetim kaydı || Audit log
 Kullanıcı yönetimi || User management

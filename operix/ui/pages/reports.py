@@ -10,15 +10,17 @@ chosen one on the right with what it answers, its scope (period, unit), the four
 'Ön izleme' shows the printed document (services/report_files.html_doc, A4 portrait) page by page: print it or save
 it as PDF from there. Excel / CSV / PDF files under 'Dışa aktar'."""
 from datetime import datetime
-from pathlib import Path
 
 from PyQt6.QtCore import QMarginsF, QPointF, QSize, QSizeF, Qt
 from PyQt6.QtGui import QPageLayout, QPageSize, QTextDocument
-from PyQt6.QtWidgets import (QComboBox, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QListWidget, QListWidgetItem,
-                             QMenu, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QListWidget,
+                             QListWidgetItem, QMenu, QVBoxLayout, QWidget)
 
+from ... import fmt
 from ...i18n import t as tr_
+from ...paths import staged_output
 from ...services import departments, report_files, reports
+from .. import icons
 from ..base import Cell, Page, fit_rows, make_table, selected_key, set_rows
 from ..theme import T
 from ..charts import CumulativeFlow, StagePipeline, WeekBars
@@ -26,6 +28,59 @@ from ..widgets import Card, HBarChart, KpiCard, TileRow, button, label, scroll_c
 
 REPORTS = reports.REPORTS
 KEY_ROLE = Qt.ItemDataRole.UserRole
+
+# Plain-language "what to do with this report" guidance + optional quick-action target:
+# key -> (guidance text, button label, target kind ("page" | "report"), target key, params, required perm | None)
+REPORT_GUIDE = {
+    "department": (
+        ("Birimlerin açık iş yükünü, ilk termin başarısını ve toplam gecikmesini karşılaştırır. "
+         "Gecikmesi yüksek birimlerdeki işleri görmek için İşler sayfasına geçebilirsiniz."),
+        "İşleri aç", "page", "tasks", {"view": "open"}, None),
+    "place": (
+        ("Hat ve bölgelere göre iş yoğunluğunu ve ortalama tamamlama sürelerini özetler. "
+         "Sık iş biriken hatları takvimde görerek planı dengeleyebilirsiniz."),
+        "Takvimi aç", "page", "calendar", {}, None),
+    "machine": (
+        ("En fazla bakım/arıza işi üreten makine ve ekipmanları sıralar. "
+         "Tekrarlayan arızaları incelemek için Gecikme nedenleri raporuna geçin."),
+        "Gecikme nedenleri", "report", "pareto", {}, None),
+    "owner": (
+        ("Personele göre mevcut iş yükünü gösterir (performans puanı değildir). "
+         "Aşırı yüklenen kişilerin işlerini yeniden dengelemek için İşler sayfasını açın."),
+        "İşleri aç", "page", "tasks", {"view": "open"}, None),
+    "category": (
+        ("İş kategorilerine göre dağılımı ve gerçekleşen süreleri karşılaştırır. "
+         "Plan/gerçek sapması yüksek kategorileri incelemek için Plan / gerçek süre raporuna geçin."),
+        "Plan / gerçek süre", "report", "variance", {}, None),
+    "variance": (
+        ("Biten işlerde planlanan süre ile gerçekleşen süre arasındaki sapmayı gösterir. "
+         "Satıra çift tıklayarak ilgili iş kartını ve zaman çizelgesini açabilirsiniz."),
+        "Gecikmelere geç", "report", "delays", {}, None),
+    "delays": (
+        ("Geciken işleri, gecikme nedenini, kaynağını ve alınan aksiyonları listeler. "
+         "Nedeni eksik satırlara çift tıklayıp gecikme bilgisini tamamlayın."),
+        "Geciken işler", "page", "tasks", {"view": "overdue"}, None),
+    "pareto": (
+        ("En sık tekrarlanan gecikme nedenlerini kümülatif yüzdeyle sıralar. "
+         "İlk birkaç nedene odaklanarak toplam gecikmenin büyük bölümünü azaltabilirsiniz."),
+        "Gecikmeler raporu", "report", "delays", {}, None),
+    "slips": (
+        ("Planlanan tarihte başlayamayan işleri ve kaçan takip hedeflerini gösterir. "
+         "Takvimden plan tarihlerini gözden geçirip güncelleyebilirsiniz."),
+        "Takvimi aç", "page", "calendar", {}, None),
+    "flow": (
+        ("İşlerin hangi aşamada beklediğini ve haftalık gelen/biten dengesini gösterir. "
+         "Bekleme süresi uzayan aşamadaki işleri açarak darboğazı çözün."),
+        "Onay bekleyenler", "page", "tasks", {"view": "waiting"}, None),
+    "closing": (
+        ("Kapanış onayı, geri gönderme ve yeniden açılma oranlarını özetler. "
+         "Geri dönen işlerin nedenlerini incelemek için satırlara çift tıklayabilirsiniz."),
+        "Veri kalitesi", "report", "quality", {}, None),
+    "quality": (
+        ("Eksik veya çelişkili kayıtları kural bazında listeler. "
+         "Bir satıra çift tıklayıp ilgili iş kartını açarak eksik bilgiyi hemen düzeltebilirsiniz."),
+        "Tüm işler", "page", "tasks", {"view": "all"}, None),
+}
 
 
 def _shape(t, heads: list[str]):
@@ -117,6 +172,27 @@ class ReportsPage(Page):
             box.currentIndexChanged.connect(lambda *_: self.refresh())
             top.addWidget(box, 0, Qt.AlignmentFlag.AlignTop)
         right.addLayout(top)
+        self.scope_line = label("", wrap=True)
+        self.scope_line.setObjectName("reportTotals")
+        right.addWidget(self.scope_line)
+        self.guide_box = QFrame()
+        self.guide_box.setObjectName("reportGuide")
+        gl = QHBoxLayout(self.guide_box)
+        gl.setContentsMargins(12, 10, 12, 10)
+        gl.setSpacing(10)
+        self._guide_ic = QLabel()
+        self._guide_ic.setFixedSize(22, 22)
+        self._guide_ic.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        gl.addWidget(self._guide_ic, 0, Qt.AlignmentFlag.AlignTop)
+        self.guide_text = label("", wrap=True)
+        gl.addWidget(self.guide_text, 1)
+        self.guide_btn = button("", "chevron-right", variant="ghost")
+        self.guide_btn.clicked.connect(self._run_guide_action)
+        gl.addWidget(self.guide_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        self._guide_target = None
+        right.addWidget(self.guide_box)
+        self._style_guide()
+        T.changed.connect(self._style_guide)
         self.k = [KpiCard("", ic, tone) for ic, tone in (("check", "success"), ("clock", "primary"),
                                                           ("alert", "danger"), ("activity", "warning"))]
         right.addWidget(TileRow(self.k, min_w=170))
@@ -146,7 +222,7 @@ class ReportsPage(Page):
         charts.addWidget(self.week_card, 2)
         fl.addLayout(charts)
         right.addWidget(self.flow_box)
-        card = Card()
+        card = self.detail_card = Card("Rapor ayrıntısı")
         self.table = make_table([""], stretch=[0])
         self.table.doubleClicked.connect(self._open)
         card.body.addWidget(self.table, 1)
@@ -194,17 +270,49 @@ class ReportsPage(Page):
         self.f_dept.setVisible(len(items) > 1)               # one unit: nothing to choose
         self._depts_loaded = True
 
+    def _style_guide(self):
+        self._guide_ic.setPixmap(icons.pixmap("info", T.c["primary"], 16))
+
+    def _update_guide(self, key: str):
+        info = REPORT_GUIDE.get(key)
+        self.guide_box.setVisible(bool(info))
+        if not info:
+            self._guide_target = None
+            return
+        text, btn_label, kind, target, params, perm = info
+        self.guide_text.setText(tr_(text))
+        can_go = (perm is None or self.ctx.can(perm))
+        self.guide_btn.setVisible(bool(btn_label) and can_go)
+        if btn_label and can_go:
+            self.guide_btn.setText(tr_(btn_label))
+            self._guide_target = (kind, target, params)
+        else:
+            self._guide_target = None
+
+    def _run_guide_action(self):
+        if not self._guide_target:
+            return
+        kind, target, params = self._guide_target
+        if kind == "report":
+            self.select(target, refresh=True)
+        else:
+            self.ctx.navigate.emit(target, dict(params))
+
     # ---------- data ----------
     def refresh(self):
         super().refresh()
         if not self._depts_loaded:
             self._load_depts()
         key = self.current
+        self._update_guide(key)
         with self.ctx.scope() as s:
             self.rep = rep = reports.build(s, self.ctx.user, key, **self._filters())
         self.r_title.setText(rep["title"])
         scope = reports.scope(rep)
-        self.r_about.setText(tr_(rep["about"]) + (f" · {scope}" if scope else ""))
+        self.r_about.setText(tr_(rep["about"]))
+        self.scope_line.setText(f"{scope or tr_('Tüm dönemler')} · {fmt.num(rep['meta']['tasks'])} {tr_('iş')}")
+        self.detail_card.sub.setText(tr_("{} satır").replace("{}", fmt.num(len(rep["rows"]))))
+        self.detail_card.sub.show()
         for tile, x in zip(self.k, reports.kpi_tiles(rep)):
             tile.title.setText(tr_(x["label"]))
             tile.set(x["value"], x["sub"], x["sub_tone"])
@@ -282,8 +390,11 @@ def export_report(parent, ctx, rep: dict, fmt_: str, stem: str | None = None):
         from ...services import excel
         ctx.save_file(lambda: excel.report_book(rep, path), "Rapor Excel'e aktarıldı")
     else:
-        data = report_files.csv_bytes(rep) if fmt_ == "csv" else report_files.pdf_bytes(rep)
-        ctx.save_file(lambda: Path(path).write_bytes(data), f"Rapor {label_} olarak kaydedildi")
+        def write_report():
+            with staged_output(path) as staged:
+                data = report_files.csv_bytes(rep) if fmt_ == "csv" else report_files.pdf_bytes(rep)
+                staged.write_bytes(data)
+        ctx.save_file(write_report, f"Rapor {label_} olarak kaydedildi")
 
 
 class PreviewDialog(QDialog):
@@ -303,7 +414,8 @@ class PreviewDialog(QDialog):
         self.doc = QTextDocument(self)
         self.doc.setHtml(report_files.html_doc(rep, t=tr_))
         self.printer = QPrinter(QPrinter.PrinterMode.HighResolution)
-        self.printer.setPageLayout(QPageLayout(QPageSize(QPageSize.PageSizeId.A4), QPageLayout.Orientation.Portrait,
+        orientation = QPageLayout.Orientation.Portrait
+        self.printer.setPageLayout(QPageLayout(QPageSize(QPageSize.PageSizeId.A4), orientation,
                                                QMarginsF(12, 10, 12, 10), QPageLayout.Unit.Millimeter))
         lay = QVBoxLayout(self)
         bar = QHBoxLayout()
@@ -352,6 +464,8 @@ class PreviewDialog(QDialog):
         self.doc.setPageSize(QSizeF(area.width() * k, body_h * k))
         n = self.doc.pageCount()
         p = QPainter(printer)
+        if not p.isActive():
+            return False
         dev = printer.resolution() / 72.0                    # device pixels per point
         rep, m = self.rep, self.rep.get("meta", {})
         scope = reports.scope(rep)
@@ -362,8 +476,9 @@ class PreviewDialog(QDialog):
         muted, line, accent = QColor("#5F6B7A"), QColor("#DDE3EA"), QColor("#005FB8")
         W = area.width() * dev
         for i in range(n):
-            if i:
-                printer.newPage()
+            if i and not printer.newPage():
+                p.end()
+                return False
             # header
             p.setFont(bold)
             p.setPen(accent)
@@ -398,7 +513,7 @@ class PreviewDialog(QDialog):
                        f"{m.get('formula_version', '')} · {tr_('Süreler: iş günü')}")
             p.drawText(box, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
                        tr_("Sayfa {} / {}").replace("{}", str(i + 1), 1).replace("{}", str(n), 1))
-        p.end()
+        return p.end()
 
     def _pages(self):
         self.pages.setText(tr_("{} sayfa · A4 dikey").replace("{}", str(self.view.pageCount())))
@@ -407,8 +522,10 @@ class PreviewDialog(QDialog):
         from PyQt6.QtPrintSupport import QPrintDialog
         dlg = QPrintDialog(self.printer, self)
         if dlg.exec():
-            self._render(self.printer)
-            self.ctx.ok("Rapor yazıcıya gönderildi")
+            if self._render(self.printer):
+                self.ctx.ok("Rapor yazıcıya gönderildi")
+            else:
+                self.ctx.fail("Yazdırma tamamlanamadı")
 
     def save_pdf(self):
         """The same document as the preview, into a PDF file."""
@@ -419,9 +536,13 @@ class PreviewDialog(QDialog):
         out = QPrinter(QPrinter.PrinterMode.HighResolution)
         out.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
         out.setPageLayout(self.printer.pageLayout())
-        out.setOutputFileName(path)
         out.setDocName(tr_(self.rep["title"]))
-        self.ctx.save_file(lambda: self._render(out), "Rapor PDF olarak kaydedildi")
+        def write_pdf():
+            with staged_output(path) as staged:
+                out.setOutputFileName(str(staged))
+                if not self._render(out):
+                    raise OSError("PDF oluşturulamadı")
+        self.ctx.save_file(write_pdf, "Rapor PDF olarak kaydedildi")
 
 
 class VersionsDialog(QDialog):

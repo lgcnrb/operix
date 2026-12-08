@@ -193,6 +193,22 @@ def reset_password(s: Session, user_id: int, new: str, actor: str):
     audit(s, actor, "PASSWORD_RESET", u.username)
 
 
+def admin_reset_by_username(s: Session, target_username: str, admin_username: str, admin_password: str,
+                            new_password: str) -> str:
+    """Forgot-password recovery: verifies administrator credentials first (no user enumeration before auth),
+    then resets the target user's password with must_change=True and unlocks any lockout."""
+    admin = confirm_admin(s, admin_username, admin_password)
+    uname = (target_username or "").strip().lower()
+    if not uname:
+        raise AuthError("Sıfırlanacak kullanıcı adını girin")
+    target = s.scalar(select(User).where(User.username == uname))
+    if target is None:
+        raise AuthError("Sıfırlanacak kullanıcı bulunamadı")
+    with authz.acting("ADMIN", admin["username"]):
+        reset_password(s, target.id, new_password, actor=admin["username"])
+    return target.username
+
+
 def _get(s: Session, user_id: int) -> User:
     u = s.get(User, user_id)
     if u is None:
@@ -257,22 +273,7 @@ def unlock_user(s: Session, user_id: int, actor: str):
 
 @authz.needs("users", AuthError)
 def delete_user(s: Session, user_id: int, actor: str):
-    """Only an account that has no task and no task history is deleted (so a username from the history is not reused
-    and records do not get mixed up). Such an account is deactivated instead."""
-    from ..models import Department, Task, TaskLog
-    u = _get(s, user_id)
-    if u.username == actor:
-        raise AuthError("Kendi hesabınızı silemezsiniz")
-    _guard_last_admin(s, u)
-    used = (s.scalar(select(Task.id).where(Task.owner_id == u.id).limit(1))
-            or s.scalar(select(TaskLog.id).where(TaskLog.username == u.username).limit(1)))
-    if used:
-        raise AuthError(f"{u.username} iş kayıtlarında geçiyor; geçmiş korunsun diye silinemez. Pasife alabilirsiniz")
-    for d in s.scalars(select(Department).where(Department.manager_id == u.id)):
-        d.manager_id = None
-    name = u.username
-    s.delete(u)
-    audit(s, actor, "USER_DELETE", name)
+    raise AuthError("Kullanıcı silinemez. Hesabı pasife alabilirsiniz.")
 
 
 def list_users(s: Session) -> list[dict]:
@@ -307,6 +308,7 @@ def user_activity(s: Session, username: str, limit: int = 40) -> list[dict]:
 
 
 AUDIT_LABELS = {
+    "RESPONSIBILITY": "Mühendis sorumluluğu",
     "LOGIN": "Giriş yaptı", "LOGOUT": "Oturum kapandı", "LOGIN_LOCKED": "Hesap kilitlendi", "USER_CREATE": "Kullanıcı oluşturdu",
     "USER_UPDATE": "Kullanıcı güncelledi", "USER_DELETE": "Kullanıcı sildi", "USER_UNLOCK": "Kilit açtı",
     "PASSWORD_CHANGE": "Parola değişti", "PASSWORD_RESET": "Parola sıfırladı",

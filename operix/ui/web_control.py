@@ -11,6 +11,7 @@ from ..config import APP_ORG, DATA_DIR
 
 _log = applog.get("web")
 KEY_ON, KEY_PORT = "web/enabled", "web/port"
+KEY_ALIAS = "web/local_alias"
 _INSTANCE: "WebControl | None" = None
 
 
@@ -51,8 +52,15 @@ class WebControl(QObject):
         except (TypeError, ValueError):
             return DEFAULT_PORT
 
-    def configure(self, on: bool, port: int):
+    @staticmethod
+    def alias() -> str:
+        return str(QSettings(APP_ORG, "OPERIX").value(KEY_ALIAS, ""))
+
+    def configure(self, on: bool, port: int, alias: str | None = None):
         qs = QSettings(APP_ORG, "OPERIX")
+        if alias is not None:
+            from ..web.tls import local_alias
+            qs.setValue(KEY_ALIAS, local_alias(alias))
         qs.setValue(KEY_ON, "1" if on else "0")
         qs.setValue(KEY_PORT, int(port))
         self.apply()
@@ -60,12 +68,12 @@ class WebControl(QObject):
     # ---- life cycle ----
     def apply(self):
         """Starts / stops / restarts the server to match the settings."""
-        want, port = self.enabled(), self.port()
-        if self.server and (not want or self.server.port != port):
+        want, port, alias = self.enabled(), self.port(), self.alias()
+        if self.server and (not want or self.server.port != port or self.server.alias != alias):
             self.stop()
         if want and not self.server:
             from ..web.server import WebServer
-            srv = WebServer(self.engine, DATA_DIR, port, on_change=self._ping.emit)
+            srv = WebServer(self.engine, DATA_DIR, port, on_change=self._ping.emit, alias=alias)
             try:
                 srv.start()
             except OSError as e:

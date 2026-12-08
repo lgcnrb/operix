@@ -7,11 +7,13 @@ summary of the open high / critical tasks, the period's performance and data qua
 services/analytics.py (the same as the web) and is limited to the tasks the user may see."""
 from datetime import datetime
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QComboBox, QGridLayout, QHBoxLayout, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
+from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtWidgets import (QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QSizePolicy,
+                             QVBoxLayout, QWidget)
 
 from ... import fmt
 from ...services import analytics, picklists, tasks
+from .. import icons
 from ..base import Page
 from ..charts import MiniGantt, StackedBars
 from ..main_window import today_tr
@@ -43,7 +45,7 @@ def when_text(r: dict) -> str:
     """Short, human text about the task's date in work days: '3 iş günü gecikti', 'bugün bitmeli', '2 iş günü kaldı',
     'bitti 05.12'."""
     if r["overdue"]:
-        return f"{r['late_days']} iş günü gecikti" if r["late_days"] else "gecikti"
+        return f"{r['late_days']} iş günü gecikti" if r["late_days"] else "Termin geçti (0 iş günü)"
     if r["status"] in (tasks.DONE, tasks.WAITING) and r["actual_end"]:
         late = r.get("late_first", r["late_days"])
         return f"bitti {fmt.day(r['actual_end'])}" + (f" · {late} iş günü geç" if late else "")
@@ -51,7 +53,7 @@ def when_text(r: dict) -> str:
         return "iptal"
     if r["days_left"] is None:
         return "tarih yok"
-    return "bugün bitmeli" if r["days_left"] == 0 else f"{r['days_left']} iş günü kaldı"
+    return fmt.due_text(r["plan_end"], r["days_left"], r["due_today"])
 
 
 def delta_text(n: int, prev: int | None, worse_when_up: bool) -> tuple[str, str]:
@@ -64,6 +66,53 @@ def delta_text(n: int, prev: int | None, worse_when_up: bool) -> tuple[str, str]
     arrow = "▲" if d > 0 else "▼"
     bad = (d > 0) == worse_when_up
     return f"önceki dönem: {prev} · {arrow} {abs(d)}", "danger" if bad else "success"
+
+
+class _ClickRow(QFrame):
+    """Clickable dashboard list row with subtle border highlight on hover and keyboard focus."""
+    clicked = pyqtSignal()
+
+    def __init__(self, handler):
+        super().__init__()
+        self.setObjectName("dashRow")
+        self.setProperty("clickable", True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.clicked.connect(handler)
+
+    def mouseReleaseEvent(self, e):           # noqa: N802 (Qt name)
+        if e.button() == Qt.MouseButton.LeftButton and self.rect().contains(e.position().toPoint()):
+            self.clicked.emit()
+            e.accept()
+            return
+        super().mouseReleaseEvent(e)
+
+    def keyPressEvent(self, e):               # noqa: N802 (Qt name)
+        if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.clicked.emit()
+            e.accept()
+            return
+        super().keyPressEvent(e)
+
+
+def _empty_box(text: str, tone: str = "muted", action=None) -> QFrame:
+    """Dashed empty-state box with an icon and optional quick action button."""
+    box = QFrame()
+    box.setObjectName("dashEmpty")
+    row = QHBoxLayout(box)
+    row.setContentsMargins(14, 12, 14, 12)
+    row.setSpacing(10)
+    ic = QLabel()
+    ic.setFixedSize(26, 26)
+    ic.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    fg, bg = T.tone(tone)
+    ic.setStyleSheet(f"background:{bg}; border-radius:6px;")
+    ic.setPixmap(icons.pixmap("check" if tone == "success" else "info", fg, 14))
+    row.addWidget(ic, 0, Qt.AlignmentFlag.AlignVCenter)
+    row.addWidget(label(text, muted=True, wrap=True), 1)
+    if action is not None:
+        row.addWidget(action, 0, Qt.AlignmentFlag.AlignVCenter)
+    return box
 
 
 class DashboardPage(Page):
@@ -117,19 +166,19 @@ class DashboardPage(Page):
         self.kpis = {}
         for key, title, ic, tone, view in spec:
             k = KpiCard(title, ic, tone)
-            k.setCursor(Qt.CursorShape.PointingHandCursor)
             k.setToolTip("Tıklayınca bu işlerin listesi açılır")
-            k.mousePressEvent = lambda _e, v=view: self.ctx.navigate.emit("tasks", {"view": v})
+            k.set_clickable(lambda v=view: self.ctx.navigate.emit("tasks", {"view": v}))
             self.kpis[key] = k
         self.tiles = TileRow(self.kpis.values(), min_w=150)
         self.grid.addWidget(self.tiles, 0, 0, 1, 12)
 
-        self.trend_card = Card("Haftalık faaliyet", "Açılan ve biten işler, hafta sonunda açık iş (son 12 hafta)")
+        self.trend_card = Card("Haftalık faaliyet", "Açılan ve biten işler, hafta sonunda açık iş (son 12 hafta)",
+                               icon_name="trend")
         self.trend = TrendChart()
         self.trend_card.body.addWidget(self.trend)
         self.grid.addWidget(self.trend_card, 1, 0, 1, 7)
 
-        self.load_card = Card("İş yükü dağılımı", "Dönemde biten + bugün açık işler, duruma göre")
+        self.load_card = Card("İş yükü dağılımı", "Dönemde biten + bugün açık işler, duruma göre", icon_name="users")
         self.load_seg = Segmented(analytics.GROUP_BY, "owner")
         self.load_seg.changed.connect(lambda _: self.refresh())
         self.load_card.body.addWidget(self.load_seg)
@@ -138,7 +187,7 @@ class DashboardPage(Page):
         self.load_card.body.addStretch(1)
         self.grid.addWidget(self.load_card, 1, 7, 1, 5)
 
-        self.att_card = Card("Dikkat gerektiren işler", "Satıra tıklayınca iş açılır")
+        self.att_card = Card("Dikkat gerektiren işler", "Satıra tıklayınca iş açılır", icon_name="alert")
         views = [("overdue", "Geciken"), ("due_soon", "Yaklaşan")]
         if ctx.can("task_approve"):
             views.append(("waiting", "Onay bekleyen"))
@@ -151,21 +200,22 @@ class DashboardPage(Page):
         self.att_card.body.addStretch(1)
         self.grid.addWidget(self.att_card, 2, 0, 1, 7)
 
-        self.gantt_card = Card("Gantt özeti", "Açık yüksek / kritik işler · gri: ilk plan · kırmızı çizgi: bugün")
+        self.gantt_card = Card("Gantt özeti", "Açık yüksek / kritik işler · gri: ilk plan · kırmızı çizgi: bugün",
+                               icon_name="calendar")
         self.gantt = MiniGantt()
         self.gantt.opened.connect(self._card)
         self.gantt_card.body.addWidget(self.gantt)
         self.gantt_card.body.addStretch(1)
         self.grid.addWidget(self.gantt_card, 2, 7, 1, 5)
 
-        self.perf_card = Card("Dönem performansı", "")
+        self.perf_card = Card("Dönem performansı", "", icon_name="activity")
         self.perf = {key: KpiCard(title, ic, tone) for key, title, ic, tone in (
             ("ontime", "İlk termin başarısı", "clock", "success"), ("finish", "Ort. tamamlama süresi", "activity", "primary"),
             ("delay", "Ort. gecikme süresi", "alert", "danger"), ("complete", "Veri eksiksizliği", "shield", "success"))}
         self.perf_card.body.addWidget(TileRow(self.perf.values(), min_w=150))
         self.grid.addWidget(self.perf_card, 3, 0, 1, 8)
 
-        self.q_card = Card("Veri kalitesi", "Düzeltilmesi gereken kayıtlar")
+        self.q_card = Card("Veri kalitesi", "Düzeltilmesi gereken kayıtlar", icon_name="shield")
         more = button("Ayrıntı", variant="link")
         more.clicked.connect(lambda: ctx.navigate.emit("reports", {"report": "quality"}) if ctx.can("reports") else None)
         self.q_card.actions.addWidget(more)
@@ -175,7 +225,7 @@ class DashboardPage(Page):
         self.q_card.body.addStretch(1)
         self.grid.addWidget(self.q_card, 3, 8, 1, 4)
 
-        self.rec_card = Card("Son değişen işler", "Kim, hangi işte, ne zaman")
+        self.rec_card = Card("Son değişen işler", "Kim, hangi işte, ne zaman", icon_name="clock")
         allb = button("Tüm işler", variant="link")
         allb.clicked.connect(lambda: ctx.navigate.emit("tasks", {"view": "all"}))
         self.rec_card.actions.addWidget(allb)
@@ -272,7 +322,7 @@ class DashboardPage(Page):
         self.q_list.addWidget(head)
         shown = [(k, n) for k, n in q["by_rule"].items() if n]
         if not shown:
-            self.q_list.addWidget(label("✓ Bulgu yok.", muted=True))
+            self.q_list.addWidget(_empty_box("Bulgu yok, kayıtlar eksiksiz.", "success"))
         for k, n in sorted(shown, key=lambda x: -x[1])[:6]:
             row = QHBoxLayout()
             row.addWidget(label(q["labels"][k]), 1)
@@ -293,9 +343,9 @@ class DashboardPage(Page):
                 self.att_seg.set_text(key, f"{text} ({len(att.get(key, []))})")
         clear_layout(self.att_list)
         if not rows:
-            msg = {"overdue": "✓ Geciken iş yok.", "due_soon": "Termini yaklaşan iş yok.",
+            msg = {"overdue": "Geciken iş yok.", "due_soon": "Termini yaklaşan iş yok.",
                    "waiting": "Onayınızı bekleyen iş yok."}[view]
-            self.att_list.addWidget(label(msg, muted=True))
+            self.att_list.addWidget(_empty_box(msg, "success" if view == "overdue" else "muted"))
         for r in rows[:7]:
             self.att_list.addWidget(self._task_row(r))
         if len(rows) > 7:
@@ -304,24 +354,23 @@ class DashboardPage(Page):
             self.att_list.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
 
     def _task_row(self, r: dict) -> QWidget:
-        w = QWidget()
-        w.setCursor(Qt.CursorShape.PointingHandCursor)
-        w.mousePressEvent = lambda _e, tid=r["id"]: self._card(tid)
+        w = _ClickRow(lambda tid=r["id"]: self._card(tid))
         row = QHBoxLayout(w)
-        row.setContentsMargins(0, 0, 0, 0)
+        row.setContentsMargins(12, 8, 12, 8)
+        row.setSpacing(10)
         col = QVBoxLayout()
-        col.setSpacing(0)
+        col.setSpacing(2)
         col.addWidget(ElideLabel(f"#{r['id']}  {r['title']}"))
         who = " · ".join(x for x in (r["owner"] or "sorumlu yok", r["machine"] or r["department"]) if x)
         col.addWidget(label(f"{who} · termin {fmt.day(r['plan_end'])}", muted=True))
         row.addLayout(col, 1)
         if r["delay_missing"]:
-            row.addWidget(Badge("neden eksik", "danger"), 0, Qt.AlignmentFlag.AlignTop)
+            row.addWidget(Badge("neden eksik", "danger"), 0, Qt.AlignmentFlag.AlignVCenter)
         if r["priority"] in ("HIGH", "CRITICAL"):
-            row.addWidget(Badge(r["priority_label"], PRIORITY_TONE[r["priority"]]), 0, Qt.AlignmentFlag.AlignTop)
+            row.addWidget(Badge(r["priority_label"], PRIORITY_TONE[r["priority"]]), 0, Qt.AlignmentFlag.AlignVCenter)
         tone = "danger" if r["overdue"] else "warning" if r["status"] == tasks.WAITING or r["due_soon"] else "muted"
         text = "plan onayı" if r["status"] == tasks.PROPOSED else when_text(r)
-        row.addWidget(Badge(text, tone), 0, Qt.AlignmentFlag.AlignTop)
+        row.addWidget(Badge(text, tone), 0, Qt.AlignmentFlag.AlignVCenter)
         return w
 
     def _fill_recent(self):
@@ -330,19 +379,25 @@ class DashboardPage(Page):
         if not rows:
             msg = ("Henüz iş yok. 'Yeni iş' ile ilk işi açın." if self.ctx.can("task_create")
                    else "Size atanmış iş yok.")
-            self.rec_list.addWidget(label(msg, muted=True))
+            act = None
+            if self.ctx.can("task_create"):
+                act = button("Yeni iş", "plus", variant="primary")
+                act.clicked.connect(lambda: self.ctx.navigate.emit("tasks", {"new": True}))
+            self.rec_list.addWidget(_empty_box(msg, "muted", act))
         from html import escape
         for r in rows:
             st = "OVERDUE" if r["overdue"] else r["status"]
             fg = T.tone(STATUS_TONE.get(st, "muted"))[0]
+            box = _ClickRow(lambda tid=r["id"]: self._card(tid))
+            rl = QHBoxLayout(box)
+            rl.setContentsMargins(12, 8, 12, 8)
             lb = label("")
             lb.setTextFormat(Qt.TextFormat.RichText)
             lb.setWordWrap(True)
-            lb.setCursor(Qt.CursorShape.PointingHandCursor)
-            lb.mousePressEvent = lambda _e, tid=r["id"]: self._card(tid)
             lb.setText(f"<span style='color:{fg}; font-weight:700'>●</span> <b>#{r['id']} {escape(r['title'])}</b> · "
                        f"<span style='color:{fg}'>{escape(r['status_label'])}</span>"
                        f"<br><span style='color:{T.c['muted']}; font-size:12px'>"
                        f"{escape(r['owner'] or 'sorumlu yok')} · {escape(r['department'] or '—')} · "
                        f"%{r['progress']} · {ago(r['updated_at'])}</span>")
-            self.rec_list.addWidget(lb)
+            rl.addWidget(lb, 1)
+            self.rec_list.addWidget(box)

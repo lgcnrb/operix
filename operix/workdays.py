@@ -4,23 +4,29 @@
 """Work-day calendar: every duration, delay and "days left" is counted in work days.
 
 Rules (the standard's §5, with work days instead of calendar days):
-  - between(a, b) = the number of work days in (a, b]: the same day is 0, Friday → Monday is 1.
+  - between(a, b) = the number of work days in (a, b]: the same day is 0, Saturday → Monday is 1.
     Negative when b is before a (an early finish).
   - The working week and the holidays come from the settings ("work_week": ISO weekday digits, "12345" = Monday–
-    Friday; "holidays": ISO dates separated by commas). Missing settings → Monday–Friday, no holidays.
+    Friday; "holidays": ISO dates separated by commas). Missing settings → Monday–Saturday, no holidays.
   - A deadline holds until the end of its day: overdue is a calendar fact (today > deadline); how late it is, is
-    counted in work days (so a task due on Friday is overdue on Saturday with 0 work days late)."""
+    counted in work days (so a task due on Saturday is overdue on Sunday with 0 work days late)."""
 from __future__ import annotations
 
+from bisect import bisect_right
 from datetime import date, timedelta
+from itertools import accumulate
 
-DEFAULT_WEEK = "12345"
+DEFAULT_WEEK = "123456"
+PRODUCTION_SCHEDULE = "Üretim 7 gün sürer. Aşağıdaki takvim çalışanların iş süreleri ve gecikmeleri içindir."
 
 
 class WorkCalendar:
     def __init__(self, week: str = DEFAULT_WEEK, holidays=()):
-        self.week = frozenset(int(c) for c in (week or DEFAULT_WEEK) if c in "1234567") or frozenset(range(1, 6))
+        self.week = frozenset(int(c) for c in (week or DEFAULT_WEEK) if c in "1234567") or frozenset(map(int, DEFAULT_WEEK))
         self.holidays = frozenset(holidays)
+        self._working_holidays = sorted(d for d in self.holidays if d.isoweekday() in self.week)
+        # Two weeks of prefix sums cover any partial week, including one crossing Sunday.
+        self._prefix = list(accumulate((day % 7 + 1 in self.week for day in range(14)), initial=0))
 
     def is_workday(self, d: date) -> bool:
         return d.isoweekday() in self.week and d not in self.holidays
@@ -31,15 +37,11 @@ class WorkCalendar:
             return None
         if b < a:
             return -self.between(b, a)
-        span = (b - a).days
-        weeks, rest = divmod(span, 7)
-        n = weeks * len(self.week)                       # every full week has the same work days
-        d = a + timedelta(days=7 * weeks)
-        for _ in range(rest):
-            d += timedelta(days=1)
-            if d.isoweekday() in self.week:
-                n += 1
-        n -= sum(1 for h in self.holidays if a < h <= b and h.isoweekday() in self.week)
+        weeks, rest = divmod((b - a).days, 7)
+        start = a.isoweekday()                          # first included day is the day after a
+        n = weeks * len(self.week) + self._prefix[start + rest] - self._prefix[start]
+        if self._working_holidays:
+            n -= bisect_right(self._working_holidays, b) - bisect_right(self._working_holidays, a)
         return n
 
     def add(self, d: date, n: int) -> date:

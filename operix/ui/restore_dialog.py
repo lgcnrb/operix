@@ -64,12 +64,22 @@ def _alone(ctx, work):
 def run_restore(parent, ctx, path: str, text: str):
     """text: what the backup contains."""
     from ..services import restore
-    ask = ConfirmDialog("Yedekten geri yükle", text, "Geri yükle", parent=parent)
+    from ..db import restore_attachments_preview
+    from ..i18n import t
+    try:
+        available, copies, missing = restore_attachments_preview(path)
+    except (OSError, ValueError) as e:
+        return ctx.fail(str(e))
+    text += "\n\n" + t(f"İş ekleri: {available} mevcut · {copies} yedekten kopyalanacak · {len(missing)} eksik")
+    if missing:
+        text += "\n" + t("Eksik ekler açılamayacak. Yedeğin files klasörünü getirebilir veya bu ekler olmadan devam edebilirsiniz.")
+    action = "Eksik eklerle geri yükle" if missing else "Geri yükle"
+    ask = ConfirmDialog("Yedekten geri yükle", text, action, parent=parent)
     if ask.exec() != QDialog.DialogCode.Accepted:
         return
     try:
         safety = _alone(ctx, lambda: restore.restore(ctx.engine, ctx.username, ask.password.text(), path,
-                                                     ctx.session_id))
+                                                     ctx.session_id, allowed_missing=missing))
     except Exception as e:  # noqa: BLE001
         return ctx.fail(f"Geri yükleme başarısız: {e}")
     QMessageBox.information(parent, "Geri yüklendi",

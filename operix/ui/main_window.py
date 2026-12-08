@@ -18,7 +18,7 @@ from .login import ChangePasswordDialog
 from .theme import T, apply_theme
 from .widgets import button, label
 
-SIDEBAR_W, SIDEBAR_MINI = 248, 76
+SIDEBAR_W, SIDEBAR_MINI = 224, 68
 TR_MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
 TR_DAYS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 
@@ -41,9 +41,10 @@ class MainWindow(QMainWindow):
             self.company = get_setting(s, "company_name", "")
         from ..i18n import t as _t
         self.setWindowTitle(" — ".join(x for x in (_t(APP_NAME), self.company, ctx.user['full_name']) if x))
-        self.setMinimumSize(1100, 700)
         scr = (app.primaryScreen() or QApplication.primaryScreen()).availableGeometry()
-        self.resize(max(1100, min(1480, scr.width() - 60)), max(700, min(920, scr.height() - 60)))
+        width, height = max(1, scr.width() - 40), max(1, scr.height() - 60)
+        self.setMinimumSize(min(1100, width), min(700, height))
+        self.resize(min(1480, width), min(920, height))
         self.move(scr.center() - self.rect().center())   # open in the middle of the screen
         self.pages: dict[str, QWidget] = {}
         self.nav_buttons: dict[str, QPushButton] = {}

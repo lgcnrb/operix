@@ -15,6 +15,8 @@
 OPERIX never reads or writes another application's data folder.
 """
 import os
+import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 DEFAULT_HOME = Path.home() / ".operix"
@@ -30,6 +32,21 @@ MIRROR_FOLDER = "OPERIX_backups"
 ORG = "OPERIX"                              # HKCU\Software\OPERIX: per-user preferences (theme, language, window)
 
 migration_notes: list[str] = []          # written to the log once logging is up (app.run)
+
+
+@contextmanager
+def staged_output(path: str | Path):
+    """Publish a finished export in one rename. A failed writer leaves the previous file intact."""
+    dest = Path(path)
+    with tempfile.NamedTemporaryFile(dir=dest.parent, prefix=".operix-", suffix=dest.suffix, delete=False) as f:
+        staged = Path(f.name)
+    try:
+        yield staged
+        if staged.stat().st_size == 0:
+            raise OSError("Dosya boş oluşturuldu")
+        staged.replace(dest)
+    finally:
+        staged.unlink(missing_ok=True)
 
 
 def data_home() -> Path:

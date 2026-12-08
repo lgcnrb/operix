@@ -2416,5 +2416,185 @@ Ne oldu || What happened
 Ne zaman sorulur || When it is asked
 Ne girilir || What is entered
 Ekipte nedeni eksik gecikme || Team delays without a reason
+Termin geçti (0 iş günü) || Past deadline (0 working days)
+İş ekleri: {} mevcut · {} yedekten kopyalanacak · {} eksik || Attachments: {} available · {} to copy from backup · {} missing
+Eksik ekler açılamayacak. Yedeğin files klasörünü getirebilir veya bu ekler olmadan devam edebilirsiniz. || Missing attachments cannot be opened. Bring the backup's files folder or continue without those attachments.
+Onay için geçerli bir bitiş tarihi gerekiyor || A valid finish date is required for approval
+Termin başlangıçtan önce olamaz || The deadline cannot precede the start date
+Durum tanınmadı: {} || Unknown status: {}
+Eksik eklerle geri yükle || Restore with missing attachments
+Aktarmak için başlangıçtan önceki terminleri düzeltin. || To import, correct deadlines earlier than their start dates.
+Birim ve sorumlu eşleştirmeleri || Unit and owner mapping
+Ek dosyası klasör dışında || Attachment is outside the files folder
+Yedekte geçersiz ek dosya adı var || The backup contains an invalid attachment filename
+Bazı iş ekleri eksik. Yedeğin yanındaki files klasörünü kontrol edin. || Some task attachments are missing. Check the files folder beside the backup.
+Ek dosyasının boyutu beklenenden farklı || The attachment size does not match the recorded size
+Excel aktarımı · Beklemede || Excel import · On hold
+Excel aktarımı · Askıda || Excel import · Suspended
+Termin: {} || Deadline: {}
+{} iş günü gecikti (plan {}) || {} working days overdue (planned {})
+Dosya boş oluşturuldu || The output file is empty
+Yazdırma tamamlanamadı || Printing could not be completed
+PDF oluşturulamadı || The PDF could not be created
 Yedek eski || Backup is old
+Mühendis || Engineer
+Mühendis sorumlulukları || Engineer responsibilities
+Mühendis sorumluluğu || Engineer responsibility
+Sorumlu mühendis || Responsible engineer
+Mühendisin birimi || Engineer’s unit
+Mühendis seçin || Select an engineer
+Hat seçin || Select a line
+Atanmış hat yok || No assigned lines
+Hat geneli / makine seçilmedi || Whole line / no machine selected
+Hat geneli || Whole line
+Sorumluluk ata || Assign responsibility
+Atamayı kaldır || Remove assignment
+Önce bir atama seçin || Select an assignment first
+Sorumluluklar güncellendi || Responsibilities updated
+Aktif bir mühendis seçin || Select an active engineer
+Sorumlu mühendis seçin || Select the responsible engineer
+Bu hat mühendisin sorumluluk alanında değil || This line is outside the engineer’s assigned area
+Makine seçilen mühendis ve hatta atanmamış || The machine is not assigned to this engineer on this line
+Hat ve makineler mühendisin sorumluluklarından gelir. Hat genelindeki işler için makineyi boş bırakın. || The lines and machines come from the engineer’s assignments. Leave the machine empty for line-wide tasks.
+Bir hat seçin. Mühendis belirli makinelerde çalışıyorsa her makineyi ayrı atayın. || Select a line. Assign each machine the engineer works on individually.
+Kayıt düzeltmesinin nedeni (zorunlu) || Reason for correcting the record (required)
+Kayıt düzeltmesinin nedenini yazın || Enter the reason for correcting the record
+Kayıt düzeltmesi || Record correction
+Sorumlu mühendisler || Responsible engineers
+Sorumlu mühendis eşleştirmeleri || Map responsible engineers
+Sorumlusu boş satırlar || Rows without an owner
+Her sorumlu kodunu bir mühendisle eşleyin. Birim mühendisten, hat ve makine dosyadan alınır. || Map each owner code to an engineer. The engineer determines the unit. The file supplies the line and machine.
+Kullanıcıları ve mühendis sorumluluklarını yönetir. Hatalı iş kayıtlarını geçmişi koruyarak düzeltir. || Manages users and engineer assignments. Corrects task records while preserving their history.
+İşi sorumlu mühendise atar, ilerlemeyi takip eder ve kapanışı onaylar. || Assigns tasks to engineers, monitors progress and approves closure.
+Sorumlu olduğu hat ve makinelerde iş önerir, kendisine atanan işleri yürütür ve tamamlandığını bildirir. || Proposes work on assigned lines and machines, carries out assigned tasks and reports completion.
+Sorumluluk atamasını yalnız admin değiştirebilir || Only an admin can change responsibility assignments
+Listelerden geçerli bir hat ve makine seçin || Select a valid line and machine from the lists
+Geçerli bir atama işlemi seçin || Select a valid assignment action
+Hesaplar ve sorumluluklar || Accounts and responsibilities
+Ayrılan kullanıcının hesabını pasife alın. Mühendisin hat ve makinelerini Mühendis sorumlulukları bölümünde atayın. || Deactivate the account when someone leaves. Assign lines and machines under Engineer responsibilities.
+Yönetici sorumlu mühendisi seçer. Birimi otomatik gelir. Hat ve makine seçenekleri mühendisin atamalarına göre gösterilir. Mühendisin önerdiği iş yöneticinin plan onayına gider. || The manager selects the engineer. Their unit appears automatically. The available lines and machines come from the engineer’s assignments. The manager approves work proposed by an engineer.
+Yönetici (Admin) || Administrator
+Müdür || Manager
+Ekip Lideri || Team Lead
+Sorumlu ekip lideri || Responsible team lead
+Ekip liderinin birimi || Team lead’s unit
+Ekip lideri seçin || Select a team lead
+Ekip lideri sorumlulukları || Team lead responsibilities
+Hat ve makine ata || Assign lines and machines
+Hat genelindeki işler için makineyi boş bırakın. || Leave the machine empty for line-wide work.
+Bu ekip lideri için hat bulunamadı. Birimler ekranındaki hat bağlantılarını kontrol edin. || No lines are available for this team lead. Check the line links on the Units page.
+Aktif bir ekip lideri seçin || Select an active team lead
+Sorumlu ekip lideri seçin || Select the responsible team lead
+Bu hat ekip liderinin sorumluluk alanında değil || This line is outside the team lead’s assigned area
+Makine seçilen ekip liderine bu hatta atanmamış || This machine is not assigned to the team lead on this line
+Bir hat seçin. Ekip lideri belirli makinelerde çalışıyorsa her makineyi ayrı atayın. || Select a line. Assign each machine the team lead works on individually.
+Hat ve makineler ekip liderinin sorumluluklarından gelir. Hat genelindeki işler için makineyi boş bırakın. || The lines and machines come from the team lead’s assignments. Leave the machine empty for line-wide tasks.
+Sorumlu ekip lideriler || Responsible team leads
+Sorumlu ekip lideri eşleştirmeleri || Map responsible team leads
+Her sorumlu kodunu bir ekip lideriyle eşleyin. Birim ekip liderinden, hat ve makine dosyadan alınır. || Map each owner code to an team lead. The team lead determines the unit. The file supplies the line and machine.
+Kullanıcıları ve ekip lideri sorumluluklarını yönetir. Hatalı iş kayıtlarını geçmişi koruyarak düzeltir. || Manages users and team lead assignments. Corrects task records while preserving their history.
+İşi sorumlu ekip liderine atar, ilerlemeyi takip eder ve kapanışı onaylar. || Assigns tasks to team leads, monitors progress and approves closure.
+Ayrılan kullanıcının hesabını pasife alın. Ekip liderinin hat ve makinelerini Ekip lideri sorumlulukları bölümünde atayın. || Deactivate the account when someone leaves. Assign lines and machines under Team lead responsibilities.
+Yönetici sorumlu ekip liderini seçer. Birimi otomatik gelir. Hat ve makine seçenekleri ekip liderinin atamalarına göre gösterilir. Ekip liderinin önerdiği iş yöneticinin plan onayına gider. || The manager selects the team lead. Their unit appears automatically. The available lines and machines come from the team lead’s assignments. The manager approves work proposed by an team lead.
+Bu hatta kayıtlı makine yok || No machines recorded on this line
+Personel çalışma günleri || Staff working days
+Üretim 7 gün sürer. Aşağıdaki takvim çalışanların iş süreleri ve gecikmeleri içindir. || Production runs seven days a week. This calendar applies to staff work durations and delays.
+Atadığım geciken işler || Overdue tasks I assigned
+Okunmamış bildirimler || Unread notifications
+Tüm dönemler || All periods
+Rapor ayrıntısı || Report details
+Yerel yayın adı || Local hostname
+Yerel adı uygula || Apply local hostname
+Yerel DNS kaydı bu bilgisayara yönlendirilmelidir. Ad değişirse cihazlarda sertifikayı yeniden yüklemek gerekebilir. || Point the local DNS record to this computer. Devices may need to reinstall the certificate after a hostname change.
+Yerel ad .internal veya .home.arpa ile bitmeli (ör. operix.internal). || The local hostname must end in .internal or .home.arpa (e.g. operix.internal).
+örn. operix.internal || e.g. operix.internal
+Bu bölüm nasıl kullanılır? || How do I use this section?
+İşi etkileyebilecek bir olay için Risk ekle seçeneğini kullanın. Seviye, seçtiğiniz olasılık ve etkiden hesaplanır. || Use Add risk to record a potential event that could affect the task. The level is calculated from probability and impact.
+Önlem, olayın olasılığını veya etkisini azaltmak içindir. B planı, olay gerçekleşirse ne yapılacağını belirtir. Takip tarihi, riski yeniden değerlendireceğiniz gündür. || Prevention reduces the probability or impact. Plan B describes what to do if the event happens. The follow-up date is when to review the risk.
+Yapılacak somut işi, sorumlusunu ve terminini kaydedin. Aksiyonu isterseniz bir riske bağlayabilirsiniz. || Record the action, its owner and its deadline. You can link it to a risk.
+İş tamamlanınca Yapıldı ile bildirin. Müdür veya Yönetici (Admin), sonucu kontrol edip Doğrula ile kaydeder. İptal için gerekçe gerekir. || Use Done to report completion. The manager or administrator checks the result and records it with Verify. Cancellation requires a reason.
+Yönetim kararı gerektiren bir konu için Karar talebi açın. Beklenen kararı yazın, gerekiyorsa yetkiliyi ve hedef tarihi belirtin. || Open a decision request for matters that need management approval. State what must be decided and, if needed, add the authority and target date.
+Müdür veya Yönetici (Admin), seçili talebe verilen yanıtı Kararı kaydet ile iş geçmişine işler. || The manager or administrator records the response to the selected request in the task history using Record decision.
+Bu iş başka bir işe bağlıysa öncül işi ve bağlantı türünü seçin. Örneğin Bitiş → başlangıç, öncül iş tamamlanınca bu işin başlayabileceğini ifade eder. || If this task depends on another task, select its predecessor and the relationship. Finish to start means this task can start after the predecessor is complete.
+Gecikme alanı iki iş arasındaki zaman farkını iş günü olarak gösterir. Bağlantıyı işin yönetim yetkisine sahip kişi düzenler. || Lag is the offset between the tasks in workdays. A person who manages the task can edit the link.
+Yeni neden || New reason
+Gecikme nedenini düzelt || Edit delay reason
+Gecikme nedenleri güncellendi || Delay reasons updated
+Pasif nedenler önceki kayıtlarda görünür. Yeni kayıtlarda etkin nedenler seçilir. || Inactive reasons remain visible in earlier records. New records use active reasons.
+Gecikme nedenlerini yalnız Yönetici (Admin) düzenleyebilir || Only administrators can edit delay reasons
+Yeni gecikme nedeni kodu kalmadı || No delay reason codes are available
+Gecikme nedeni bulunamadı || Delay reason not found
+Gecikme nedeni 3 ile 100 karakter arasında olmalı || A delay reason must have 3 to 100 characters
+Bu gecikme nedeni zaten listede || This delay reason is already in the list
+Gecikme nedenini yazın || Enter the delay reason
+G16, Excel aktarımında kullanıldığı için etkin kalır || G16 stays active because it is used by Excel import
+Geçmişte ara… || Search history…
+Önce || Before
+Sonra || After
+Planlanan süreye göre fark || Difference from planned duration
+Gecikme nedeni ve aksiyonu bekleniyor. || The delay reason and action are pending.
+revizyon || revision(s)
+Hücreyi kopyala || Copy cell
+Tümünü seç || Select all
+Temizle || Clear
+Tamam || OK
+Sıfırlanacak kullanıcı adını girin || Enter the username to reset
+Sıfırlanacak kullanıcı bulunamadı || User to reset was not found
+Güvenli yerel oturum || Secure local session
+Parolamı unuttum? || Forgot password?
+Parola kurtarma || Password recovery
+Yönetici onayıyla geçici parola oluşturun; ilk girişte yeni parolanızı belirlersiniz || Create a temporary password with administrator approval; you will set a new password at next sign-in
+Yönetici onayı ile parola sıfırla || Reset password with administrator approval
+Parolası sıfırlanacak kullanıcı adı || Username to reset
+Yönetici kullanıcı adı || Administrator username
+Yönetici parolası || Administrator password
+En az 8 karakter, harf + rakam || At least 8 characters, letters + digits
+Güçlü geçici parola üret || Generate a strong temporary password
+Geçici parolayı kopyala || Copy temporary password
+Yönetici kullanıcı || Administrator user
+Hesap kilitliyse kilit de açılır. Geçici parolayı kullanıcıya güvenli yoldan iletin. || If the account is locked, it will also be unlocked. Share the temporary password with the user securely.
+Parolayı sıfırla || Reset password
+Parola sıfırlandı || Password reset
+{} kullanıcısı için geçici parola tanımlandı. || A temporary password was set for {}.
+Kullanıcı bir sonraki girişte kendi parolasını belirleyecektir. || The user will choose their own password on next sign-in.
+Hesap güvenliğiniz için güçlü bir parola seçin || Choose a strong password for your account security
+Kullanıcı bilgileri, rol, birim ve açık sayfalar || User details, role, unit and enabled pages
+Yeni kullanıcı hesabı ve erişim yetkileri || New user account and access permissions
+Hesap bilgileri || Account details
+Bulgu yok, kayıtlar eksiksiz. || No findings, records are complete.
+Geciken iş yok. || No overdue tasks.
+Birimlerin açık iş yükünü, ilk termin başarısını ve toplam gecikmesini karşılaştırır. Gecikmesi yüksek birimlerdeki işleri görmek için İşler sayfasına geçebilirsiniz. || Compares each unit's open workload, first-deadline success and total delay. Open the Tasks page to review units with high delays.
+İşleri aç || Open tasks
+Hat ve bölgelere göre iş yoğunluğunu ve ortalama tamamlama sürelerini özetler. Sık iş biriken hatları takvimde görerek planı dengeleyebilirsiniz. || Summarizes task volume and average completion time by line and area. Open the calendar to balance busy lines.
+Takvimi aç || Open calendar
+En fazla bakım/arıza işi üreten makine ve ekipmanları sıralar. Tekrarlayan arızaları incelemek için Gecikme nedenleri raporuna geçin. || Lists machines and equipment generating the most maintenance and breakdown tasks. Switch to Delay reasons to investigate recurring issues.
+Personele göre mevcut iş yükünü gösterir (performans puanı değildir). Aşırı yüklenen kişilerin işlerini yeniden dengelemek için İşler sayfasını açın. || Shows current workload per person (not a performance score). Open Tasks to rebalance overloaded owners.
+İş kategorilerine göre dağılımı ve gerçekleşen süreleri karşılaştırır. Plan/gerçek sapması yüksek kategorileri incelemek için Plan / gerçek süre raporuna geçin. || Compares task distribution and actual durations by category. Switch to Plan vs actual duration to review categories with high variance.
+Biten işlerde planlanan süre ile gerçekleşen süre arasındaki sapmayı gösterir. Satıra çift tıklayarak ilgili iş kartını ve zaman çizelgesini açabilirsiniz. || Shows the variance between planned and actual duration on finished tasks. Double-click a row to open its task card and timeline.
+Gecikmelere geç || Go to delays
+Geciken işleri, gecikme nedenini, kaynağını ve alınan aksiyonları listeler. Nedeni eksik satırlara çift tıklayıp gecikme bilgisini tamamlayın. || Lists overdue tasks with their delay reason, source and actions. Double-click rows missing a reason to complete the delay details.
+Geciken işler || Overdue tasks
+En sık tekrarlanan gecikme nedenlerini kümülatif yüzdeyle sıralar. İlk birkaç nedene odaklanarak toplam gecikmenin büyük bölümünü azaltabilirsiniz. || Ranks the most frequent delay reasons with cumulative percentages. Addressing the top reasons eliminates most total delay.
+Gecikmeler raporu || Delays report
+Planlanan tarihte başlayamayan işleri ve kaçan takip hedeflerini gösterir. Takvimden plan tarihlerini gözden geçirip güncelleyebilirsiniz. || Shows tasks that started late and missed follow-up targets. Review and adjust planned dates on the calendar.
+İşlerin hangi aşamada beklediğini ve haftalık gelen/biten dengesini gösterir. Bekleme süresi uzayan aşamadaki işleri açarak darboğazı çözün. || Shows where tasks wait and the weekly arrived vs finished balance. Open tasks in slow stages to clear bottlenecks.
+Kapanış onayı, geri gönderme ve yeniden açılma oranlarını özetler. Geri dönen işlerin nedenlerini incelemek için satırlara çift tıklayabilirsiniz. || Summarizes closing approvals, returns and reopenings. Double-click rows to inspect why tasks were returned.
+Eksik veya çelişkili kayıtları kural bazında listeler. Bir satıra çift tıklayıp ilgili iş kartını açarak eksik bilgiyi hemen düzeltebilirsiniz. || Lists missing or inconsistent records by rule. Double-click any row to open the task card and fix it immediately.
+Ayar bölümü || Settings section
+Ayarlar bu bilgisayar ve OPERIX veritabanı için yönetilir. || Settings are managed for this computer and the OPERIX database.
+Şu an sizi bekleyen bir şey yok. || Nothing is waiting for you right now.
+Size atanmış açık iş yok. || You have no open tasks assigned.
+Yeni bildirim yok. || No new notifications.
+Kararınızı bekleyen bir şey yok. || Nothing is waiting for your decision.
+Temizle ({}) || Clear ({})
+Seçili filtrelere uyan iş yok — filtreleri temizleyin || No tasks match the selected filters — clear filters
+Bu görünümde henüz iş yok || No tasks in this view yet
+Plan, sorumlu ve kapsam bilgilerini güncelleyin || Update the plan, owner and scope details
+İşi tanımlayın, sorumlu ve termin belirleyin || Describe the task, assign an owner and set the deadline
+Kendi iş önerinizi oluşturun; plan yönetici onayına gider || Create your task proposal; the plan goes to the manager for approval
+İş tanımı ve kapsam || Task description and scope
+Sorumluluk ve plan || Ownership and plan
+Süzgeci kaldır || Clear filter
+Birim adı ve onay yetkisine sahip yöneticiyi belirleyin || Set the unit name and the manager with approval authority
+Birime tıklayınca bağlı hatlar / bölgeler sağda açılır || Click a unit to view its linked lines / areas on the right
 """

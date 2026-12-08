@@ -24,9 +24,9 @@ BACKUP_DIR = DATA_DIR / paths.BACKUPS
 FILES_DIR = DATA_DIR / paths.FILES
 
 ROLES = {
-    "ADMIN": "Sistem yöneticisi",
-    "DEPT_MANAGER": "Birim yöneticisi",
-    "STAFF": "Personel",
+    "ADMIN": "Yönetici (Admin)",
+    "DEPT_MANAGER": "Müdür",
+    "STAFF": "Ekip Lideri",
 }
 LEGACY_ROLES: dict[str, str] = {"MANAGEMENT": "DEPT_MANAGER"}   # top management became the unit manager
 
@@ -45,12 +45,11 @@ PERMISSIONS = {
 }
 
 ROLE_INFO = {
-    "ADMIN": "Her şey: kullanıcılar, birimler, ayarlar, yedekleme ve tüm işler.",
-    "DEPT_MANAGER": "İş oluşturur, sorumlu atar, takip eder; tamamlanan işi onaylar veya geri gönderir. Bütün işleri, "
-                    "Yönetim panelini, raporları ve denetim kaydını görür.",
-    "STAFF": "Kendisine atanan işleri görür; başlatır, bekletir, gecikme bildirir, tamamlandı bildirir. Kendi işini "
-             "önerir; plan ve kapanış birim yöneticisinin onayına gider.",
+    "ADMIN": "Kullanıcıları ve ekip lideri sorumluluklarını yönetir. Hatalı iş kayıtlarını geçmişi koruyarak düzeltir.",
+    "DEPT_MANAGER": "İşi sorumlu ekip liderine atar, ilerlemeyi takip eder ve kapanışı onaylar.",
+    "STAFF": "Sorumlu olduğu hat ve makinelerde iş önerir, kendisine atanan işleri yürütür ve tamamlandığını bildirir.",
 }
+
 
 PERMISSION_LABELS = {
     "task_create": "İş oluşturma ve atama",

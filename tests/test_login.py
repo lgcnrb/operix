@@ -44,3 +44,23 @@ def test_enter_submits_once(tmp_path):
     assert d.user and d.user["username"] == "ali"
     d.close()
     e.dispose()
+
+
+def test_admin_password_recovery_requires_admin_and_unlocks(engine):
+    import pytest
+    with session_scope(engine) as s:
+        auth.create_user(s, "admin", "Admin", "ADMIN", "Admin12345")
+        auth.create_user(s, "ayse", "Ayşe", "STAFF", "Ayse12345")
+    with session_scope(engine) as s:
+        with pytest.raises(auth.AuthError):
+            auth.admin_reset_by_username(s, "ayse", "ayse", "Ayse12345", "YeniParola9")
+    with session_scope(engine) as s:
+        with pytest.raises(auth.AuthError):
+            auth.admin_reset_by_username(s, "olmayan", "admin", "Admin12345", "YeniParola9")
+    with session_scope(engine) as s:
+        uname = auth.admin_reset_by_username(s, "ayse", "admin", "Admin12345", "YeniParola9")
+        assert uname == "ayse"
+        u = s.scalar(select(User).where(User.username == "ayse"))
+        assert u.must_change is True and u.failed_count == 0 and u.locked_until is None
+        logged = auth.authenticate(s, "ayse", "YeniParola9")
+        assert logged["username"] == "ayse" and logged["must_change"] is True

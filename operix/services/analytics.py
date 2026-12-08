@@ -72,9 +72,7 @@ def dashboard(s: Session, who: dict, period: str = "month", owner_id: int | None
     on = tasks.today()
     a, b, pa, pb = period_range(period, on)
     rows = tasks.list_tasks(s, who, view="all", owner_id=owner_id, category=category, department_id=department_id,
-                            place=place, limit=10 ** 9)
-    if machine:
-        rows = [r for r in rows if r["machine"] == machine]
+                            place=place, machine=machine, limit=10 ** 9)
     live = [r for r in rows if r["status"] != tasks.PROPOSED]
     in_period = lambda r, x, y: r["actual_end"] is not None and x <= r["actual_end"] <= y and r["status"] in (
         tasks.DONE, tasks.WAITING)
@@ -107,7 +105,7 @@ def dashboard(s: Session, who: dict, period: str = "month", owner_id: int | None
     for r in live:
         name = r[key] or "—"
         v = load.setdefault(name, [0, 0, 0, 0])
-        if r in done:
+        if in_period(r, a, b):
             v[0] += 1
         elif r["status"] in tasks.OPEN:
             if r["overdue"]:
@@ -125,7 +123,7 @@ def dashboard(s: Session, who: dict, period: str = "month", owner_id: int | None
                                 "actual_start", "overdue")} for r in gantt_rows]
     late_done = [r["late_first"] for r in done if r["late_first"]]
     judged = [r for r in done if r["on_time"] is not None]
-    q = quality.findings(s, who, rows)
+    q = quality.findings(s, who, rows, details=False)
     sm = tasks.summary(s, who, rows=rows)
     att = {"overdue": sorted(overdue, key=lambda r: -r["late_days"]),
            "due_soon": sorted((r for r in live if r["due_soon"]), key=lambda r: r["plan_end"]),

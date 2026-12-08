@@ -9,7 +9,7 @@ from ...config import PERMISSION_LABELS, PERMISSIONS, ROLE_INFO, ROLES
 from ...services import auth
 from ..base import Cell, Page, make_table, selected_key, set_rows
 from ..dialogs import ResetPasswordDialog, UserDialog
-from ..widgets import Badge, Card, KpiCard, Segmented, button, flow_host, label, search_edit
+from ..widgets import Badge, Card, KpiCard, Segmented, TileRow, button, divider, flow_host, label, search_edit
 
 STATUS_TONE = {"Aktif": "success", "Pasif": "muted", "Kilitli": "danger", "Parola bekliyor": "warning"}
 
@@ -29,15 +29,11 @@ class UsersPage(Page):
         add.clicked.connect(lambda: self.edit(None))
         self.actions.addWidget(add)
 
-        kpis = QHBoxLayout()
-        kpis.setSpacing(14)
         self.k_total = KpiCard("Kullanıcı", "users", "primary")
         self.k_active = KpiCard("Aktif", "user-check", "success")
         self.k_locked = KpiCard("Kilitli", "lock", "danger")
         self.k_pending = KpiCard("Parola bekleyen", "alert", "warning")
-        for k in (self.k_total, self.k_active, self.k_locked, self.k_pending):
-            kpis.addWidget(k, 1)
-        self.body.addLayout(kpis)
+        self.body.addWidget(TileRow((self.k_total, self.k_active, self.k_locked, self.k_pending), min_w=160))
 
         self.seg = Segmented([("users", "Kullanıcılar"), ("roles", "Rol yetkileri"), ("audit", "Denetim kaydı")], "users")
         self.seg.changed.connect(self._switch)
@@ -67,6 +63,7 @@ class UsersPage(Page):
         self.utable.doubleClicked.connect(lambda _: self.edit(selected_key(self.utable)))
         self.utable.itemSelectionChanged.connect(self._selection_changed)
         self.ucard.body.addWidget(self.utable, 1)
+        self.ucard.body.addWidget(divider())
         btns_host = flow_host(8)
         btns = btns_host.layout()
         self.b_edit = button("Düzenle", "edit")
@@ -77,15 +74,14 @@ class UsersPage(Page):
         self.b_unlock.clicked.connect(self.unlock)
         self.b_toggle = button("Pasife al", "user-x")
         self.b_toggle.clicked.connect(self.toggle_active)
-        self.b_delete = button("Sil", "trash", variant="danger")
-        self.b_delete.clicked.connect(self.delete)
-        for b in (self.b_edit, self.b_reset, self.b_unlock, self.b_toggle):
+        self.b_areas = button("Ekip lideri sorumlulukları", "edit")
+        self.b_areas.clicked.connect(self.edit_areas)
+        for b in (self.b_edit, self.b_areas, self.b_reset, self.b_unlock, self.b_toggle):
             btns.addWidget(b)
-        btns.addWidget(self.b_delete)
         self.ucard.body.addWidget(btns_host)
         self.users_box.addWidget(self.ucard, 7)
 
-        self.dcard = Card("Ayrıntı")
+        self.dcard = Card("Ayrıntı", icon_name="user")
         self.d_name = label("", h2=True)
         self.d_meta = label("", muted=True, wrap=True)
         self.d_status = QHBoxLayout()
@@ -104,7 +100,8 @@ class UsersPage(Page):
         self.body.addWidget(self.users_wrap, 1)
 
         # ---- role permissions ----
-        self.rcard = Card("Rol yetkileri", "Her rolün yapabildikleri. Kullanıcıya rol, Düzenle'den verilir.")
+        self.rcard = Card("Rol yetkileri", "Her rolün yapabildikleri. Kullanıcıya rol, Düzenle'den verilir.",
+                          icon_name="shield")
         self.rtable = make_table(["Yetki"] + list(ROLES.values()), stretch=[0])
         self.rtable.setSortingEnabled(False)
         self.rtable.verticalHeader().setDefaultSectionSize(34)
@@ -187,7 +184,7 @@ class UsersPage(Page):
             b.setEnabled(u is not None)
         self.b_unlock.setEnabled(bool(u) and u["locked"])
         self.b_toggle.setEnabled(bool(u) and not me)
-        self.b_delete.setEnabled(bool(u) and not me)
+        self.b_areas.setEnabled(bool(u and u["active"] and u["role"] == "STAFF"))
         self.b_toggle.setText("Aktifleştir" if u and not u["active"] else "Pasife al")
         self._fill_detail(u)
 
@@ -264,11 +261,8 @@ class UsersPage(Page):
         self._run(lambda s: auth.set_active(s, u["id"], not u["active"], self.ctx.username),
                   f"{u['username']} {'pasife alındı' if u['active'] else 'aktifleştirildi'}")
 
-    def delete(self):
+    def edit_areas(self):
+        from ..engineer_areas import EngineerAreaDialog
         u = self._selected()
-        if not u:
-            return
-        if QMessageBox.question(self, "Kullanıcıyı sil", f"{u['full_name']} ({u['username']}) kalıcı olarak silinsin mi?\n"
-                                "İş kayıtlarında geçen hesaplar silinemez; onları pasife alın.") != QMessageBox.StandardButton.Yes:
-            return
-        self._run(lambda s: auth.delete_user(s, u["id"], self.ctx.username), f"{u['username']} silindi")
+        if u:
+            EngineerAreaDialog(self.ctx, u, self).exec()

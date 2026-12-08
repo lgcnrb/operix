@@ -31,10 +31,11 @@ def web(tmp_path, monkeypatch):
         d1, d2 = departments.create(s, "Bakım"), departments.create(s, "Üretim")
         mgr = auth.create_user(s, "mudur", "Ayşe Müdür", "DEPT_MANAGER", PW, web_access=True, department_id=d1)
         ali = auth.create_user(s, "ali", "Ali Personel", "STAFF", PW, web_access=True, department_id=d1)
-        auth.create_user(s, "veli", "Veli", "STAFF", PW, department_id=d2)                   # no web access
+        veli = auth.create_user(s, "veli", "Veli", "STAFF", PW, department_id=d2)                   # no web access
         auth.create_user(s, "top", "Üst Yönetim", "DEPT_MANAGER", PW, web_access=True)
         s.flush()
         departments.update(s, d1, "Bakım", mgr.id)
+        aid, vid = ali.id, veli.id
         a = auth.user_dict(admin)
         t_bakim = tasks.create_task(s, auth.user_dict(mgr), title="Kompresör bakımı", owner_id=ali.id,
                                     plan_start=date.today() - timedelta(days=5), plan_end=date.today() - timedelta(days=1))
@@ -43,7 +44,7 @@ def web(tmp_path, monkeypatch):
     changes = []
     srv = WebServer(eng, tmp_path / "data", port=0, host="127.0.0.1", on_change=lambda: changes.append(1))
     srv.start()
-    yield srv, eng, {"bakim": t_bakim, "uretim": t_uretim, "d1": d1, "d2": d2}, changes
+    yield srv, eng, {"bakim": t_bakim, "uretim": t_uretim, "d1": d1, "d2": d2, "ali": aid, "veli": vid}, changes
     srv.stop()
     eng.dispose()
 
@@ -125,7 +126,9 @@ def test_staff_sees_only_own_tasks_and_works_on_them(web):
     ali = Client(srv)
     ali.login("ali")
     rows = ali.req("/api/r/tasks?view=all")[1]["rows"]
-    assert [r["id"] for r in rows] == [ids["bakim"]] and rows[0]["overdue"] and rows[0]["late_days"] == 1
+    assert [r["id"] for r in rows] == [ids["bakim"]] and rows[0]["overdue"]
+    from operix.workdays import WorkCalendar
+    assert rows[0]["late_days"] == WorkCalendar().between(date.today() - timedelta(days=1), date.today())
     assert ali.req(f"/api/r/task?id={ids['uretim']}")[0] == 400                    # not his task
     st, r, _ = ali.req("/api/w/task_create", {"title": "Kendi işim", "plan_end": date.today().isoformat()})
     assert st == 200 and "önerildi" in r["text"]                                     # staff: a proposal
@@ -179,7 +182,7 @@ def test_manager_approves_returns_and_a_manager_without_a_unit_manages_all(web):
     assert {r["id"] for r in mgr.req("/api/r/tasks?view=all")[1]["rows"]} == {ids["bakim"], ids["uretim"]}
     assert {r["id"] for r in top.req("/api/r/tasks?view=all")[1]["rows"]} == {ids["bakim"], ids["uretim"]}
     assert mgr.req("/api/w/task_cancel", {"id": ids["uretim"], "note": "deneme"})[0] == 400
-    assert top.req("/api/w/task_create", {"title": "Yönetim işi", "department_id": ids["d2"],
+    assert top.req("/api/w/task_create", {"title": "Yönetim işi", "owner_id": ids["veli"], "department_id": ids["d2"],
                                           "plan_end": date.today().isoformat()})[0] == 200
     with session_scope(eng) as s:
         t = s.get(Task, ids["bakim"])
@@ -194,11 +197,11 @@ def test_manager_creates_in_own_department_only_and_edits_plan(web):
     opt = mgr.req("/api/r/task_options")[1]
     assert [d["id"] for d in opt["form_departments"]] == [ids["d1"]] and not opt["admin"]
     end = (date.today() + timedelta(days=7)).isoformat()
-    st, body, _ = mgr.req("/api/w/task_create", {"title": "Başka birime iş", "department_id": ids["d2"],
+    st, body, _ = mgr.req("/api/w/task_create", {"title": "Başka birime iş", "owner_id": ids["veli"], "department_id": ids["d2"],
                                                   "plan_end": end})
     assert st == 400 and "kendi biriminize" in body["error"]
     assert mgr.req("/api/w/task_create", {"title": "Bitişsiz iş"})[0] == 400       # the planned end is required
-    st, body, _ = mgr.req("/api/w/task_create", {"title": "Pano termal ölçümü", "priority": "CRITICAL",
+    st, body, _ = mgr.req("/api/w/task_create", {"title": "Pano termal ölçümü", "owner_id": ids["ali"], "priority": "CRITICAL",
                                                   "category": "denetim / KONTROL", "plan_end": end})
     assert st == 200
     new = body["id"]
@@ -210,6 +213,48 @@ def test_manager_creates_in_own_department_only_and_edits_plan(web):
     hist = mgr.req(f"/api/r/task?id={new}")[1]["history"]
     assert {h["field"] for h in hist} >= {"new", "title", "priority"}
     assert mgr.req("/api/w/task_update", {"id": new, "title": "x", "plan_end": end})[0] == 400
+
+
+def test_admin_manages_delay_reasons_over_web(web):
+    srv, eng, _, _ = web
+    _web_access(eng, "admin")
+    admin, manager = Client(srv), Client(srv)
+    admin.login("admin", "admin12345")
+    manager.login("mudur")
+    name = {"label": "Ölçüm cihazı bekleniyor"}
+    assert manager.req("/api/w/delay_reason_edit", name)[0] == 400
+    assert admin.req("/api/w/delay_reason_edit", name)[0] == 200
+    rows = admin.req("/api/r/delay_reason_catalog")[1]["rows"]
+    code = next(row["code"] for row in rows if row["label"] == name["label"])
+    assert any(row["key"] == code for row in manager.req("/api/r/task_options")[1]["reasons"])
+    assert admin.req("/api/w/delay_reason_edit", {"code": code, "active": False})[0] == 200
+    assert all(row["key"] != code for row in manager.req("/api/r/task_options")[1]["reasons"])
+
+
+def test_engineer_assignment_controls_web_task_entry(web):
+    from operix.services import picklists
+    srv, eng, ids, _ = web
+    admin, manager = Client(srv), Client(srv)
+    _web_access(eng, "admin")
+    admin.login("admin", "admin12345")
+    manager.login("mudur")
+    with session_scope(eng) as s:
+        picklists.canonical(s, picklists.PLACE, "Hat A")
+        picklists.canonical(s, picklists.MACHINE, "Pres A")
+    area = {"id": ids["ali"], "place": "Hat A", "machine": "Pres A", "active": True}
+    assert manager.req("/api/w/engineer_assignment", area)[0] == 400
+    assert admin.req("/api/w/engineer_assignment", area)[0] == 200
+    opts = manager.req("/api/r/task_options")[1]
+    assert opts["areas"][str(ids["ali"])] == {"Hat A": ["Pres A"]}
+    body = {"title": "Pres kontrolü", "owner_id": ids["ali"], "place": "Hat A",
+            "machine": "Pres A", "plan_end": date.today().isoformat()}
+    assert manager.req("/api/w/task_create", {**body, "machine": "Pres B"})[0] == 400
+    status, result, _ = manager.req("/api/w/task_create", body)
+    assert status == 200
+    assert admin.req("/api/w/engineer_assignment", {**area, "active": False})[0] == 200
+    assert manager.req("/api/w/task_create", body)[0] == 400
+    card = manager.req(f"/api/r/task?id={result['id']}")[1]
+    assert (card["department_id"], card["place"], card["machine"]) == (ids["d1"], "Hat A", "Pres A")
 
 
 def test_attachments_upload_download_and_remove(web, tmp_path):
@@ -268,7 +313,7 @@ def test_dashboard_calendar_reports_and_exports(web):
     assert ali.req("/api/r/report?key=department")[0] == 400                  # staff: no reports permission
     for path in ("/api/x/tasks?view=all", "/api/x/report?key=owner", "/api/x/report?key=variance"):
         st, data, hdr = admin.req(path, raw=True)
-        assert st == 200 and data[:2] == b"PK" and "attachment" in hdr["Content-Disposition"]
+        assert st == 200 and data[:2] == b"PK" and "attachment" in hdr["Content-Disposition"], (path, st, str(data)[:200])
     st, data, _ = ali.req("/api/x/tasks?view=all", raw=True)
     from io import BytesIO
     from openpyxl import load_workbook
@@ -338,6 +383,25 @@ def test_certificate_is_valid_and_reused(tmp_path):
     srv = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     srv.load_cert_chain(c1, k1)
     assert ctx.cert_store_stats()["x509"] == 2 and ctx.cert_store_stats()["x509_ca"] == 1
+
+
+def test_local_alias_is_first_url_and_tls_name(engine, tmp_path):
+    import socket
+    from operix.web import tls
+
+    with pytest.raises(ValueError):
+        tls.local_alias("operix.example.com")
+    from operix.web.server import WebServer
+    server = WebServer(engine, tmp_path, port=0, host="127.0.0.1", alias="OPERIX.internal.")
+    server.start()
+    try:
+        assert server.urls[0] == f"https://operix.internal:{server.port}"
+        ctx = ssl.create_default_context(cafile=str(tmp_path / "web" / "ca.pem"))
+        with socket.create_connection(("127.0.0.1", server.port), timeout=5) as connection:
+            with ctx.wrap_socket(connection, server_hostname="operix.internal") as secure:
+                assert ("DNS", "operix.internal") in secure.getpeercert()["subjectAltName"]
+    finally:
+        server.stop()
 
 
 def test_silent_client_does_not_block_the_server(web):

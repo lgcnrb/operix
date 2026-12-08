@@ -10,7 +10,7 @@ print settings (landscape, one page wide, the header row on every page, page num
     for the reports that have a chart."""
 from datetime import date, datetime
 
-from .. import fmt
+from ..paths import staged_output
 
 BRAND, INK, MUTED, LINE, STRIPE = "005FB8", "1F2937", "6B7280", "D0D7E2", "F4F7F6"
 TONES = {"danger": "B42318", "warning": "B54708", "success": "067647"}
@@ -22,12 +22,25 @@ def _styles():
     return Alignment, Border, Font, PatternFill, Side
 
 
+def _cell(ws, row, column, value):
+    cell = ws.cell(row, column, value)
+    if isinstance(value, str):
+        cell.data_type = "s"  # export literal text, including leading equals signs and Excel error names
+    return cell
+
+
+def save_workbook(wb, path):
+    with staged_output(path) as staged:
+        wb.save(staged)
+    return path
+
+
 def _title(ws, title: str, facts: str, width: int):
     """Row 1: the title, row 2: what the file holds (when, how much, the units)."""
     _a, _b, Font, _p, _s = _styles()
-    ws["A1"] = title
+    _cell(ws, 1, 1, title)
     ws["A1"].font = Font(name="Arial", size=15, bold=True, color=BRAND)
-    ws["A2"] = facts
+    _cell(ws, 2, 1, facts)
     ws["A2"].font = Font(name="Arial", size=9, color=MUTED)
     ws.row_dimensions[1].height = 24
 
@@ -46,7 +59,7 @@ def _width_of(v) -> int:
 
 def _table(ws, top: int, headers: list[str], rows: list[list], widths: list[int] | None = None,
            tones: list[list[str | None]] | None = None, bold: list[list[bool]] | None = None,
-           formats: list[str | None] | None = None) -> int:
+           formats: list[str | None] | None = None, percent_cells: set[tuple[int, int]] | None = None) -> int:
     """Writes the table with its header on row `top`; returns the last row. `formats` per column: 'pct' (a
     percentage given as 0…100), 'int', 'dec', 'id' (#12) or None (as the value is)."""
     Alignment, Border, Font, PatternFill, Side = _styles()
@@ -54,7 +67,7 @@ def _table(ws, top: int, headers: list[str], rows: list[list], widths: list[int]
     head, thin = PatternFill("solid", fgColor=BRAND), Side(style="thin", color=LINE)
     stripe = PatternFill("solid", fgColor=STRIPE)
     for k, h in enumerate(headers, start=1):
-        c = ws.cell(top, k, h)
+        c = _cell(ws, top, k, h)
         c.font, c.fill = Font(name="Arial", bold=True, color="FFFFFF", size=10), head
         c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
         c.border = Border(left=thin, right=thin)
@@ -66,11 +79,13 @@ def _table(ws, top: int, headers: list[str], rows: list[list], widths: list[int]
         n = top + 1 + i
         for k, v in enumerate(r):
             f = formats[k] if formats and k < len(formats) else None
+            if percent_cells and (i, k) in percent_cells:
+                f = "pct"
             if isinstance(v, datetime):
                 v = v.replace(tzinfo=None)
             if f == "pct" and isinstance(v, (int, float)) and not isinstance(v, bool):
                 v = v / 100
-            c = ws.cell(n, k + 1, v)
+            c = _cell(ws, n, k + 1, v)
             tone = tones[i][k] if tones and k < len(tones[i]) else None
             c.font = Font(name="Arial", size=10, bold=bool(bold and k < len(bold[i]) and bold[i][k]),
                           color=TONES.get(tone, INK))
@@ -100,6 +115,16 @@ def _table(ws, top: int, headers: list[str], rows: list[list], widths: list[int]
     for k in range(len(headers)):
         w = widths[k] if widths and k < len(widths) else min(55, max(8, longest[k]))
         ws.column_dimensions[get_column_letter(k + 1)].width = w
+    from textwrap import wrap
+    column_widths = [ws.column_dimensions[get_column_letter(k + 1)].width for k in range(len(headers))]
+    for i, values in enumerate(rows, start=top + 1):
+        lines = 1
+        for k, (value, width) in enumerate(zip(values, column_widths), start=1):
+            if isinstance(value, str) and ("\n" in value or _width_of(value) > width - 2):
+                ws.cell(i, k).alignment = Alignment(vertical="top", wrap_text=True)
+                lines = max(lines, sum(max(1, len(wrap(part, width=max(4, int(width) - 3))))
+                                       for part in value.split("\n")))
+        ws.row_dimensions[i].height = min(405, max(19, 14 * lines + 6))
     last = top + len(rows)
     ws.freeze_panes = ws.cell(top + 1, 1)
     if rows:
@@ -113,7 +138,7 @@ def _note(ws, row: int, text: str, ncols: int):
     Alignment, _b, Font, _p, _s = _styles()
     from openpyxl.utils import get_column_letter
     ws.merge_cells(f"A{row}:{get_column_letter(max(1, ncols))}{row}")
-    c = ws.cell(row, 1, text)
+    c = _cell(ws, row, 1, text)
     c.font = Font(name="Arial", size=9, italic=True, color=MUTED)
     c.alignment = Alignment(wrap_text=True, vertical="top")
     width = sum((ws.column_dimensions[get_column_letter(k + 1)].width or 10) for k in range(max(1, ncols)))
@@ -165,8 +190,7 @@ def write(path: str, title: str, headers: list[str], rows: list[list], widths: l
         _title(ws, name, f"{len(data)} satır · {_now()}", len(hdr))
         _table(ws, HEAD_ROW, hdr, data, w)
         _print(ws, name, HEAD_ROW)
-    wb.save(path)
-    return path
+    return save_workbook(wb, path)
 
 
 TASK_HEADERS = ["No", "İş tanımı", "Kategori", "Birim", "Hat / bölge", "Makine / ekipman", "Sorumlu", "Öncelik",
@@ -181,7 +205,7 @@ _STATUS_TONE = {"DONE": "success", "WAITING_APPROVAL": "warning", "ON_HOLD": "wa
 def task_row(r: dict) -> list:
     """Durations and delay in work days; the delay is counted from the FIRST deadline (a revision never hides it)."""
     return [r["id"], r["title"], r["category"], r["department"], r["place"], r.get("machine", ""), r["owner"],
-            r["priority_label"], r["status_label"], r["progress"], r["plan_start"], r.get("first_due") or r["plan_end"],
+            r["priority_label"], r.get("status_name", r["status_label"]), r["progress"], r["plan_start"], r.get("first_due") or r["plan_end"],
             r["plan_end"], r["actual_start"], r["actual_end"], r["plan_days"], r["actual_days"], r["variance_days"],
             r.get("late_first", r["late_days"]) or None, r.get("next_action", ""), r.get("follow_up"),
             r.get("result", ""), r["approved_by"], r["created_by"], r["description"]]
@@ -232,36 +256,23 @@ def export_tasks(rows: list[dict], path: str, summary: dict | None = None) -> st
                 c.value, c.number_format = c.value / 100, "0.0%"
         sm.auto_filter.ref = None
         _print(sm, "Özet", HEAD_ROW)
-    wb.save(path)
-    return path
+    return save_workbook(wb, path)
 
 
 # ---------------------------------------------------------------- reports
-def _report_values(rep: dict) -> tuple[list[str], list[list], list[str | None]]:
-    """Headers, values and column formats: numbers stay numbers, a rate becomes a real percentage, '—' stays."""
-    heads = [h["t"] for h in rep["heads"]]
-    formats: list[str | None] = []
-    for k, h in enumerate(rep["heads"]):
-        texts = [r["cells"][k]["t"] for r in rep["rows"] if k < len(r["cells"])]
-        if h["t"] == "No":
-            formats.append("id")
-        elif h["n"] and any("%" in x for x in texts):
-            formats.append("pct")
-        else:
-            formats.append(None)
-    data = []
-    for r in rep["rows"]:
-        line = []
-        for k, (h, c) in enumerate(zip(rep["heads"], r["cells"])):
-            v = c["v"]
-            if formats[k] == "id" and isinstance(v, int):
-                line.append(v)
-            elif h["n"] and isinstance(v, (int, float)) and not isinstance(v, bool) and v != -1:
-                line.append(v)
-            else:
-                line.append(c["t"] or "—")
-        data.append(line)
-    return heads, data, formats
+def _report_values(rep: dict):
+    """Mixed indicator columns keep the unit of each cell, including counts next to percentages."""
+    from .reports import excel_rows
+    heads, data = excel_rows(rep)
+    formats = ["id" if h == "No" else None for h in heads]
+    percent_cells = set()
+    for i, row in enumerate(rep["rows"]):
+        for k, cell in enumerate(row["cells"]):
+            if formats[k] == "id" and isinstance(cell["v"], int):
+                data[i][k] = cell["v"]
+            elif rep["heads"][k]["n"] and "%" in cell["t"]:
+                percent_cells.add((i, k))
+    return heads, data, formats, percent_cells
 
 
 def _facts(rep: dict) -> str:
@@ -283,26 +294,32 @@ def _kpis(ws, row: int, rep: dict):
     k = rep.get("kpis") or {}
     if not k:
         return False
-    tiles = [("Tamamlanma", fmt.pct(k.get("completion_rate")), f"{k.get('done', 0)} / {k.get('done_open', 0)} iş"),
-             ("İlk termin başarısı", fmt.pct(k.get("on_time_rate")), "revizyon iyileştirmez"),
-             ("Toplam gecikme", f"{fmt.num(k.get('late_days', 0))} iş günü", f"{k.get('overdue', 0)} açık geciken iş"),
-             ("Ort. plan sapması", "—" if k.get("avg_variance") is None else f"{k['avg_variance']:+.1f} iş günü",
-              "biten işlerde gerçek − plan")]
-    fill, line = PatternFill("solid", fgColor="EEF4F1"), Side(style="thin", color=LINE)
-    col = 1
-    for label, value, sub in tiles:
-        for r, (text, font) in enumerate(((label, Font(name="Arial", size=8, color=MUTED)),
-                                          (value, Font(name="Arial", size=13, bold=True, color=BRAND)),
-                                          (sub, Font(name="Arial", size=8, color=MUTED)))):
-            ws.merge_cells(start_row=row + r, start_column=col, end_row=row + r, end_column=col + 1)
-            c = ws.cell(row + r, col, text)
-            c.font, c.fill = font, fill
-            c.alignment = Alignment(horizontal="left", vertical="center", indent=1)
-            ws.cell(row + r, col + 1).fill = fill
-        for r in range(3):
-            ws.cell(row + r, col).border = Border(left=line)
-        col += 3
-    ws.row_dimensions[row + 1].height = 20
+    from .reports import kpi_tiles
+    tiles = kpi_tiles(rep)
+    ncols = len(rep["heads"])
+    # Fit the indicators within the report columns, even for narrow three-column reports.
+    spans = [(1, ncols)] * 4 if ncols < 8 else [
+        (1 + i * ncols // 4, (i + 1) * ncols // 4) for i in range(4)]
+    for i, (tile, (start, end)) in enumerate(zip(tiles, spans)):
+        color = {**TONES, "primary": BRAND}.get(tile["tone"], BRAND)
+        if ncols < 8:
+            cells = [(row + i, f"{tile['label']}   {tile['value']}   ·   {tile['sub']}",
+                      Font(name="Arial", size=10, bold=True, color=color))]
+        else:
+            cells = [(row, tile["label"], Font(name="Arial", size=9, bold=True, color=MUTED)),
+                     (row + 1, tile["value"], Font(name="Arial", size=15, bold=True, color=color)),
+                     (row + 2, tile["sub"], Font(name="Arial", size=9, color=MUTED))]
+        for r, text, font in cells:
+            if start < end:
+                ws.merge_cells(start_row=r, start_column=start, end_row=r, end_column=end)
+            for col in range(start, end + 1):
+                ws.cell(r, col).fill = PatternFill("solid", fgColor="EEF4FB")
+                if r == row or ncols < 8:
+                    ws.cell(r, col).border = Border(top=Side(style="medium", color=color))
+            c = _cell(ws, r, start, text)
+            c.font = font
+            c.alignment = Alignment(horizontal="left", vertical="center", indent=1, wrap_text=True)
+            ws.row_dimensions[r].height = 29 if ncols < 8 or r == row + 2 else 24
     return True
 
 
@@ -313,20 +330,29 @@ def report_book(rep: dict, path: str) -> str:
     wb = _book(title)
     ws = wb.active
     ws.title = _sheet_name(rep.get("title", "Rapor"))
-    heads, data, formats = _report_values(rep)
+    heads, data, formats, percent_cells = _report_values(rep)
     _title(ws, title, _facts(rep), len(heads))
-    top = 8 if _kpis(ws, 4, rep) else HEAD_ROW
+    top = (9 if len(heads) < 8 else 8) if _kpis(ws, 4, rep) else HEAD_ROW
     last = _table(ws, top, heads, data, tones=[[c.get("tone") for c in r["cells"]] for r in rep["rows"]],
-                  bold=[[bool(c.get("bold")) for c in r["cells"]] for r in rep["rows"]], formats=formats)
+                  bold=[[bool(c.get("bold")) for c in r["cells"]] for r in rep["rows"]], formats=formats,
+                  percent_cells=percent_cells)
     if not data:
-        ws.cell(top + 1, 1, "Bu raporda gösterilecek kayıt yok.")
+        _note(ws, top + 1, "Bu raporda gösterilecek kayıt yok.", len(heads))
         last = top + 1
     _note(ws, last + 2, rep.get("note", ""), len(heads))
-    ws.freeze_panes = ws.cell(top + 1, 2 if len(heads) > 3 else 1)
-    _print(ws, rep.get("title", ""), top, portrait=True)        # reports: A4 portrait, like the preview
+    ws.freeze_panes = f"{'B' if len(heads) > 3 else 'A'}{top + 1}"
+    from openpyxl.styles import Alignment
+    from openpyxl.utils import get_column_letter
+    from .reports import wide_for_print
+    edge = get_column_letter(len(heads))
+    ws.merge_cells(f"A1:{edge}1")
+    ws.merge_cells(f"A2:{edge}2")
+    ws["A2"].alignment = Alignment(wrap_text=True, vertical="center")
+    ws.row_dimensions[2].height = 30
+    ws.print_area = f"A1:{edge}{last + (2 if rep.get('note') else 0)}"
+    _print(ws, rep.get("title", ""), top, portrait=not wide_for_print(rep))
     _chart(wb, ws, rep, top, last if data else top)
-    wb.save(path)
-    return path
+    return save_workbook(wb, path)
 
 
 _SERIES = {"Tamamlanan": "0F7B0F", "Tamamlandı": "0F7B0F", "Açık": "0078D4", "Devam / bekleme": "0078D4",

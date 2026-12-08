@@ -119,12 +119,13 @@ def _rgb(hex_: str) -> str:
 
 
 def pdf_bytes(rep: dict) -> bytes:
-    """The report as a PDF, A4 portrait, in the look of the printed preview: on the first page what it answers, its
+    """The report as a PDF, sized to A4, in the look of the printed preview: on the first page what it answers, its
     scope and the four figures; the table with its header on every page and zebra rows (the flow report also its
     weekly arrivals / finishes); the report's name at the top and 'Sayfa i / n' at the bottom of every page."""
     m = rep.get("meta", {})
-    avail = _W - 2 * _M
-    top_y, foot_y = _H - _M, _M                            # the text runs between the running header and the footer
+    width, height = _W, _H
+    avail = width - 2 * _M
+    top_y, foot_y = height - _M, _M                            # the text runs between the running header and the footer
     pages: list[list[bytes]] = []
     ops: list[bytes] = []
     ink, muted, accent = "#1A1A1A", "#5F6B7A", "#005FB8"
@@ -154,12 +155,23 @@ def pdf_bytes(rep: dict) -> bytes:
         return new_page() if y - need < foot_y + 22 else y
 
     def table(y, heads, numeric, rows, bold, tones) -> float:
-        size = 6.5 if len(heads) > 9 else 7.5
+        size = 8.0 if len(heads) > 9 else 8.5
         lead = size + 2.2
-        want = [max(max(_width(w, size) for w in h.split() or [""]) + 8,          # the header's longest word
-                    min(200.0, max([_width(r[k], size) + 8 for r in rows] or [30.0]))) for k, h in enumerate(heads)]
-        scale = min(1.0, avail / sum(want)) if want else 1.0
-        cols = [w * scale for w in want]
+        date_heads = {"İlk termin", "Güncel termin", "Takip", "Plan başlangıç", "Gerçek başlangıç",
+                      "Gerçek bitiş", "Termin", "Tarih"}
+        short_heads = {"No", "Öncelik", "Durum"} | date_heads
+        minimum, want = [], []
+        for k, h in enumerate(heads):
+            header = max(_width(w, size) for w in h.split() or [""])
+            data = max((_width(r[k], size) for r in rows), default=0)
+            floor = max(header, min(data, 76)) if h in short_heads else max(header, 20)
+            minimum.append(floor + 9)
+            want.append(max(floor, min(data, 190)) + 9)
+        extra_width = sum(want) - sum(minimum)
+        fraction = max(0, min(1, (avail - sum(minimum)) / extra_width)) if extra_width else 0
+        cols = [low + fraction * (high - low) for low, high in zip(minimum, want)]
+        if sum(cols) > avail:
+            cols = [c * avail / sum(cols) for c in cols]
         if sum(cols) < avail and cols:
             extra = (avail - sum(cols)) / len(cols)
             cols = [c + extra for c in cols]
@@ -167,12 +179,12 @@ def pdf_bytes(rep: dict) -> bytes:
         def head(y):
             hl = [_wrap(h, c - 6, size) for h, c in zip(heads, cols)]
             hh = max(len(x) for x in hl) * lead + 6
-            rect(_M, y - hh, avail, hh, "#E9F0F9")
+            rect(_M, y - hh, avail, hh, "#17385C")
             x = _M
             for k, (lines, c) in enumerate(zip(hl, cols)):
                 for n, line in enumerate(lines):
                     tx = x + c - 3 - _width(line, size) if numeric[k] else x + 3
-                    text(tx, y - 3 - (n + 1) * lead + 2, line, "F2", size, "#12355B")
+                    text(tx, y - 3 - (n + 1) * lead + 2, line, "F2", size, "#FFFFFF")
                 x += c
             return y - hh
         y = head(room(y, 40))
@@ -266,11 +278,18 @@ def pdf_bytes(rep: dict) -> bytes:
                 if lane == "main" and i < len(items) - 1:
                     text(bx + bw + 3, y - 24, "->", "F1", 8, "#9AA5B1")
             y -= 52
-    y = section(y, "Aşama ayrıntısı" if f else "Ayrıntı", f"{len(rep.get('rows', []))} satır")
-    y = table(y, [h["t"] for h in rep["heads"]], [h["n"] for h in rep["heads"]],
-              [[c["t"] for c in r["cells"]] for r in rep["rows"]],
-              [[bool(c.get("bold")) for c in r["cells"]] for r in rep["rows"]],
-              [[c.get("tone") for c in r["cells"]] for r in rep["rows"]])
+    details = _detail_tables(rep)
+    for i, (heads, rows) in enumerate(details, start=1):
+        if i > 1:
+            y = new_page()
+        title = "Aşama ayrıntısı" if f else "Ayrıntı"
+        if len(details) > 1:
+            title += f" {i} / {len(details)}"
+        y = section(y, title, f"{len(rows)} satır")
+        y = table(y, [h["t"] for h in heads], [h["n"] for h in heads],
+                  [[c["t"] for c in r["cells"]] for r in rows],
+                  [[bool(c.get("bold")) for c in r["cells"]] for r in rows],
+                  [[c.get("tone") for c in r["cells"]] for r in rows])
     if f:
         w = f["weeks"]
         cfd = dict((k, v) for k, v in rep["cfd"]["bands"])
@@ -300,7 +319,7 @@ def pdf_bytes(rep: dict) -> bytes:
         text(_M, foot_y, f"Oluşturulma: {m.get('generated_at', '')} · Formül sürümü {m.get('formula_version', '')}"
                          " · Süreler: iş günü", "F1", 7, muted)
         label = f"Sayfa {k} / {total}"
-        text(_W - _M - _width(label, 7), foot_y, label, "F1", 7, muted)
+        text(width - _M - _width(label, 7), foot_y, label, "F1", 7, muted)
     # ---- the file
     objs: list[bytes] = []
 
@@ -317,7 +336,7 @@ def pdf_bytes(rep: dict) -> bytes:
     for pg in pages:
         stream = b"\n".join(pg)
         c = add(f"<< /Length {len(stream)} >>\nstream\n".encode() + stream + b"\nendstream")
-        kids.append(add(f"<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 {_W:.0f} {_H:.0f}] "
+        kids.append(add(f"<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 {width:.0f} {height:.0f}] "
                         f"/Resources << /Font << /F1 {f1} 0 R /F2 {f2} 0 R >> >> /Contents {c} 0 R >>".encode()))
     assert add(f"<< /Type /Pages /Kids [{' '.join(f'{k} 0 R' for k in kids)}] /Count {total} >>".encode()) == pages_id
     title = _pdf_text(f"OPERIX - {rep.get('title', '')}")
@@ -341,7 +360,7 @@ def pdf_bytes(rep: dict) -> bytes:
 # flexbox, no border-radius) and for browsers (the web preview, which also gets rounded corners and page margin boxes
 # with the page numbers). The desktop paints the running header and the page numbers itself (ui/pages/reports.py).
 _INK = {"success": "#107C10", "warning": "#8A5A00", "danger": "#C42B1C", "primary": "#005FB8", "muted": "#5F6B7A"}
-_ACCENT, _SOFT, _LINE, _HEAD, _ZEBRA = "#005FB8", "#F3F6FA", "#DDE3EA", "#E9F0F9", "#F8FAFC"
+_ACCENT, _SOFT, _LINE, _ZEBRA = "#005FB8", "#F3F6FA", "#DDE3EA", "#F8FAFC"
 _DOC_CSS = f"""
 body {{ font-family: 'Segoe UI', Arial, sans-serif; font-size: 9pt; color: #1A1A1A; margin: 0; }}
 p {{ margin: 0; }}
@@ -360,9 +379,9 @@ table.kpi td.card {{ background: {_SOFT}; padding: 8px 11px 9px 11px; }}
 p.h2 {{ font-size: 11pt; font-weight: bold; margin: 14px 0 1px 0; }}
 .h2s {{ color: #5F6B7A; font-size: 8pt; margin: 0 0 5px 0; }}
 table.data {{ border-collapse: collapse; border-color: {_LINE}; }}
-table.data th {{ background: {_HEAD}; color: #12355B; text-align: left; font-size: 7.5pt; font-weight: bold; }}
+table.data th {{ background: #17385C; color: #FFFFFF; text-align: left; font-size: 7.5pt; font-weight: bold; }}
 table.data td {{ vertical-align: top; font-size: 8pt; }}
-table.data.wide th {{ font-size: 6.5pt; }} table.data.wide td {{ font-size: 7pt; }}
+table.data.wide th {{ font-size: 7.5pt; }} table.data.wide td {{ font-size: 8pt; }}
 tr.z td {{ background: {_ZEBRA}; }}
 td.nw {{ white-space: nowrap; }} td.n, th.n {{ text-align: right; }}
 table.stages td.st {{ background: {_SOFT}; padding: 7px 10px; }}
@@ -393,7 +412,7 @@ table.note td {{ background: {_SOFT}; padding: 7px 10px; color: #3D4752; font-si
 
 
 def _page_css(rep: dict, t) -> str:
-    """The browser's page: A4 portrait, the report's name at the top, 'Sayfa i / n' at the bottom."""
+    """The browser's page: A4, the report's name at the top, 'Sayfa i / n' at the bottom."""
     q = lambda s: '"' + str(s).replace("\\", "").replace('"', "'") + '"'
     m = rep.get("meta", {})
     return (f"@page {{ size: A4 portrait; margin: 16mm 12mm 16mm 12mm;"
@@ -448,6 +467,20 @@ def _hyph(text: str) -> str:
         out.append(w[last:])
         return SHY.join(out)
     return " ".join(word(w) for w in text.split(" "))
+
+
+def _detail_tables(rep: dict) -> list[tuple[list[dict], list[dict]]]:
+    """Split wide detail across portrait tables and repeat the identifying columns."""
+    heads, rows = rep["heads"], rep["rows"]
+    if not reports.wide_for_print(rep):
+        return [(heads, rows)]
+    identity = 2 if heads[0]["t"] == "No" else 1
+    rest = len(heads) - identity
+    per_table = (rest + 1) // 2
+    groups = [list(range(identity)) + list(range(start, min(start + per_table, len(heads))))
+              for start in range(identity, len(heads), per_table)]
+    return [([heads[j] for j in cols], [{"cells": [row["cells"][j] for j in cols]} for row in rows])
+            for cols in groups]
 
 
 def _table(heads: list[dict], rows: list[dict], t, e, wide_cols: dict | None = None) -> str:
@@ -544,7 +577,7 @@ def _flow_html(rep: dict, t, e) -> tuple[str, str]:
 
 
 def html_doc(rep: dict, t=lambda x: x, web: bool = False) -> str:
-    """The report as one printable HTML document (A4 portrait) — the preview on the desktop (paged, with a running
+    """The report as one printable HTML document (A4) — the preview on the desktop (paged, with a running
     header and page numbers painted around it) and on the web (the browser's print, also to PDF): what it answers,
     its scope, the four figures, the report's own parts (the flow's stages and weeks), the table, the note.
     t translates the fixed texts (the UI language); the data stays as it is."""
@@ -567,12 +600,16 @@ def html_doc(rep: dict, t=lambda x: x, web: bool = False) -> str:
                          f"<p class='ks' style='color:{sub_ink}'>{e(t(x['sub']))}</p></td>")
         tiles = ("<table class='kpi' width='100%' cellspacing='3' cellpadding='0'><tr>" + "".join(cells)
                  + "</tr></table>")
-    wide = ({"İş tanımı": 96, "Neden": 60, "Kaynak": 60, "Aksiyon": 76, "İlk termin aşımı": 36, "Güncel aşım": 36}
-            if len(rep["heads"]) > 9 else
-            {"İş tanımı": 140, "Ne yapılmalı": 140, "Ayrıntı": 110, "Açıklama": 120})   # the long texts get room
-    table = _table(rep["heads"], rep["rows"], t, e, wide)
+    widths = {"İş tanımı": 130, "Ne yapılmalı": 125, "Ayrıntı": 100, "Açıklama": 105}
     before, after = _flow_html(rep, t, e) if rep.get("flow") else ("", "")
     table_title = t("Aşama ayrıntısı") if rep.get("flow") else t("Ayrıntı")
+    details = _detail_tables(rep)
+    nrows = e(t("{} satır").replace("{}", str(len(rep["rows"]))))
+    sections = []
+    for i, (heads, rows) in enumerate(details, start=1):
+        suffix = f" {i} / {len(details)}" if len(details) > 1 else ""
+        sections.append(f"<p class='h2'>{e(table_title)}{suffix}</p><p class='h2s'>{nrows}</p>"
+                        + _table(heads, rows, t, e, widths))
     note = rep.get("note", "")
     bar = (f"<div class='bar'><button id='print' type='button'>{e(t('Yazdır / PDF olarak kaydet'))}</button></div>"
            "<script src='/print.js'></script>") if web else ""
@@ -584,9 +621,7 @@ def html_doc(rep: dict, t=lambda x: x, web: bool = False) -> str:
             + (f"<p class='about'>{e(t(rep['about']))}</p>" if rep.get("about") else "")
             + _line(_ACCENT)
             + facts_html + tiles + _verdict(rep, t, e) + before
-            + f"<p class='h2'>{e(table_title)}</p>"
-            + f"<p class='h2s'>{e(t('{} satır').replace('{}', str(len(rep.get('rows', [])))))}</p>"
-            + table + after
+            + "".join(sections) + after
             + (f"<table class='note' width='100%' cellspacing='0' cellpadding='0' style='margin-top:10px'><tr><td>"
                f"<p class='nl'>{e(t('NOT'))}</p><p>{e(t(note))}</p></td></tr></table>" if note else "")
             + "</div></body></html>")

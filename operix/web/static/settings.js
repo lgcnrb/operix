@@ -80,6 +80,7 @@ ROUTES.settings = async (root, section = "general", sub = "") => {
     });
     body.append(setting("companyName", "company_name", inp("text", d.company_name, { maxlength: 60 })),
       setting("dueSoonName", "due_soon_days", inp("number", d.due_soon_days, { min: 0, max: 30, required: true }), t("daysBefore")),
+      h("p", { class: "muted small", text: tr(d.production_schedule) }),
       setting("workWeek", "work_week", sel(d.work_weeks.map(([k, v]) => [k, tr(v)]), d.work_week)),
       setting("evidenceName", "evidence_rule", sel(d.evidence_rules.map(([k, v]) => [k, tr(v)]), d.evidence_rule)),
       setting("holidaysName", "holidays", h("textarea", { rows: 4, placeholder: t("holidaysPh"), text: d.holidays })),

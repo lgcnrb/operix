@@ -2,10 +2,14 @@
 # OPERIX — Digital Operations Management Platform. See LICENSE.
 # SPDX-License-Identifier: MIT
 """Database: engine, guards (triggers), schema migrations, sessions, settings and backups."""
+import os
+import re
+import shutil
 import sqlite3
 import sys
 import tempfile
 import threading
+from contextvars import ContextVar
 from contextlib import closing, contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -31,6 +35,18 @@ def is_network_path(path: str) -> bool:
     return False
 
 
+_corrected_task = ContextVar("corrected_task", default=None)
+
+
+@contextmanager
+def admin_correction(task_id):
+    token = _corrected_task.set(task_id)
+    try:
+        yield
+    finally:
+        _corrected_task.reset(token)
+
+
 def make_engine(url: str | None = None):
     url = url or DEFAULT_DB_URL
     if url.startswith("sqlite:///") and ":memory:" not in url:
@@ -45,6 +61,7 @@ def make_engine(url: str | None = None):
         @event.listens_for(engine, "connect")
         def _pragmas(conn, _):  # noqa: ANN001
             conn.isolation_level = None      # BEGIN is written by the event below, not by the sqlite3 driver
+            conn.create_function("operix_correction_for", 1, lambda tid: tid == _corrected_task.get())
             cur = conn.cursor()
             cur.execute("PRAGMA foreign_keys=ON")
             cur.execute(f"PRAGMA journal_mode={journal}")
@@ -185,6 +202,8 @@ def _append_only(table: str, what: str) -> dict:
 GUARDS = {
     **_task_rules("INSERT"),
     **_task_rules("UPDATE"),
+    "trg_user_no_delete": """CREATE TRIGGER IF NOT EXISTS trg_user_no_delete BEFORE DELETE ON app_user
+        BEGIN SELECT RAISE(ABORT, 'OPERIX: Kullanıcı silinemez'); END""",
     "trg_task_no_delete": """
         CREATE TRIGGER IF NOT EXISTS trg_task_no_delete BEFORE DELETE ON task
         BEGIN SELECT RAISE(ABORT, 'OPERIX: İş silinemez; gerekirse iptal edilir'); END""",
@@ -236,7 +255,7 @@ GUARDS = {
     **_append_only("report_snapshot", "Kayıtlı rapor sürümü"),
     "trg_task_closed": """
         CREATE TRIGGER IF NOT EXISTS trg_task_closed BEFORE UPDATE ON task
-        WHEN OLD.status IN ('DONE', 'CANCELLED') AND NEW.status = OLD.status
+        WHEN OLD.status IN ('DONE', 'CANCELLED') AND NEW.status = OLD.status AND NOT operix_correction_for(OLD.id)
          AND (NEW.title IS NOT OLD.title OR NEW.owner_id IS NOT OLD.owner_id OR NEW.plan_end IS NOT OLD.plan_end
               OR NEW.actual_end IS NOT OLD.actual_end OR NEW.department_id IS NOT OLD.department_id)
         BEGIN SELECT RAISE(ABORT, 'OPERIX: Kapanmış iş değiştirilemez; önce yeniden açılmalı'); END""",
@@ -337,6 +356,24 @@ def _migrate_8(engine):
 
 
 MIGRATIONS.append((8, "Top management and the unit manager become one role", _migrate_8))
+def _migrate_9(engine):
+    Base.metadata.create_all(engine, tables=[Base.metadata.tables["engineer_area"]])
+    if engine.url.get_backend_name() == "sqlite":
+        with engine.begin() as conn:
+            conn.exec_driver_sql("DROP TRIGGER IF EXISTS trg_task_closed")
+            conn.exec_driver_sql(GUARDS["trg_task_closed"])
+
+
+MIGRATIONS.append((9, "Engineer responsibility for lines and machines", _migrate_9))
+def _migrate_10(engine):
+    from .workdays import DEFAULT_WEEK
+    with Session(engine) as s, s.begin():
+        setting = s.get(Setting, "work_week")
+        if setting is not None and setting.value == "1234567":
+            setting.value = DEFAULT_WEEK
+
+
+MIGRATIONS.append((10, "Sunday excluded from the staff calendar for continuous production", _migrate_10))
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 
@@ -597,7 +634,43 @@ def verified_backup(src: str | Path):
             trial.dispose()
 
 
-def restore_database(engine, src: str | Path) -> Path:
+def _attachment_plan(database: Path, backup_folder: Path):
+    from .paths import FILES
+    source_folder = backup_folder / FILES
+    if source_folder.resolve().parent != backup_folder.resolve():
+        raise ValueError("Ek dosyası klasör dışında")
+    available, copies, missing = 0, [], []
+    with closing(sqlite3.connect(str(database))) as conn:
+        if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='task_file'").fetchone():
+            return available, copies, missing
+        for name, size in conn.execute("SELECT stored, size FROM task_file WHERE removed=0"):
+            if not re.fullmatch(r"[0-9]+_[a-fA-F0-9]{32}\.[a-zA-Z0-9]+", name or ""):
+                raise ValueError("Yedekte geçersiz ek dosya adı var")
+            dest = FILES_DIR / name
+            source = source_folder / name
+            if dest.resolve().parent != FILES_DIR.resolve() or source.resolve().parent != source_folder.resolve():
+                raise ValueError("Ek dosyası klasör dışında")
+            if dest.is_file() and dest.stat().st_size == size:
+                available += 1
+            elif not dest.exists() and source.is_file() and source.stat().st_size == size:
+                copies.append((source, dest, size))
+            else:
+                missing.append(name)
+    return available, copies, missing
+
+
+def restore_attachments_preview(src: str | Path):
+    path = Path(src)
+    if not path.is_file():
+        raise ValueError("Dosya bulunamadı")
+    try:
+        available, copies, missing = _attachment_plan(path, path.parent)
+    except sqlite3.Error as e:
+        raise ValueError(f"Dosya okunamadı: {e}") from e
+    return available, len(copies), frozenset(missing)
+
+
+def restore_database(engine, src: str | Path, *, allowed_missing=frozenset()) -> Path:
     """Puts the backup in place of the live database. First takes a safety backup of the current state (to go back),
     then schema migrations and guards are applied. Returns the path of the safety backup."""
     dst = engine.url.database
@@ -606,8 +679,29 @@ def restore_database(engine, src: str | Path) -> Path:
     if Path(src).resolve() == Path(dst).resolve():
         raise ValueError("Seçilen dosya zaten kullanılan veritabanı")
     with verified_backup(src) as staged:
+        _, copies, missing = _attachment_plan(staged, Path(src).parent)
+        if set(missing) - allowed_missing:
+            raise ValueError("Bazı iş ekleri eksik. Yedeğin yanındaki files klasörünü kontrol edin.")
         safety = _kept_backup(engine, PRE_RESTORE)
-        replace_content(engine, staged)
+        created = []
+        try:
+            for source, dest, size in copies:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
+                    part = Path(temp) / "attachment"
+                    shutil.copyfile(source, part)
+                    if part.stat().st_size != size:
+                        raise ValueError("Ek dosyasının boyutu beklenenden farklı")
+                    if os.name == "nt":
+                        part.rename(dest)  # Windows rename refuses to replace an existing file
+                    else:
+                        os.link(part, dest)
+                    created.append(dest)
+            replace_content(engine, staged)
+        except BaseException:
+            for dest in created:
+                dest.unlink(missing_ok=True)
+            raise
     from . import log as applog
     applog.get("db").warning("RESTORE | %s → %s (previous state: %s)", src, dst, safety)
     return safety

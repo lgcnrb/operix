@@ -95,8 +95,8 @@ class Page(QWidget):
         self.ctx = ctx
         self._dirty = True
         root = QVBoxLayout(self)
-        root.setContentsMargins(28, 22, 28, 22)
-        root.setSpacing(16)
+        root.setContentsMargins(20, 14, 20, 14)
+        root.setSpacing(10)
         head = QHBoxLayout()
         box = QVBoxLayout()
         box.setSpacing(2)
@@ -121,7 +121,7 @@ class Page(QWidget):
         head.addWidget(act_host)
         root.addLayout(head)
         self.body = QVBoxLayout()
-        self.body.setSpacing(14)
+        self.body.setSpacing(10)
         root.addLayout(self.body, 1)
         ctx.data_changed.connect(self._on_change)
         T.changed.connect(self._on_change)      # theme changed: items coloured from code are redrawn with the new colours
@@ -311,11 +311,26 @@ class _Table(QTableWidget):
                 return self._copy(sel)
         super().keyPressEvent(e)
 
+    def cell_value(self, r: int, c: int) -> str:
+        if r < 0 or c < 0:
+            return ""
+        val = self.model().index(r, c).data()
+        return "" if val is None else str(val)
+
+    def _copy_cell(self, r: int, c: int):
+        from PyQt6.QtWidgets import QApplication
+        text = self.cell_value(r, c)
+        if text:
+            QApplication.clipboard().setText(text)
+
     def _menu(self, pos):
         from PyQt6.QtWidgets import QMenu
         m = QMenu(self)
         r = self.rowAt(pos.y())
+        c = self.columnAt(pos.x())
         if r >= 0:
+            if c >= 0 and self.cell_value(r, c):
+                m.addAction("Hücreyi kopyala", lambda: self._copy_cell(r, c))
             m.addAction("Satırı kopyala", lambda: self._copy([r]))
         m.addAction(f"Tabloyu kopyala ({self.rowCount()} satır)", lambda: self._copy(None)).setEnabled(self.rowCount() > 0)
         m.addAction("Excel'e aktar…", self.export_excel).setEnabled(self.rowCount() > 0)
@@ -358,7 +373,7 @@ def make_table(headers: list[str], stretch: int | list[int] | None = None, width
     t.setHorizontalHeaderLabels(headers)
     t.setMouseTracking(True)                       # highlight the row under the mouse (theme: item:hover)
     t.verticalHeader().setVisible(False)
-    t.verticalHeader().setDefaultSectionSize(42)
+    t.verticalHeader().setDefaultSectionSize(36)
     t.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
     t.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
     t.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)

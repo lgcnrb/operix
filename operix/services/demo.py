@@ -2,7 +2,7 @@
 # OPERIX — Digital Operations Management Platform. See LICENSE.
 # SPDX-License-Identifier: MIT
 """Invented sample data (`run.py --demo` into an EMPTY database): the maintenance of a made-up solar cell factory —
-seven process units (WET, DIFFUSION, POLY, ALD, PECVD, SCREEN, AGV), each with its team leader and technicians, and
+seven process units (WET, DIFFUSION, POLY, ALD, PECVD, SCREEN, AGV), each staffed by engineers, and
 a maintenance manager who follows every unit — and about 100 tasks over the last twelve weeks and the next two:
 every state and every event of the work (late starts and finishes with their reasons, missed targets, holds, a suspension, returns, a reopening,
 proposals, requests of every kind, support staff, risks, actions, decisions, dependencies, notes, attached files,
@@ -24,13 +24,13 @@ PASSWORD = "Demo1234"
 USERS = [  # username, name, role, unit
     ("admin", "Sistem Yöneticisi", "ADMIN", None),
     ("bakim.mudur", "Deniz Aksoy", "DEPT_MANAGER", None),                 # maintenance manager: every unit
-    ("wet.lider", "Ayşe Yılmaz", "DEPT_MANAGER", "WET"),
-    ("dif.lider", "Murat Demir", "DEPT_MANAGER", "DIFFUSION"),
-    ("poly.lider", "Elif Kaya", "DEPT_MANAGER", "POLY"),
-    ("ald.lider", "Can Öztürk", "DEPT_MANAGER", "ALD"),
-    ("pecvd.lider", "Okan Polat", "DEPT_MANAGER", "PECVD"),
-    ("screen.lider", "Gizem Şen", "DEPT_MANAGER", "SCREEN"),
-    ("agv.lider", "Tolga Uçar", "DEPT_MANAGER", "AGV"),
+    ("wet.lider", "Ayşe Yılmaz", "STAFF", "WET"),
+    ("dif.lider", "Murat Demir", "STAFF", "DIFFUSION"),
+    ("poly.lider", "Elif Kaya", "STAFF", "POLY"),
+    ("ald.lider", "Can Öztürk", "STAFF", "ALD"),
+    ("pecvd.lider", "Okan Polat", "STAFF", "PECVD"),
+    ("screen.lider", "Gizem Şen", "STAFF", "SCREEN"),
+    ("agv.lider", "Tolga Uçar", "STAFF", "AGV"),
     ("ali.k", "Ali Koç", "STAFF", "WET"),
     ("zeynep.a", "Zeynep Arslan", "STAFF", "WET"),
     ("hakan.d", "Hakan Doğan", "STAFF", "WET"),
@@ -195,32 +195,100 @@ STEPS = {"Periyodik bakım": ("Sarf parça değişimi ve test wafer çalıştır
          "İdari iş": ("Kayıtların sisteme işlenmesi", "Listeler hazırlandı.")}
 # what the task is about, per category ({m}: machine, {p}: line / area)
 DESCRIPTIONS = {
-    "Periyodik bakım": "{m} için bakım planındaki periyodik bakım: sarf parçaların değişimi, bağlantı ve "
-                       "sızdırmazlık kontrolü, ardından test wafer ile çalıştırma. Bakım formu doldurulup işe "
-                       "eklenecek.",
-    "Arıza / onarım": "{p} bölgesinde {m} arızası: arızanın kaynağı bulunacak, gereken parça değiştirilecek ve "
-                      "fonksiyon testi yapılacak. Üretimle duruş saati önceden konuşulmalı.",
-    "Denetim / kontrol": "{m} için yıllık kontrol: ölçümler alınıp sınır değerlerle karşılaştırılacak, sapma varsa "
-                         "düzeltici iş açılacak. Ölçüm sonuçları işe dosya olarak eklenecek.",
-    "İyileştirme": "{p} için iyileştirme: mevcut durum ölçülecek, yeni ayar / düzen operatörlerle birlikte denenecek "
-                   "ve sonuç bir hafta izlenecek.",
-    "Proje": "{p} kapsamında çok adımlı proje: haftalık ilerleme toplantısı, ilgili birimlerle koordinasyon ve "
-             "devreye alma planı. Adımlar sıradaki aksiyonda izlenir.",
-    "Eğitim": "Ekip için uygulamalı eğitim: konu anlatımı, sahada uygulama ve katılım listesi. Eğitim iki grup "
-              "hâlinde yapılacak.",
-    "İş güvenliği": "{p} bölgesinde iş güvenliği kontrolü: kontrol listesi doldurulacak, eksikler giderilip "
-                    "tutanakla kapatılacak. İş izni ve kilitleme kuralları geçerli.",
-    "Kurulum / montaj": "{p} bölgesine montaj: malzeme hazırlığı, montaj, bağlantılar ve devreye alma testi. Montaj "
-                        "sonrası operatörlere kısa bilgilendirme yapılacak.",
-    "Temizlik / düzen": "{p} bölgesinde temizlik ve düzen çalışması: gereksiz malzeme ayıklanacak, alan işaretlenecek, "
-                        "önce / sonra fotoğrafı eklenecek.",
-    "İdari iş": "Kayıtların güncellenmesi ve ilgili listelerin sisteme işlenmesi.",
-    "Satın alma": "İhtiyacın gerekçesi, teklifler ve teslim süresiyle birlikte satın alma süreci.",
+    "Periyodik bakım": (
+        "{m} için planlı periyodik bakım çalışması:\n"
+        "• Sarf parçaların değişimi, mekanik bağlantı ve sızdırmazlık kontrolü\n"
+        "• Sensör ve emniyet kilitlerinin fonksiyon doğrulaması\n"
+        "• Test wafer ile deneme çalıştırması ve bakım formunun dosyaya eklenmesi"
+    ),
+    "Arıza / onarım": (
+        "{p} bölgesinde {m} arıza müdahalesi:\n"
+        "• Kök neden tespiti ve arızalı alt bileşenin güvenli sökümü\n"
+        "• Yedek parça montajı, kalibrasyon ve fonksiyon testi\n"
+        "• Duruş penceresi üretim planlama ile koordine edilerek devreye alma"
+    ),
+    "Denetim / kontrol": (
+        "{m} için periyodik ölçüm ve doğrulama:\n"
+        "• Referans değerlerle karşılaştırmalı ölçüm ve kayıt altına alma\n"
+        "• Sınır dışı sapma varsa düzeltici aksiyon veya yeni iş kaydı açma\n"
+        "• Onaylı ölçüm tablosunun iş kartına eklenmesi"
+    ),
+    "İyileştirme": (
+        "{p} bölgesinde süreç iyileştirme çalışması:\n"
+        "• Mevcut performansın ölçülmesi ve hedef parametrelerin belirlenmesi\n"
+        "• Yeni ayar / düzenin operatörlerle birlikte deneme üretiminde test edilmesi\n"
+        "• Bir haftalık izleme sonrası sonuçların standart prosedüre işlenmesi"
+    ),
+    "Proje": (
+        "{p} kapsamında çok adımlı teknik proje:\n"
+        "• İlgili birimlerle haftalık ilerleme ve risk gözden geçirmesi\n"
+        "• Saha hazırlığı, montaj ve kademeli devreye alma planı\n"
+        "• Ara adımlar ve kritik hedefler 'Sonraki aksiyon' alanında takip edilir"
+    ),
+    "Eğitim": (
+        "Ekip içi uygulamalı teknik eğitim:\n"
+        "• Standart prosedür ve güvenlik kurallarının teorik aktarımı\n"
+        "• Ekipman başında uygulamalı pekiştirme (iki vardiya grubu)\n"
+        "• Katılım listesi ve değerlendirme notlarının kaydedilmesi"
+    ),
+    "İş güvenliği": (
+        "{p} bölgesinde İSG kontrol ve doğrulama:\n"
+        "• İş izni ve LOTO (kilitleme–etiketleme) kurallarına tam uyum\n"
+        "• Kontrol listesinin sahada doldurulması ve tespit edilen eksiklerin giderilmesi\n"
+        "• İmzalı tutanağın iş kartına eklenerek kapanış onayı alınması"
+    ),
+    "Kurulum / montaj": (
+        "{p} bölgesinde yeni ekipman / parça montajı:\n"
+        "• Malzeme ve saha hazırlığı, mekanik ve elektriksel bağlantılar\n"
+        "• Sızdırmazlık, güvenlik ve yük altında devreye alma testi\n"
+        "• Teslim sonrası vardiya operatörlerine kısa kullanım bilgilendirmesi"
+    ),
+    "Temizlik / düzen": (
+        "{p} bölgesinde 5S temizlik ve saha düzenleme:\n"
+        "• Gereksiz malzeme ayıklama, etiketleme ve zemin işaretleme\n"
+        "• Önce / sonra saha fotoğraflarının iş kartına eklenmesi"
+    ),
+    "İdari iş": "İlgili kayıtların, ekipman listelerinin ve dokümantasyonun güncellenerek sisteme işlenmesi.",
+    "Satın alma": "Teknik şartname, tedarikçi teklifleri ve teslim süresi doğrulamasıyla satın alma takibi.",
 }
-RESULTS = {"done": "İş planlandığı gibi tamamlandı, deneme çalıştırması sorunsuz.",
-           "early": "İş planlanandan önce bitti, kontrol listesi eksiksiz.",
-           "late": "İş tamamlandı; gecikmenin nedeni kayıtlı, sistem normal çalışıyor.",
-           "temp": "Geçici çözüm uygulandı; kalıcı çözüm için parça siparişi verildi."}
+CUSTOM_DESC = {
+    "Texturing banyosu TX-2 sıcaklık kontrol arızası": (
+        "Hat B Texturing banyosu TX-2'de banyo sıcaklığı hedef değerin (±1,5 °C) dışına çıkıyor.\n"
+        "• PT100 sıcaklık sensörleri ve PID kontrol kartı değiştirilecek\n"
+        "• Montaj sonrası 4 saatlik kararlılık sıcaklık kaydı alınarak Excel dosyası eklenecek\n"
+        "• Proses mühendisliği onayıyla hat üretime verilecek"
+    ),
+    "Fosfor difüzyon fırını PD-2 ısıtıcı bölge arızası": (
+        "PD-2 fırını 3. ısıtıcı bölgesinde akım dengesizliği ve bölgesel soğuma tespit edildi.\n"
+        "• POCl3 besleme hattı LOTO ile kapatılıp kilitlenecek\n"
+        "• Arızalı direnç kaseti değiştirilip termal kamera ile sıcaklık profili doğrulanacak\n"
+        "• İş izni ve termal görüntü dosyaları iş kartına eklenecek"
+    ),
+    "Poly alanı proses izleme sistemi kurulumu": (
+        "LPCVD ve PE-Poly fırınlarının sıcaklık, basınç ve gaz akış verilerinin tek merkezde toplanması projesi.\n"
+        "• Fırın kontrol panellerinden salt-okunur veri hattı bağlantısı (planlı duruşlarda)\n"
+        "• Alarm eşiklerinin tanımlanması ve vardiya ekranına aktarılması\n"
+        "• Birinci faz kabulü sonrası ALD ve PECVD fazı için yönetim kararı alınacak"
+    ),
+    "Filo yönetim sunucusu yazılım güncellemesi": (
+        "AGV filo yönetim sunucusunun yeni kararlı sürüme geçirilmesi ve rota optimizasyonu.\n"
+        "• Test ortamında 48 saatlik kesintisiz simülasyon doğrulaması\n"
+        "• Canlıya geçiş öncesi tam sistem yedeği ve geri dönüş planı\n"
+        "• Vardiya değişiminde 20 dakikalık planlı kesintiyle devreye alma"
+    ),
+}
+PROPOSAL_REASONS = {
+    "Kimyasal besleme odası raf düzeninin yenilenmesi":
+        "Kimyasal bidonların raf erişimi daraldı; yeni etiketli yerleşimle ikmal süresi kısalacak ve dökülme riski azalacak.",
+    "Proses alarm listesinin sadeleştirilmesi":
+        "Operatör ekranında tekrarlanan düşük öncelikli uyarılar kritik alarmları gölgeliyor; sadeleştirme müdahale hızını artıracak.",
+    "Elipsometre yedek lambası alımı":
+        "Mevcut lambanın çalışma ömrü %85'e ulaştı; ölçüm duruşu yaşamamak için stokta bir adet yedek bulundurulmalı.",
+}
+RESULTS = {"done": "İş planlandığı gibi tamamlandı; fonksiyon ve güvenlik kontrolleri sorunsuz geçti.",
+           "early": "İş planlanandan önce tamamlandı; kontrol listesi ve doğrulama kayıtları eksiksiz.",
+           "late": "İş tamamlandı ve sistem normal çalışmaya döndü; gecikme nedeni ve aksiyonu kayıtlı.",
+           "temp": "Geçici çözümle hat devreye alındı; kalıcı çözüm için yedek parça siparişi açıldı."}
 
 
 def _at(d: date, hour: int = 9, minute: int = 0):
@@ -236,52 +304,68 @@ def seed_demo(s: Session, seed: int = 7) -> dict:
     today = date.today()
     start_day = today - timedelta(days=100)         # the organisation was set up before the first task
     users, depts = {}, {}
+    from ..db import set_setting
     with _at(start_day, 8):
+        set_setting(s, "company_name", "Örnek Teknoloji A.Ş.")
         _holidays(s, today)
         users["admin"] = auth.create_user(s, "admin", "Sistem Yöneticisi", "ADMIN", PASSWORD, actor="sistem",
-                                          web_access=True)
+                                          web_access=True, email="admin@ornek.com")
         s.flush()
         for name in UNITS:
             depts[name] = departments.create(s, name, None, "sistem")
         for username, full, role, dept in USERS[1:]:
             users[username] = auth.create_user(s, username, full, role, PASSWORD, actor="sistem", web_access=True,
-                                               department_id=depts.get(dept))
+                                               department_id=depts.get(dept), email=f"{username}@ornek.com")
         s.flush()
-        for username, _f, role, dept in USERS:
-            if role == "DEPT_MANAGER" and dept:
-                departments.update(s, depts[dept], dept, users[username].id, "sistem")
+        for dept in UNITS:
+            departments.update(s, depts[dept], dept, users["bakim.mudur"].id, "sistem")
         me = {u: auth.user_dict(x) for u, x in users.items()}
         for dept, places in PLACES.items():
             for place in places:
                 picklists.canonical(s, picklists.PLACE, place, depts[dept])
                 picklists.link_place(s, place, depts[dept], True, "sistem")
-    manager = {d: me[next(u for u, _f, r, dd in USERS if dd == d and r == "DEPT_MANAGER")] for d in UNITS}
-    staff = {d: [me[u] for u, _f, r, dd in USERS if dd == d and r == "STAFF"] for d in UNITS}
+    manager = dict.fromkeys(UNITS, me["bakim.mudur"])
+    staff = {d: sorted((me[u] for u, _f, r, dd in USERS if dd == d and r == "STAFF"),
+                      key=lambda person: person["username"].endswith(".lider")) for d in UNITS}
     ids: dict[str, int] = {}
     turn = {d: 0 for d in UNITS}
+    admin_assigned = {
+        "Poly alanı proses izleme sistemi kurulumu",
+        "Filo yönetim sunucusu yazılım güncellemesi",
+        "Texturing banyosu TX-2 sıcaklık kontrol arızası",
+        "Kaset tamponu kapasite artırımı",
+    }
     for n, (dept, title, cat, machine, place, start_in, length, prio, story) in enumerate(ROUTINE + TASKS):
         if n == len(ROUTINE):                       # the main list starts each unit's turn again
             turn = {d: 0 for d in UNITS}
         owner = staff[dept][turn[dept] % len(staff[dept])]
         turn[dept] += 1
-        ids[title] = _story(s, me, n, manager[dept], owner, staff[dept], depts[dept], today, title, cat, machine,
+        assigner = me["admin"] if title in admin_assigned else manager[dept]
+        ids[title] = _story(s, me, n, assigner, owner, staff[dept], depts[dept], today, title, cat, machine,
                             place, today + timedelta(days=start_in), length, prio, story)
     for k, (dept, who, title, cat, place, start_in, length, ok) in enumerate(PROPOSALS):
         with _at(today - timedelta(days=3 + 2 * k), 10, 15):          # proposed some days ago: it waits
+            reason = PROPOSAL_REASONS.get(title) or DESCRIPTIONS.get(cat, "").replace("{p}", place).replace("{m}", place)
             tid = tasks.create_task(s, me[who], title=title, category=cat, place=place,
                                     plan_start=today + timedelta(days=start_in),
                                     plan_end=today + timedelta(days=start_in + length),
-                                    description=f"{title}. Önerinin gerekçesi: {DESCRIPTIONS.get(cat, '')}"
-                                                .replace("{p}", place).replace("{m}", place))
+                                    description=f"{title}\n\nGerekçe:\n• {reason}")
         if ok:
             with _at(today - timedelta(days=1), 11):
                 tasks.approve_plan(s, manager[dept], tid, "Uygun, bütçeye alındı.")
         ids[title] = tid
     _risks_and_links(s, me, manager, ids, today)
-    _notes(s, me, manager, ids, today)
-    from . import report_files                      # two saved versions: what a manager keeps for a meeting
+    _notes(s, me, ids, today)
+    from . import report_files                      # saved versions: what management keeps for review meetings
     report_files.save_version(s, me["bakim.mudur"], "department", "quarter")
     report_files.save_version(s, me["bakim.mudur"], "delays", "month")
+    report_files.save_version(s, me["bakim.mudur"], "flow", "quarter")
+    report_files.save_version(s, me["bakim.mudur"], "pareto", "quarter")
+    from . import engineer_areas
+    from sqlalchemy import select
+    for uid, place, machine in s.execute(select(Task.owner_id, Task.place, Task.machine)
+                                         .where(Task.owner_id.is_not(None), Task.place != "").distinct()).all():
+        engineer_areas.change(s, me["admin"], uid, place, machine)
     auth.audit(s, "sistem", "DEMO_SEED", f"{len(users)} kullanıcı · {len(depts)} birim · {len(ids)} iş")
     return {"users": len(users), "departments": len(depts), "tasks": len(ids)}
 
@@ -308,7 +392,7 @@ def _story(s, me, n, mgr, owner, team, dept_id, today, title, cat, machine, plac
     day = lambda d: min(today, d)
     fu = lambda d: today + timedelta(days=d)
     created = day(start - timedelta(days=2 + n % 5)) if start <= today else today - timedelta(days=1 + n % 4)
-    desc = DESCRIPTIONS.get(cat, "{p}").replace("{m}", machine or place or "Ekipman").replace("{p}", place or "Saha")
+    desc = CUSTOM_DESC.get(title) or DESCRIPTIONS.get(cat, "{p}").replace("{m}", machine or place or "Ekipman").replace("{p}", place or "Saha")
     with _at(created, 9, n):
         tid = tasks.create_task(s, mgr, title=title, category=cat, department_id=dept_id, place=place,
                                 machine=machine, owner_id=owner["id"], priority=prio, plan_start=start, plan_end=end,
@@ -452,6 +536,9 @@ def _risks_and_links(s: Session, me: dict, manager: dict, ids: dict, today: date
         r = tasks.request_change(s, owner, ids[T], "TRANSFER", str(other["id"]), "Bu ay saha işlerim yoğun; eğitimi "
                                                                                   "o yürütsün.")
     with ago(11, 9):
+        from . import engineer_areas
+        transferred = s.get(Task, ids[T])
+        engineer_areas.change(s, me["admin"], other["id"], transferred.place, transferred.machine)
         tasks.decide_request(s, m["DIFFUSION"], r, True, "Uygun.")
     T = "PE-Poly PP-1 wafer taşıyıcı sıkışma arızası"                  # a deadline revision: first and current differ
     with ago(2, 16):
@@ -564,6 +651,20 @@ NOTES = [
     ("SE lazer LS-1 hizalama ölçümü", 2, 13, "owner", "Ölçümlerin yarısı alındı, değerler sınırlar içinde."),
     ("Filo yönetim sunucusu yazılım güncellemesi", 2, 11, "owner",
      "Yeni sürüm test ortamında iki gündür sorunsuz; canlıya geçiş cumartesi."),
+    ("Filo yönetim sunucusu yazılım güncellemesi", 1, 14, "manager",
+     "Canlıya geçiş öncesi yedek alındı; vardiya değişiminde 20 dakikalık kesinti planlandı."),
+    ("Fosfor difüzyon fırını PD-2 ısıtıcı bölge arızası", 2, 10, "owner",
+     "Isıtıcı kaset söküldü, yeni direnç elemanı montajı yarın sabah başlıyor."),
+    ("Fosfor difüzyon fırını PD-2 ısıtıcı bölge arızası", 1, 16, "manager",
+     "Sıcaklık testi tamamlanmadan fırın üretime verilmeyecek; termal görüntüyü ekleyin."),
+    ("ALD reaktörü AL-2 ısıtıcı arızası", 2, 11, "owner",
+     "TMA hattı kilitlendi, iş izni onaylandı; ısıtıcı değişimi sürüyor."),
+    ("Kimyasal besleme odası acil duş ve göz yıkama testi", 1, 15, "owner",
+     "Tüm istasyonların debi ve sıcaklık ölçümleri tamamlandı, kontrol formu eklendi."),
+    ("Difüzyon gaz kabini sızdırmazlık testi", 1, 11, "owner",
+     "Helyum kaçak testi sıfır kaçakla geçti, onayınıza sunuldu."),
+    ("AGV-07 acil durdurma ve tampon sensörü testi", 1, 9, "owner",
+     "Tampon sensörü değiştirildi, acil durdurma mesafesi standart içinde doğrulandı."),
 ]
 # files attached while the work went on (the day after it started): title → [(file name, what)]; 'what' is a
 # picture (el / el_blur / thermal / aoi / route), an Excel sheet (temp / iv / cal / meas), a checklist or a permit
@@ -602,14 +703,13 @@ def _attach(s: Session, owner: dict, tid: int, title: str, place: str, machine: 
         tasks.add_file(s, owner, tid, name, make[what]())
 
 
-def _notes(s: Session, me: dict, manager: dict, ids: dict, today: date):
+def _notes(s: Session, me: dict, ids: dict, today: date):
     """A few conversations on the tasks, as owners and team leaders write them."""
     task_of = lambda title: s.get(Task, ids[title])
     by_id = {x["id"]: x for x in me.values()}
     for title, days, hour, who, text in NOTES:
         t = task_of(title)
-        person = by_id[t.owner_id] if who == "owner" else next(x for x in manager.values()
-                                                                if x["department_id"] == t.department_id)
+        person = by_id[t.owner_id] if who == "owner" else me["bakim.mudur"]
         with _at(today - timedelta(days=days), hour, days * 9):
             tasks.add_comment(s, person, t.id, text)
 

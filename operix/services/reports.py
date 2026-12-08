@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from .. import fmt
 from ..models import TaskDelay
-from . import quality, tasks
+from . import delay_reasons, quality, tasks
 
 REPORTS = [("department", "Birim"), ("place", "Hat / bölge"), ("machine", "Makine / ekipman"), ("owner", "Personel"),
            ("category", "Kategori"), ("variance", "Plan / gerçek süre"), ("delays", "Gecikmeler"),
@@ -168,6 +168,7 @@ def _latest_delays(s: Session) -> dict[int, TaskDelay]:
 
 def _slips(s, rows) -> dict:
     """Late starts and missed follow-up targets with their reasons (the standard's §7: every slip is explained)."""
+    reason_labels = delay_reasons.labels(s)
     v = tasks.View(s)
     by_id = {r["id"]: r for r in rows}
     out = []
@@ -181,7 +182,7 @@ def _slips(s, rows) -> dict:
             cell(f"#{r['id']}", r["id"]), cell(r["title"]), cell(r["owner"] or "—"),
             cell(tasks.DELAY_STAGES[d.stage], tone="warning", bold=True), cell(fmt.day(d.due_at_record), d.due_at_record),
             cell(fmt.day(d.ts.date()), d.ts.date()), _num(days),
-            cell(f"{d.reason} · {tasks.DELAY_REASONS.get(d.reason, d.reason)}"), cell(d.note)]})
+            cell(f"{d.reason} · {reason_labels.get(d.reason, d.reason)}"), cell(d.note)]})
     missing = [r for r in rows if r.get("target_missing")]
     for r in missing:
         out.append({"key": f"m{r['id']}", "task": r["id"], "cells": [
@@ -200,6 +201,7 @@ def _slips(s, rows) -> dict:
 def _delays(s, rows) -> dict:
     """The delay and action report (§13): every open task past a deadline and every task finished after its first
     deadline, with the first / current overrun, reason, source, action and follow-up. Missing reasons are shown."""
+    reason_labels = delay_reasons.labels(s)
     latest = _latest_delays(s)
     v = tasks.View(s)
     late = [r for r in rows if r["status"] != tasks.CANCELLED and (r["overdue_first"] or r["overdue"]
@@ -210,7 +212,7 @@ def _delays(s, rows) -> dict:
     out = []
     for r in late:
         d = latest.get(r["id"])
-        reason = (cell(f"{d.reason} · {tasks.DELAY_REASONS.get(d.reason, '')}", d.reason) if d else
+        reason = (cell(f"{d.reason} · {reason_labels.get(d.reason, '')}", d.reason) if d else
                   cell("neden girilmedi", "~", "danger", True))
         src = " · ".join(x for x in (tasks.SOURCE_KINDS.get(d.source_kind, "") if d else "", d.source if d else "") if x)
         act = " · ".join(x for x in (d.action if d else "", v.users.get(d.action_owner_id, "") if d else "") if x)
@@ -235,8 +237,9 @@ def _delays(s, rows) -> dict:
 def _pareto(s, rows) -> dict:
     """Delay reasons (§7): how many late tasks and how many work days of delay each reason explains, most first, with
     the cumulative share. A task counts once, under its latest reason (no double counting)."""
+    reason_labels = delay_reasons.labels(s)
     latest = _latest_delays(s)
-    late = [r for r in rows if r["status"] != tasks.CANCELLED and (r["late_first"] or 0) > 0]
+    late = [r for r in rows if r["overdue_first"] or r["on_time"] is False]
     acc: dict[str, list] = {}
     for r in late:
         d = latest.get(r["id"])
@@ -249,7 +252,7 @@ def _pareto(s, rows) -> dict:
     out, cn, cd = [], 0, 0
     for code, (n, days) in items:
         cn, cd = cn + n, cd + days
-        name = "Neden girilmedi" if code == "—" else f"{code} · {tasks.DELAY_REASONS.get(code, code)}"
+        name = "Neden girilmedi" if code == "—" else f"{code} · {reason_labels.get(code, code)}"
         out.append({"key": code, "task": None, "cells": [
             cell(name, bold=True, tone="danger" if code == "—" else None), _num(n), _rate_plain(100 * cn / total_n),
             _num(days), _rate_plain(100 * cd / total_d if total_d else None)]})
@@ -433,7 +436,7 @@ def _closing(s, rows) -> dict:
         if tid in ids:
             reopened.setdefault(tid, []).append(ts.date())
     done = [r for r in rows if r["status"] == tasks.DONE]
-    closed_ever = len(done) + sum(1 for t in reopened if t not in {r["id"] for r in done})
+    closed_ever = len({r["id"] for r in done}.union(reopened))
     approved = [r for r in done if r["approved_at"] and r["actual_end"]]
     waits = [max(0, cal.between(r["actual_end"], r["approved_at"].date())) for r in approved]
     since = on - _td(days=28)
@@ -489,6 +492,10 @@ def _quality(s, who, rows) -> dict:
                     f"bulgusuz işler ÷ denetlenen işler ({fmt.pct(q['validity'])}). Satıra çift tıklayınca iş açılır."}
 
 
+def wide_for_print(rep: dict) -> bool:
+    return len(rep["heads"]) > 9
+
+
 def scope(rep: dict) -> str:
     """Which tasks the report covers: the period and the unit ("" = all the tasks the user sees)."""
     m = rep.get("meta", {})
@@ -536,6 +543,13 @@ def kpi_tiles(rep: dict) -> list[dict]:
                  "gerçek − plan (biten işler)" if var is not None else "biten ve planı olan iş yok", "warning")]
 
 
+def export_value(header: dict, cell_: dict):
+    value = cell_["v"]
+    if header["n"] and isinstance(value, (int, float)) and cell_["t"] not in ("", "—"):
+        return value
+    return cell_["t"]
+
+
 def excel_rows(rep: dict) -> tuple[list[str], list[list]]:
     """Headers and raw values for Excel: numbers stay numbers (the sort value), texts stay texts."""
     heads = [h["t"] for h in rep["heads"]]
@@ -543,7 +557,6 @@ def excel_rows(rep: dict) -> tuple[list[str], list[list]]:
     for r in rep["rows"]:
         line = []
         for h, c in zip(rep["heads"], r["cells"]):
-            v = c["v"]
-            line.append(v if h["n"] and isinstance(v, (int, float)) and v != -1 else c["t"])
+            line.append(export_value(h, c))
         data.append(line)
     return heads, data

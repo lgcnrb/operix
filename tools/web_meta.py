@@ -30,7 +30,8 @@ def build() -> tuple[str, str]:
     # data words the pages show (translated with the app's dictionary at sign-in)
     from operix.config import PERMISSION_LABELS, ROLE_INFO, ROLES
     from operix.services import auth, picklists, tasks, web_log
-    words = sorted({*ROLES.values(), *ROLE_INFO.values(), *PERMISSION_LABELS.values(), *auth.AUDIT_LABELS.values(),
+    from operix.workdays import PRODUCTION_SCHEDULE
+    words = sorted({PRODUCTION_SCHEDULE, *ROLES.values(), *ROLE_INFO.values(), *PERMISSION_LABELS.values(), *auth.AUDIT_LABELS.values(),
                     *web_log.ACTION_LABELS.values(), *tasks.STATUS_LABELS.values(), *tasks.PRIORITY_LABELS.values(),
                     *tasks.FIELD_LABELS.values(), *tasks.NOTIFY_LABELS.values(), *picklists.CATEGORIES,
                     tasks.OVERDUE_LABEL, "Tamamlandı", "Devam ediyor", "Gecikti", "İptal",
@@ -45,7 +46,10 @@ def build() -> tuple[str, str]:
             arg = "new"
         commands.append({"title": title, "desc": desc, "icon": icon, "perm": perm, "page": page,
                          "href": f"#/{page}" + (f"/{arg}" if arg else ""), "keywords": keywords, "quick": title in QUICK})
-    words = sorted(set(words) | {c[k] for c in commands for k in ("title", "desc")})
+    import re
+    literals = re.findall(r'\btr\("([^"]+)"\)', (OUT / "pages.js").read_text(encoding="utf-8"))
+    words = sorted(set(words) | set(literals) | {"Atanmış hat yok", "Bu hatta kayıtlı makine yok", "Bu ekip lideri için hat bulunamadı. Birimler ekranındaki hat bağlantılarını kontrol edin.",
+                                                      "Hat genelindeki işler için makineyi boş bırakın."} | {c[k] for c in commands for k in ("title", "desc")})
     meta = {"icons": icons.PATHS, "pages": pages, "statusTone": STATUS_TONE, "priorityTone": PRIORITY_TONE, "words": words,
             "commands": commands, "pageWords": PAGE_WORDS}
     meta.update(themes=theme.THEMES, counterpart=theme.COUNTERPART,

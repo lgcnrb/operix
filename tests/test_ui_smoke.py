@@ -103,7 +103,7 @@ def test_all_pages_open(tmp_path, theme, monkeypatch):
     ("ali.k", {"home", "tasks", "calendar"}, {"dashboard", "reports", "departments", "picklists", "users", "settings"}),
     ("bakim.mudur", {"home", "dashboard", "tasks", "calendar", "reports", "picklists", "audit_log"},
      {"departments", "users", "settings"}),
-    ("wet.lider", {"home", "dashboard", "tasks", "calendar", "reports", "audit_log", "picklists"}, {"departments", "users"}),
+    ("wet.lider", {"home", "tasks", "calendar"}, {"users", "departments", "audit_log"}),
     ("admin", {"departments", "users", "settings", "picklists"}, set()),
 ])
 def test_role_navigation(tmp_path, monkeypatch, username, visible, hidden):
@@ -142,6 +142,65 @@ def test_dashboard_numbers_and_navigation(tmp_path, monkeypatch):
         eng.dispose()
 
 
+def test_new_task_refreshes_line_and_machine_after_inline_assignment(engine, monkeypatch):
+    from PyQt6.QtWidgets import QDialog
+    from operix.services import engineer_areas, picklists
+    from operix.ui.base import Context
+    from operix.ui.engineer_areas import EngineerAreaDialog
+    from operix.ui.task_dialogs import TaskFormDialog
+
+    with session_scope(engine) as s:
+        admin = auth.create_user(s, "admin", "Admin", "ADMIN", "Admin12345")
+        lead = auth.create_user(s, "lider", "Ekip Lideri", "STAFF", "Lider12345")
+        s.flush()
+        who, uid = auth.user_dict(admin), lead.id
+        picklists.canonical(s, picklists.PLACE, "Hat A")
+        picklists.canonical(s, picklists.MACHINE, "Pres A")
+    ctx = Context(engine, who)
+    form = TaskFormDialog(ctx, preset={"owner_id": uid})
+    form.title.setText("Pres kontrolü")
+    assert not form.place.box.isEnabled()
+
+    def assign(dialog):
+        with ctx.scope() as s:
+            engineer_areas.change(s, who, dialog.uid, "Hat A", "Pres A")
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(EngineerAreaDialog, "exec", assign)
+    form.manage_areas.click()
+    assert form.place.value() == "Hat A" and form.machine.box.findData("Pres A") >= 0
+    assert form.title.text() == "Pres kontrolü"
+
+
+def test_team_lead_can_propose_from_tasks_page(engine, monkeypatch):
+    from PyQt6.QtWidgets import QPushButton
+    from operix.ui.base import Context
+    from operix.ui.pages.tasks import TasksPage
+    from operix.ui.task_dialogs import TaskFormDialog
+
+    with session_scope(engine) as s:
+        lead = auth.create_user(s, "lider", "Ekip Lideri", "STAFF", "Lider12345")
+        s.flush()
+        user = auth.user_dict(lead)
+
+    submitted = []
+
+    def submit(form):
+        assert not form.owner.isEnabled() and form.owner.currentData() == user["id"]
+        form.title.setText("Bakım kontrolü önerisi")
+        form.save()
+        submitted.append(form.task_id)
+        return form.result()
+
+    monkeypatch.setattr(TaskFormDialog, "exec", submit)
+    page = TasksPage(Context(engine, user))
+    next(button for button in page.findChildren(QPushButton) if button.text() == "İş öner").click()
+    assert submitted and submitted[0]
+    with session_scope(engine) as s:
+        task = s.get(Task, submitted[0])
+        assert task.status == tasks.PROPOSED and task.owner_id == user["id"]
+
+
 def test_task_form_and_card_through_the_whole_flow(tmp_path, monkeypatch):
     """Manager opens a task in the form → staff starts, reports progress, completes (waiting for approval) →
     the manager returns it, then approves; every step is in the card's history; the staff sees no approve button."""
@@ -155,9 +214,18 @@ def test_task_form_and_card_through_the_whole_flow(tmp_path, monkeypatch):
     try:
         mgr, ali = Context(eng, _user(eng, "bakim.mudur")), Context(eng, _user(eng, "ali.k"))
         form = td.TaskFormDialog(mgr)
-        assert form.dept.count() == 1                               # a manager: only the own department
+        assert form.owner.findData(mgr.user["id"]) == -1             # managers assign work to engineers
         form.title.setText("Pres 2 kamera montajı")
         form.owner.setCurrentIndex(form.owner.findData(ali.user["id"]))
+        from operix.services import engineer_areas
+        with session_scope(eng) as s:
+            lines = engineer_areas.task_areas(s, ali.user["id"])[ali.user["id"]]
+        assert form.dept.text() == "WET"
+        assert {form.place.box.itemData(i) for i in range(1, form.place.box.count())} == set(lines)
+        line = next(name for name, machines in lines.items() if machines)
+        form.place.set_value(line)
+        assert [form.machine.box.itemData(i) for i in range(1, form.machine.box.count())] == lines[line]
+        form.machine.set_value(lines[line][0])
         form.priority.setCurrentIndex(form.priority.findData("HIGH"))
         form.end.setDate(form.end.date().addDays(5))
         form.save()
@@ -207,6 +275,13 @@ def test_task_form_and_card_through_the_whole_flow(tmp_path, monkeypatch):
         mcard.approve()
         assert mcard.t["status"] == tasks.DONE and mcard.t["approved_by"] == "bakim.mudur"
         fields = {mcard.hist.item(r, 2).text() for r in range(mcard.hist.rowCount())}
+        mcard.history_search.setText("ilerleme")
+        mcard.history_search.apply_search()
+        visible = [mcard.hist.item(r, 2).text() for r in range(mcard.hist.rowCount())
+                   if not mcard.hist.isRowHidden(r)]
+        assert visible == ["İlerleme"] and "İlerleme" in mcard.history_detail.text()
+        mcard.history_search.clear()
+        mcard.history_search.apply_search()
         assert {"İş oluşturuldu", "Durum", "İlerleme", "Not eklendi", "Dosya eklendi", "Geri gönderildi",
                 "Onaylandı"} <= fields
         assert "Yeniden aç" in names(mcard)
@@ -310,7 +385,7 @@ def test_calendar_reports_departments_and_lists(tmp_path, monkeypatch):
         rep.select("department")
         assert rep.flow_box.isHidden()
         rep.f_period.setCurrentIndex(rep.f_period.findData("year"))           # a period: the scope is shown
-        assert rep.rep["meta"]["period"] == "year" and "Bu yıl" in rep.r_about.text()
+        assert rep.rep["meta"]["period"] == "year" and "Bu yıl" in rep.scope_line.text()
         from operix.ui.pages.reports import PreviewDialog
         pv = PreviewDialog(w.ctx, rep.rep, w)                              # the printed document, page by page
         pv.show()
@@ -373,7 +448,7 @@ def test_users_page_with_department_and_email(tmp_path, monkeypatch):
         rows = {page.utable.item(r, 0).text().split()[0]: r for r in range(page.utable.rowCount())}
         page.utable.selectRow(rows["ali.k"])
         monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
-        page.delete()                                                     # has tasks: refused, deactivate instead
+        assert page.b_areas.isEnabled() and not hasattr(page, "b_delete")
         page.refresh()
         assert "ali.k" in {u["username"] for u in page.users.values()}
         assert page.d_activity.count() >= 1
@@ -412,8 +487,12 @@ def test_global_search_finds_tasks_people_and_departments(tmp_path, monkeypatch)
 def test_task_notifications_reach_the_bell(tmp_path, monkeypatch):
     eng = _demo(tmp_path)
     try:
+        from datetime import date
+        mgr, ali = _user(eng, "bakim.mudur"), _user(eng, "ali.k")
         with session_scope(eng) as s:
             tasks.reminders(s)
+            tasks.create_task(s, mgr, title="Yeni atama bildirimi", owner_id=ali["id"], plan_end=date.today(),
+                              engineer_form=True)
         w = _window(eng, "ali.k", monkeypatch)
         assert "Size iş atandı" in {n.title for n in w.notices.items}
         with session_scope(eng) as s:
@@ -533,7 +612,7 @@ def test_home_panel_shows_a_new_task_and_opens_it(tmp_path, monkeypatch):
     from operix.ui import task_dialogs
     eng = _demo(tmp_path)
     try:
-        mgr, ali = _user(eng, "wet.lider"), _user(eng, "ali.k")
+        mgr, ali = _user(eng, "bakim.mudur"), _user(eng, "ali.k")
         with session_scope(eng) as s:
             tid = tasks.create_task(s, mgr, title="Yeni pano kontrolü", owner_id=ali["id"],
                                     plan_end=date.today() + timedelta(days=5))
@@ -556,7 +635,7 @@ def test_home_panel_shows_a_new_task_and_opens_it(tmp_path, monkeypatch):
         assert [r["new"] for r in p["mine"] if r["id"] == tid] == [False]
         assert all(n["task_id"] != tid for n in p["notices"])
         w.close()
-        m = _window(eng, "wet.lider", monkeypatch)
+        m = _window(eng, "bakim.mudur", monkeypatch)
         hp = m.pages["home"]
         assert {r["id"]: r["seen"] for r in hp.data["assigned"]}[tid] is True
         assert hp.assigned_card is not None and hp.approve_card is not None
@@ -567,7 +646,7 @@ def test_home_panel_shows_a_new_task_and_opens_it(tmp_path, monkeypatch):
         texts = [hp.approve_list.itemAt(i).widget() for i in range(hp.approve_list.count())]
         from PyQt6.QtWidgets import QLabel
         labels = [lb.text() for w_ in texts if w_ for lb in ([w_] if isinstance(w_, QLabel) else w_.findChildren(QLabel))]
-        assert "Talepler (1)" in labels and reason in labels                # not cut at 60 characters any more
+        assert any(label.startswith("Talepler (") for label in labels) and reason in labels                # not cut at 60 characters any more
         hp.todo_card.resize(1300, 400)
         hp._place_todo()
         assert hp._todo_cols == (2 if len(hp.todo_items) > 2 else 1)
@@ -583,6 +662,14 @@ def test_home_panel_shows_a_new_task_and_opens_it(tmp_path, monkeypatch):
         assert mc.findChild(QLabel, "") is not None and mc.info.count() > 15    # the facts in the side panel
         rp = mc.risk_pane                                           # no decision yet: one line, not an empty table
         assert rp.decs.isHidden() and not rp.empty[id(rp.decs)].isHidden()
+        from PyQt6.QtWidgets import QMessageBox, QPushButton
+        help_text = {}
+        monkeypatch.setattr(QMessageBox, "information", lambda _parent, title, text: help_text.update({title: text}))
+        for info in rp.findChildren(QPushButton):
+            if info.accessibleName().startswith("Bu bölüm nasıl kullanılır?"):
+                info.click()
+        assert set(help_text) == {"Riskler", "Aksiyonlar", "Kararlar", "Bağımlılıklar"}
+        assert "Doğrula" in help_text["Aksiyonlar"] and "Kararı kaydet" in help_text["Kararlar"]
         mc.close()
         m.close()
     finally:
@@ -626,3 +713,21 @@ def test_same_as_windows_theme_and_the_icon_follow_windows(monkeypatch):
         assert app_icon.colors() == app_icon.DEFAULT_TONE                 # Windows' default blue
     finally:
         theme.apply_theme(app, "light")
+
+
+def test_flow_stage_handles_native_qt_tooltip(monkeypatch):
+    from PyQt6.QtCore import QEvent, QPoint, QRectF
+    from PyQt6.QtGui import QHelpEvent
+    from PyQt6.QtWidgets import QToolTip
+    from operix.ui.charts import StagePipeline
+
+    events = []
+    monkeypatch.setattr(QToolTip, "showText", lambda point, text, _host: events.append((point, text)))
+    monkeypatch.setattr(QToolTip, "hideText", lambda: events.append(None))
+    stage = StagePipeline()
+    stage.rects = [(QRectF(0, 0, 100, 100), {"key": "Plan", "hint": "Plan onayı", "done": 0})]
+    screen_point = QPoint(210, 130)
+    assert stage.event(QHelpEvent(QEvent.Type.ToolTip, QPoint(10, 20), screen_point))
+    assert events[0][0] == screen_point and "Plan onayı" in events[0][1]
+    assert stage.event(QHelpEvent(QEvent.Type.ToolTip, QPoint(200, 200), screen_point))
+    assert events[-1] is None

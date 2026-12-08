@@ -11,8 +11,7 @@
 - The spreadsheet's known errors are repaired, never copied: "Completed" without an actual end date stays In progress
   (the owner closes it with the real date); a missing planned end gets a suggestion; a start after the planned end is
   dropped; a row repeated in the file or already imported is skipped (import_ref = file + description).
-- Writing goes through services/tasks.py (history, seals, rules); every row in its own savepoint: a row that a rule
-  refuses is reported, the others are imported."""
+- Writing goes through services/tasks.py (history, seals, rules) in one transaction; a failed row rolls back the import."""
 import json
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -32,9 +31,9 @@ PLAN_DAYS = 14                     # suggested planned end: start (or today) + t
 OWNER_MAP = "import_owner_map"     # setting: the last owner-code → user mapping (JSON)
 FIELDS = {"title": "İş tanımı", "plan_start": "Başlangıç", "plan_end": "Planlanan bitiş",
           "actual_end": "Gerçekleşen bitiş", "priority": "Öncelik", "status": "Durum", "owner": "Sorumlu",
-          "notes": "Notlar", "category": "Kategori", "place": "Hat / bölge"}
-TARGET_LABELS = {tasks.PLANNED: "Planlandı", tasks.IN_PROGRESS: "Devam ediyor", tasks.DONE: "Tamamlandı",
-                 tasks.CANCELLED: "İptal"}
+          "notes": "Notlar", "category": "Kategori", "place": "Hat / bölge", "machine": "Makine / ekipman",
+          "first_due": "İlk termin", "result": "Sonuç"}
+TARGET_LABELS = tasks.STATUS_LABELS
 
 
 class ImportError_(DomainError):
@@ -51,6 +50,8 @@ def field_of(header) -> str | None:
         return None
     if "sure" in k or "oran" in k:                                  # durations / rates: computed by OPERIX
         return None
+    if k == "sonuc":
+        return "result"
     if "gercek" in k and ("bitis" in k or "tamam" in k):
         return "actual_end"
     if "gercek" in k:                                               # actual start / duration: OPERIX records them
@@ -126,6 +127,7 @@ class Row:
     place: str
     first_due: date | None = None               # an 'İlk termin' column (the plan end is then the current deadline)
     machine: str = ""
+    result: str = ""
     priority_text: str = ""
     quality: str = ""                           # a finding kept on the task (data quality list)
     target: str = tasks.PLANNED
@@ -203,7 +205,7 @@ def read(s: Session, who: dict, path: str | Path, name: str | None = None) -> Pr
                             owner_code=_text(v.get("owner")), notes=str(v.get("notes") or "").strip(),
                             category=_text(v.get("category")), place=_text(v.get("place")),
                             first_due=_date(v.get("first_due")), machine=_text(v.get("machine")),
-                            priority_text=_text(v.get("priority"))))
+                            result=_text(v.get("result")), priority_text=_text(v.get("priority"))))
         columns = {f: _text(headers[c]) for c, f in cols.items()}
         sheet = ws.title
     finally:
@@ -240,7 +242,14 @@ def _decide(r: Row, today: date | None = None):
         r.notes_out.append(("warn", (f"Başlangıç ({r.plan_start:%d.%m.%Y}) plan bitişinden ({r.plan_end:%d.%m.%Y}) "
                                      "sonra; başlangıç boş bırakıldı")))
         r.plan_start = None
-    if "iptal" in st:
+    exact = next((code for code, label in TARGET_LABELS.items() if key(label) == st), None)
+    if exact == tasks.WAITING and (not r.actual_end or r.actual_end > today):
+        r.target = tasks.IN_PROGRESS
+        r.quality = "Onay için geçerli bir bitiş tarihi gerekiyor"
+        r.notes_out.append(("warn", r.quality))
+    elif exact in (tasks.WAITING, tasks.ON_HOLD, tasks.SUSPENDED, tasks.PROPOSED):
+        r.target = exact
+    elif "iptal" in st:
         r.target = tasks.CANCELLED
     elif r.actual_end and r.actual_end <= today:
         r.target = tasks.DONE
@@ -258,6 +267,8 @@ def _decide(r: Row, today: date | None = None):
         r.target = tasks.IN_PROGRESS
     else:
         r.target = tasks.PLANNED
+    if st and exact is None and not any(word in st for word in ("iptal", "tamam", "devam", "gecik", "plan")):
+        r.notes_out.append(("warn", f"Durum tanınmadı: {r.status_text}"))
     if r.plan_end is None:
         base = r.actual_end or (r.plan_start + timedelta(days=PLAN_DAYS) if r.plan_start else
                                 today + timedelta(days=PLAN_DAYS))
@@ -284,19 +295,28 @@ def _suggest_owners(s: Session, rows: list[Row]) -> dict[str, int | None]:
         saved = {}
     users = list(s.scalars(select(User).where(User.active.is_(True))))
     ids = {u.id for u in users}
-    by_key = {}
+    saved = saved if isinstance(saved, dict) else {}
+    accounts = {u.username.casefold(): u.id for u in users}
+    candidates = {}
     for u in users:
-        by_key.setdefault(key(u.username), u.id)
-        by_key.setdefault(key(u.full_name or ""), u.id)
+        for name in (u.username, u.full_name):
+            if name and key(name):
+                candidates.setdefault(key(name), set()).add(u.id)
     out = {}
     for code in sorted({r.owner_code for r in rows if r.owner_code}, key=key):
         uid = saved.get(code)
-        out[code] = uid if uid in ids else by_key.get(key(code))
+        if isinstance(uid, int) and uid in ids:
+            out[code] = uid
+        elif code.casefold() in accounts:
+            out[code] = accounts[code.casefold()]
+        else:
+            matches = candidates.get(key(code), set())
+            out[code] = next(iter(matches)) if len(matches) == 1 else None
     return out
 
 
 def apply(s: Session, who: dict, preview: Preview, owners: dict[str, int | None],
-          department_id: int | None = None, place: str = "") -> dict:
+          department_id: int | None = None, place: str = "", *, engineer_form=False) -> dict:
     """Imports the included rows (preview rows as the user left them), all or nothing: an error in any row raises
     and the caller's transaction leaves no partial import (the standard's §20.2). Old start dates are plans, never
     taken as the real start; a late finish without a reason in the file gets 'G16 Diğer' and a data-quality note.
@@ -307,30 +327,30 @@ def apply(s: Session, who: dict, preview: Preview, owners: dict[str, int | None]
     for r in preview.rows:
         if r.include and r.plan_start and r.plan_end < r.plan_start:
             raise ImportError_(f"{r.line}. satır: plan bitişi başlangıçtan önce olamaz")
-    done, by_target = 0, {t: 0 for t in TARGET_LABELS}
+    done, by_target = 0, dict.fromkeys((tasks.PLANNED, tasks.IN_PROGRESS, tasks.DONE, tasks.CANCELLED), 0)
     for r in preview.rows:
         if not r.include:
             continue
         try:
             with tasks.importing():               # the file records what owners already did
-                _import_row(s, who, u, preview, r, owners, department_id, place)
+                _import_row(s, who, u, preview, r, owners, department_id, place, engineer_form)
         except DomainError as e:
             raise ImportError_(f"{r.line}. satır ({r.title[:40]}): {e} — hiçbir satır aktarılmadı") from e
         done += 1
-        by_target[r.target] += 1
+        by_target[r.target] = by_target.get(r.target, 0) + 1
     set_setting(s, OWNER_MAP, json.dumps({c: uid for c, uid in owners.items() if uid}, ensure_ascii=False))
     from . import auth
     auth.audit(s, u.username, "IMPORT", f"{preview.file}: {done} iş aktarıldı")
     return {"imported": done, "by_target": by_target, "errors": []}
 
 
-def _import_row(s: Session, who: dict, u, preview: Preview, r: Row, owners: dict, department_id, place: str):
+def _import_row(s: Session, who: dict, u, preview: Preview, r: Row, owners: dict, department_id, place: str, engineer_form: bool):
     open_ = r.target in (tasks.PLANNED, tasks.IN_PROGRESS)
     first = r.first_due or r.plan_end
-    tid = tasks.create_task(s, who, title=r.title, category=r.category, place=r.place or place,
+    tid = tasks.create_task(s, who, title=r.title, engineer_form=engineer_form, category=r.category, place=r.place or place,
                             machine=r.machine, department_id=department_id, owner_id=owners.get(r.owner_code),
                             priority=r.priority, plan_start=r.plan_start, plan_end=first,
-                            import_ref=r.ref, notify_owner=open_)
+                            import_ref=r.ref, notify_owner=open_, proposed=r.target == tasks.PROPOSED)
     t = s.get(Task, tid)
     tasks._log_change(s, t, u, "imported", "", f"{preview.file} · {r.line}. satır")
     if r.first_due and r.plan_end != r.first_due:
@@ -340,14 +360,18 @@ def _import_row(s: Session, who: dict, u, preview: Preview, r: Row, owners: dict
     quality = [r.quality] if r.quality else []
     if r.target == tasks.IN_PROGRESS:
         tasks.start_task(s, who, tid, unknown_start=True)
-    elif r.target == tasks.DONE:
+    elif r.target == tasks.ON_HOLD:
+        tasks.hold_task(s, who, tid, "Excel aktarımı · Beklemede")
+    elif r.target == tasks.SUSPENDED:
+        tasks.suspend_task(s, who, tid, "Excel aktarımı · Askıda")
+    elif r.target in (tasks.WAITING, tasks.DONE):
         tasks.start_task(s, who, tid, unknown_start=True)
         late = None
         if first and r.actual_end > first:
             late = {"reason": "G16", "note": "Excel'den aktarıldı; gecikme nedeni dosyada yok"}
             quality.append("Gecikme nedeni Excel'de yok")
-        tasks.complete_task(s, who, tid, r.actual_end, result=f"Excel'de tamamlanmış ({preview.file})",
-                            delay=late, unknown_start=True, notify_owner=False)
+        tasks.complete_task(s, who, tid, r.actual_end, result=r.result or f"Excel'de tamamlanmış ({preview.file})",
+                            delay=late, unknown_start=True, notify_owner=False, request_approval=r.target == tasks.WAITING)
     elif r.target == tasks.CANCELLED:
         tasks.cancel_task(s, who, tid, "Excel'de iptal edilmiş", notify_owner=False)
     if quality:
@@ -371,15 +395,15 @@ def template(path: str | Path) -> str:
     for c in ws[1]:
         c.font, c.fill = Font(name="Arial", bold=True, color="FFFFFF"), PatternFill("solid", fgColor="005FB8")
         c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-    for i, w in enumerate((6, 48, 22, 20, 20, 12, 13, 15, 17, 15, 40), start=1):
+    for i, w in enumerate((6, 48, 22, 20, 20, 18, 13, 15, 17, 17, 22, 40), start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
     for col, values in (("G", "Düşük,Normal,Yüksek,Kritik"), ("K", "Planlandı,Devam ediyor,Tamamlandı,İptal")):
         dv = DataValidation(type="list", formula1=f'"{values}"', allow_blank=True)
         dv.add(f"{col}2:{col}1000")
         ws.add_data_validation(dv)
-    for col in ("G", "H", "I"):
+    for col in ("H", "I", "J"):
         for r in range(2, 1001):
             ws[f"{col}{r}"].number_format = "DD.MM.YYYY"
     ws.freeze_panes = "A2"
-    wb.save(path)
-    return str(path)
+    from .excel import save_workbook
+    return save_workbook(wb, str(path))
