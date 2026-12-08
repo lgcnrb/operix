@@ -2597,4 +2597,5 @@ Sorumluluk ve plan || Ownership and plan
 Süzgeci kaldır || Clear filter
 Birim adı ve onay yetkisine sahip yöneticiyi belirleyin || Set the unit name and the manager with approval authority
 Birime tıklayınca bağlı hatlar / bölgeler sağda açılır || Click a unit to view its linked lines / areas on the right
+Örnek Teknoloji A.Ş. || Sample Technology Inc.
 """
