@@ -186,6 +186,7 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("F1"), self, activated=self.show_shortcuts)
         QShortcut(QKeySequence("Ctrl+B"), self, activated=self.toggle_sidebar)
         QShortcut(QKeySequence("Ctrl+F"), self, activated=self._focus_page_search)
+        QShortcut(QKeySequence("Ctrl+N"), self, activated=self._new_task)
         self.collapse_btn = QPushButton()
         self.collapse_btn.setProperty("nav", True)
         self.collapse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -334,12 +335,17 @@ class MainWindow(QMainWindow):
         x = min(top_left.x(), scr.right() - m.sizeHint().width() - 8)
         m.exec(QPoint(x, y))
 
-    SHORTCUTS = [("Ctrl+K", "Genel arama (menü, iş, kişi, birim)"), ("Ctrl+1 … Ctrl+9", "Menüdeki sayfalara geç"),
+    SHORTCUTS = [("Ctrl+K", "Genel arama (menü, iş, kişi, birim)"), ("Ctrl+N", "Yeni iş aç / iş öner"),
+                 ("Ctrl+1 … Ctrl+9", "Menüdeki sayfalara geç"),
                  ("Ctrl+B", "Kenar menüsünü daralt / genişlet"), ("Ctrl+F", "Açık sayfada ara"),
                  ("F5", "Sayfayı ve uyarıları yenile"),
                  ("F1", "Bu pencere"), ("Enter", "Okutulan / seçilen kaydı aç, formu kaydet"),
                  ("↑ ↓", "Arama sonuçlarında gezin"), ("Esc", "Aramayı / açılır pencereyi kapat"),
                  ("Ctrl+C", "Tabloda seçili satırları kopyala")]
+
+    def _new_task(self):
+        if self.ctx.can("task_create") or self.ctx.can("task_propose"):
+            self.go("tasks", {"new": True})
 
     def show_manual(self):
         """The user guide in a window of the program (guide_window.py: chapters, search, pictures); the browser and
@@ -367,11 +373,15 @@ class MainWindow(QMainWindow):
 
     def show_shortcuts(self):
         from PyQt6.QtWidgets import QDialog, QGridLayout
+        from .widgets import Card, dialog_header, divider
         dlg = QDialog(self)
         dlg.setWindowTitle("Klavye kısayolları")
+        dlg.setMinimumWidth(460)
         lay = QVBoxLayout(dlg)
-        lay.setContentsMargins(22, 20, 22, 18)
-        lay.addWidget(label("Klavye kısayolları", h2=True))
+        lay.setContentsMargins(16, 12, 16, 12)
+        lay.setSpacing(10)
+        lay.addWidget(dialog_header("Klavye kısayolları", "Hızlı gezinme ve günlük işlemler", "list"))
+        card = Card()
         g = QGridLayout()
         g.setHorizontalSpacing(18)
         g.setVerticalSpacing(8)
@@ -381,7 +391,9 @@ class MainWindow(QMainWindow):
                              f" padding:3px 8px; font-weight:700; font-family:Consolas, monospace;")
             g.addWidget(kl, i, 0, Qt.AlignmentFlag.AlignLeft)
             g.addWidget(label(d), i, 1)
-        lay.addLayout(g)
+        card.body.addLayout(g)
+        lay.addWidget(card)
+        lay.addWidget(divider())
         ok = button("Kapat", variant="primary")
         ok.clicked.connect(dlg.accept)
         lay.addWidget(ok, 0, Qt.AlignmentFlag.AlignRight)

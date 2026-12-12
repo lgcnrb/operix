@@ -194,6 +194,14 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--primary); 
 .li .main { flex: 1; min-width: 0; } .li .main b { font-weight: 600; display: block; }
 .prog { height: 6px; background: var(--grid); border-radius: 3px; overflow: hidden; margin-top: 5px; }
 .prog i { display: block; height: 100%; border-radius: 3px; }
+.tflow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; font-size: 12px; }
+.tf-arr { color: var(--faint); font-weight: 700; }
+.tf-step { color: var(--faint); padding: 2px 6px; border-radius: 6px; }
+.tf-done { background: var(--success-soft); color: var(--success); font-weight: 600; padding: 2px 8px; }
+.tf-cur { font-weight: 700; padding: 2px 9px; border: 1px solid; }
+.tf-cur.primary { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
+.tf-cur.warning { background: var(--warning-soft); color: var(--warning); border-color: var(--warning); }
+.tf-cur.danger { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
 .hbar { display: grid; grid-template-columns: 118px 1fr 46px; gap: 8px; align-items: center; font-size: 12px; padding: 3px 6px; border-radius: 6px; }
 .hbar:hover { background: var(--surface2); }
 .hbar .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -68,11 +68,12 @@ def read(path: Path | None = None) -> dict:
 
 
 def database_file(home: Path, path: Path | None = None) -> Path | None:
-    """The database file chosen in the installer, or None for the default (operix.db)."""
+    """The database file chosen in the installer, or None for the default (db/operix.db)."""
+    from .paths import DB_SUBDIR
     name = read(path)["database"]
     if not name or name.lower() == DEFAULT_DB:
         return None
-    return home / f"{name}.db"
+    return home / DB_SUBDIR / f"{name}.db"
 
 
 def apply_company(engine, path: Path | None = None) -> str:

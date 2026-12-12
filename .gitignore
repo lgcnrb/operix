@@ -53,6 +53,7 @@ desktop.ini
 .DS_Store
 
 # --- user files with real data (Excel plans, exports) — never in the repository ---
+/data/
 *.xlsx
 *.xlsm
 *.xls

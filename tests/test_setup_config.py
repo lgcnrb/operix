@@ -20,8 +20,8 @@ def test_database_name_is_a_name_never_a_path():
 
 
 def test_installer_database_name_selects_the_file(tmp_path):
-    home = tmp_path / ".operix"
-    assert sc.database_file(home, _ini(tmp_path, database="fabrika")) == home / "fabrika.db"
+    home = tmp_path / "data"
+    assert sc.database_file(home, _ini(tmp_path, database="fabrika")) == home / "db" / "fabrika.db"
     assert sc.database_file(home, _ini(tmp_path, database="operix")) is None           # default: operix.db
     assert sc.database_file(home, _ini(tmp_path, database="..\\evil")) is None         # invalid → default, never a path
     assert sc.database_file(home, tmp_path / "missing.ini") is None

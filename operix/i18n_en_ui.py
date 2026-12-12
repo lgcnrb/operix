@@ -2598,4 +2598,19 @@ Süzgeci kaldır || Clear filter
 Birim adı ve onay yetkisine sahip yöneticiyi belirleyin || Set the unit name and the manager with approval authority
 Birime tıklayınca bağlı hatlar / bölgeler sağda açılır || Click a unit to view its linked lines / areas on the right
 Örnek Teknoloji A.Ş. || Sample Technology Inc.
+Yeni iş aç / iş öner || Create or propose a new task
+Hızlı gezinme ve günlük işlemler || Quick navigation and daily actions
+Yedek ilişki bütünlüğü kontrolünden geçemedi || Backup failed foreign-key integrity check
+Sıradaki adım || Next step
+Yönetici planı onaylayınca iş başlar || The task starts once the manager approves the plan
+Sorumlu işi başlatabilir || The owner can start the task
+Önce gecikme nedenini bildirin || Record the delay reason first
+İlerlemeyi güncelleyin veya tamamlayınca onaya gönderin || Update progress or submit for approval when finished
+İlerlemeyi güncelleyin veya tamamlandı olarak kapatın || Update progress or mark completed to close
+Engel kalkınca işi devam ettirin || Resume the task once the blocker is cleared
+Yönetici kapanış onayı bekleniyor || Waiting for manager closing approval
+İş tamamlandı ve kapatıldı || Task completed and closed
+İş iptal edildi || Task cancelled
+İş numarasını kopyala || Copy task number
+Kopyalandı: #{} || Copied: #{}
 """

@@ -275,6 +275,7 @@ QListWidget#reportNav::item:selected { background: @primary_soft; color: @text; 
 QWidget#panelRow:hover { background: @surface; border-color: @border2; border-left: 3px solid @primary; }
 QLabel#quote { color: @text; border-left: 3px solid @primary; padding: 2px 0px 2px 10px; }
 QLabel#taskCardTitle { font-size: 17px; font-weight: 700; }
+QFrame#taskFlow { background: @surface; border: 1px solid @border; border-radius: 8px; }
 QFrame#taskSummary { background: @surface; border: 1px solid @border; border-bottom: 2px solid @border2; border-radius: 8px; }
 QLabel#taskSummaryValue { font-size: 13px; font-weight: 700; }
 QTextEdit#taskDesc { background: @surface2; border: 1px solid @border; border-radius: 8px; padding: 10px 12px; }

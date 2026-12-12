@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: MIT
 """Data folder layout.
 
-    %USERPROFILE%\\.operix\\                 (OPERIX_HOME overrides it, tests use a temporary folder)
-        operix.db
+    <app folder>\\data\\                    (falls back to %LOCALAPPDATA%\\OPERIX\\data if read-only;
+                                             OPERIX_HOME overrides it, tests use a temporary folder)
+        db\\operix.db                       hidden database subfolder (SQLite + WAL)
         error.log
         logs\\operix.log
         files\\                              task attachments (photos, documents)
@@ -15,12 +16,12 @@
 OPERIX never reads or writes another application's data folder.
 """
 import os
+import sys
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-DEFAULT_HOME = Path.home() / ".operix"
-
+DB_SUBDIR = "db"
 DB_NAME = "operix.db"
 SAMPLE_DB_NAME = "sample_company.db"
 ERROR_LOG = "error.log"
@@ -32,6 +33,64 @@ MIRROR_FOLDER = "OPERIX_backups"
 ORG = "OPERIX"                              # HKCU\Software\OPERIX: per-user preferences (theme, language, window)
 
 migration_notes: list[str] = []          # written to the log once logging is up (app.run)
+
+
+def app_root() -> Path:
+    """Application installation directory (frozen exe folder or repository root)."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parents[1]
+
+
+def fallback_home() -> Path:
+    """Per-user protected OS data directory when the application folder is read-only (e.g. Program Files)."""
+    if sys.platform == "win32":
+        local = os.environ.get("LOCALAPPDATA")
+        if local:
+            return Path(local) / "OPERIX" / "data"
+    return Path.home() / ".local" / "share" / "operix" / "data"
+
+
+def _is_writable_dir(folder: Path) -> bool:
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        probe = folder / f".operix_probe_{os.getpid()}"
+        probe.write_bytes(b"")
+        probe.unlink(missing_ok=True)
+        return True
+    except OSError:
+        return False
+
+
+def _hide_windows_dir(folder: Path):
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        FILE_ATTRIBUTE_HIDDEN = 0x02
+        attrs = ctypes.windll.kernel32.GetFileAttributesW(str(folder))
+        if attrs != -1 and not (attrs & FILE_ATTRIBUTE_HIDDEN):
+            ctypes.windll.kernel32.SetFileAttributesW(str(folder), attrs | FILE_ATTRIBUTE_HIDDEN)
+    except Exception:  # noqa: BLE001 — best-effort attribute hardening
+        pass
+
+
+def harden_data_dir(home: Path) -> Path:
+    """Ensures the data directory and its protected db/ subfolder exist; hides db/ on Windows against accidental deletion."""
+    db_dir = home / DB_SUBDIR
+    for sub in (home, db_dir, home / FILES, home / BACKUPS, home / "logs"):
+        sub.mkdir(parents=True, exist_ok=True)
+    _hide_windows_dir(db_dir)
+    return home
+
+
+def app_data_dir() -> Path:
+    """Preferred in-app data folder (<app>/data), automatically falling back to %LOCALAPPDATA%\\OPERIX\\data if read-only."""
+    candidate = app_root() / "data"
+    return candidate if _is_writable_dir(candidate) else fallback_home()
+
+
+DEFAULT_HOME = app_data_dir()
 
 
 @contextmanager
@@ -51,7 +110,7 @@ def staged_output(path: str | Path):
 
 def data_home() -> Path:
     env = os.environ.get("OPERIX_HOME")
-    return Path(env) if env else DEFAULT_HOME
+    return Path(env) if env else app_data_dir()
 
 
 def resolve_db(url: str) -> str:
@@ -59,7 +118,7 @@ def resolve_db(url: str) -> str:
 
 
 def default_db(home: Path) -> Path:
-    return home / DB_NAME
+    return home / DB_SUBDIR / DB_NAME
 
 
 def backup_files(folder: Path, recursive: bool = False) -> list[Path]:

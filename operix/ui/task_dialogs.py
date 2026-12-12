@@ -801,6 +801,93 @@ class SupportDialog(_Dialog):
 
 
 # ------------------------------------------------------------------ the task card
+class _WorkflowStepper(QFrame):
+    """Horizontal lifecycle progress bar showing completed, current and upcoming stages plus the next-step hint."""
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("taskFlow")
+        row = QHBoxLayout(self)
+        row.setContentsMargins(12, 7, 12, 7)
+        row.setSpacing(6)
+        self._steps = QHBoxLayout()
+        self._steps.setSpacing(6)
+        row.addLayout(self._steps)
+        row.addStretch(1)
+        self._hint = label("", muted=True)
+        row.addWidget(self._hint)
+
+    def update_flow(self, t: dict):
+        clear_layout(self._steps)
+        st = t["status"]
+        needs_app = bool(t.get("needs_approval", True))
+        stages: list[tuple[str, str]] = []
+        if st == tasks.PROPOSED:
+            stages.append((tasks.PROPOSED, "Plan onayı"))
+        stages.append((tasks.PLANNED, "Planlandı"))
+        stages.append((tasks.IN_PROGRESS, "Devam ediyor"))
+        if needs_app:
+            stages.append((tasks.WAITING, "Onay bekliyor"))
+        stages.append((tasks.DONE, "Tamamlandı"))
+
+        order = [k for k, _ in stages]
+        if st in (tasks.ON_HOLD, tasks.SUSPENDED):
+            cur_idx = order.index(tasks.IN_PROGRESS)
+        elif st == tasks.CANCELLED:
+            cur_idx = -1
+        elif st in order:
+            cur_idx = order.index(st)
+        else:
+            cur_idx = 0
+
+        for i, (_key, title) in enumerate(stages):
+            if i > 0:
+                arr = QLabel("›")
+                arr.setStyleSheet(f"color:{T.c['faint']}; font-weight:700;")
+                self._steps.addWidget(arr)
+            pill = QLabel()
+            if st == tasks.CANCELLED:
+                fg, bg = T.tone("muted")
+                pill.setText(tr_(title))
+                pill.setStyleSheet(f"color:{fg}; background:transparent; padding:2px 6px;")
+            elif i < cur_idx or (st == tasks.DONE and i == cur_idx):
+                fg, bg = T.tone("success")
+                pill.setText(f"✓ {tr_(title)}")
+                pill.setStyleSheet(f"color:{fg}; background:{bg}; border-radius:6px; padding:2px 8px; font-weight:600;")
+            elif i == cur_idx:
+                active_label = t["status_name"] if st in (tasks.ON_HOLD, tasks.SUSPENDED) else tr_(title)
+                tone = ("danger" if t.get("overdue") else
+                        "warning" if st in (tasks.PROPOSED, tasks.ON_HOLD, tasks.SUSPENDED, tasks.WAITING) else
+                        "primary")
+                fg, bg = T.tone(tone)
+                pill.setText(f"● {active_label}")
+                pill.setStyleSheet(f"color:{fg}; background:{bg}; border:1px solid {fg}; border-radius:6px;"
+                                   f" padding:2px 9px; font-weight:700;")
+            else:
+                pill.setText(tr_(title))
+                pill.setStyleSheet(f"color:{T.c['faint']}; background:transparent; padding:2px 6px;")
+            self._steps.addWidget(pill)
+
+        if st == tasks.PROPOSED:
+            hint = "Yönetici planı onaylayınca iş başlar"
+        elif st == tasks.PLANNED:
+            hint = "Sorumlu işi başlatabilir"
+        elif st == tasks.IN_PROGRESS and t.get("delay_missing"):
+            hint = "Önce gecikme nedenini bildirin"
+        elif st == tasks.IN_PROGRESS:
+            hint = ("İlerlemeyi güncelleyin veya tamamlayınca onaya gönderin" if needs_app
+                    else "İlerlemeyi güncelleyin veya tamamlandı olarak kapatın")
+        elif st in (tasks.ON_HOLD, tasks.SUSPENDED):
+            hint = "Engel kalkınca işi devam ettirin"
+        elif st == tasks.WAITING:
+            hint = "Yönetici kapanış onayı bekleniyor"
+        elif st == tasks.DONE:
+            hint = "İş tamamlandı ve kapatıldı"
+        else:
+            hint = "İş iptal edildi"
+        self._hint.setText(f"{tr_('Sıradaki adım')}: {tr_(hint)}")
+
+
 class TaskDialog(QDialog):
     """Everything about one task, with the buttons of what the user may do now."""
 
@@ -828,13 +915,20 @@ class TaskDialog(QDialog):
         head.addWidget(self._hero_ic, 0, Qt.AlignmentFlag.AlignVCenter)
         col = QVBoxLayout()
         col.setSpacing(4)
+        title_row = QHBoxLayout()
+        title_row.setSpacing(6)
         self.h = label("", h2=True)
         self.h.setObjectName("taskCardTitle")
         self.h.setTextFormat(Qt.TextFormat.PlainText)
         self.h.setWordWrap(True)
+        title_row.addWidget(self.h, 1)
+        self.b_copy = button("", "copy", variant="ghost", tip="İş numarasını kopyala")
+        self.b_copy.setFixedSize(28, 28)
+        self.b_copy.clicked.connect(self._copy_ref)
+        title_row.addWidget(self.b_copy, 0, Qt.AlignmentFlag.AlignTop)
         self.sub = label("", muted=True, wrap=True)
         self.sub.setTextFormat(Qt.TextFormat.PlainText)
-        col.addWidget(self.h)
+        col.addLayout(title_row)
         col.addWidget(self.sub)
         head.addLayout(col, 1)
         self.badges = QHBoxLayout()
@@ -842,6 +936,8 @@ class TaskDialog(QDialog):
         self.badges.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         head.addLayout(self.badges)
         lay.addWidget(hero)
+        self.flow = _WorkflowStepper()
+        lay.addWidget(self.flow)
         self.progress = QProgressBar()
         self.progress.setRange(0, 100)
         self.progress.setFixedHeight(8)
@@ -1038,6 +1134,12 @@ class TaskDialog(QDialog):
         lay.addLayout(bottom)
         self.reload()
 
+    def _copy_ref(self):
+        from PyQt6.QtWidgets import QApplication
+        if self.t:
+            QApplication.clipboard().setText(f"#{self.t['id']} {self.t['title']}")
+            self.ctx.ok(tr_("Kopyalandı: #{}").replace("{}", str(self.t["id"])))
+
     # ---- data ----
     def reload(self):
         with self.ctx.scope() as s:
@@ -1068,6 +1170,7 @@ class TaskDialog(QDialog):
         ):
             b.setFixedHeight(26)
             self.badges.addWidget(b, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.flow.update_flow(t)
         self.progress.setValue(t["progress"])
         self.progress.setToolTip(f"İlerleme %{t['progress']}")
         fg = T.tone("danger" if t["overdue"] else "success" if t["status"] == tasks.DONE else "primary")[0]
@@ -1281,9 +1384,9 @@ class TaskDialog(QDialog):
                 w.setParent(None)
         proposal = self.t["status"] == tasks.PROPOSED
         spec = [("approve_plan", "Planı onayla", "check-square", "primary", self.approve_plan),
-                ("edit", "Düzenle", "edit", "", self.edit), ("start", "Başlat", "play", "", self.start),
+                ("edit", "Düzenle", "edit", "", self.edit), ("start", "Başlat", "play", "primary", self.start),
                 ("progress", "Güncelle", "activity", "", self.update),
-                ("hold", "Beklet", "clock", "", self.hold), ("resume", "Devam ettir", "play", "", self.resume),
+                ("hold", "Beklet", "clock", "", self.hold), ("resume", "Devam ettir", "play", "primary", self.resume),
                 ("delay", "Gecikme bildir", "alert", "", self.delay), ("request", "Talep", "message", "", self.request),
                 ("support", "Destek personeli", "users", "", self.support),
                 ("complete", "Tamamlandı", "check", "primary", self.complete),

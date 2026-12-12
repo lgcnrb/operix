@@ -88,11 +88,15 @@ class TasksPage(Page):
         self.table = make_table(["No", "İş tanımı", "Birim", "Hat / bölge", "Makine", "Sorumlu", "Öncelik", "Durum",
                                  "İlerleme", "Termin", "Süre durumu"], stretch=[1], keep=[0, 7, 9, 10])
         self.table.doubleClicked.connect(lambda _: self.open_task(selected_key(self.table)))
+        self.table.itemSelectionChanged.connect(self._selection_changed)
         card.body.addWidget(self.table, 1)
         card.body.addWidget(divider())
         foot = QHBoxLayout()
+        foot.setSpacing(12)
         self.count = label("", muted=True)
-        foot.addWidget(self.count, 1)
+        foot.addWidget(self.count)
+        self.sel_info = label("", muted=True)
+        foot.addWidget(self.sel_info, 1)
         self.b_open = button("İşi aç", "check-square", variant="primary")
         self.b_open.clicked.connect(lambda: self.open_task(selected_key(self.table)))
         foot.addWidget(self.b_open)
@@ -219,6 +223,19 @@ class TasksPage(Page):
         self.count.setText(f"{len(rows)} iş" + (f" · {late} geciken" if late else "")
                            + ("" if len(rows) == len(self.rows) else f" (filtre: {len(self.rows)} içinden)"))
         self.b_open.setEnabled(bool(rows))
+        self._selection_changed()
+
+    def _selection_changed(self):
+        tid = selected_key(self.table)
+        row = next((r for r in self.rows if r["id"] == tid), None)
+        if not row:
+            self.sel_info.setText("")
+            return
+        nxt = row.get("next_action") or ""
+        parts = [f"#{row['id']}", f"%{row['progress']}"]
+        if nxt:
+            parts.append(nxt)
+        self.sel_info.setText(" · ".join(parts))
 
     # ---- actions ----
     def open_task(self, task_id):

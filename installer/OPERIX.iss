@@ -40,6 +40,13 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
+[Dirs]
+Name: "{app}\data"; Permissions: users-modify
+Name: "{app}\data\db"; Attribs: hidden; Permissions: users-modify
+Name: "{app}\data\files"; Permissions: users-modify
+Name: "{app}\data\backups"; Permissions: users-modify
+Name: "{app}\data\logs"; Permissions: users-modify
+
 [Files]
 Source: "..\dist\OPERIX\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 

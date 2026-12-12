@@ -8,10 +8,15 @@ from operix import config, paths
 
 def test_data_folder_is_operix_own(tmp_path, monkeypatch):
     monkeypatch.delenv("OPERIX_HOME", raising=False)
-    assert paths.data_home() == Path.home() / ".operix"
+    monkeypatch.setattr(paths, "app_root", lambda: tmp_path / "app")
+    assert paths.data_home() == tmp_path / "app" / "data"
+    monkeypatch.setattr(paths, "_is_writable_dir", lambda _p: False)
+    assert paths.data_home() == paths.fallback_home()
     monkeypatch.setenv("OPERIX_HOME", str(tmp_path))
     assert paths.data_home() == tmp_path
-    assert paths.default_db(tmp_path) == tmp_path / "operix.db"
+    assert paths.default_db(tmp_path) == tmp_path / "db" / "operix.db"
+    paths.harden_data_dir(tmp_path)
+    assert (tmp_path / "db").is_dir() and (tmp_path / "files").is_dir() and (tmp_path / "backups").is_dir()
     src = Path(paths.__file__).read_text(encoding="utf-8")
     assert ".wms" not in src and "depo_yonetimi" not in src and "WarehouseManagement" not in src
     assert config.FILES_DIR == config.DATA_DIR / "files"

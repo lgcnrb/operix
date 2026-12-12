@@ -764,6 +764,29 @@ async function taskCard(id) {
   const run = async (name, data) => { try { await act(name, { id, version: x.version, ...data }); await reload(); } catch (e) { fail(e); await reload(); } };
   const wd = n => n === null || n === undefined ? "—" : fill("wd", { n });
   let info_ = [];
+  const flowBar = () => {
+    const st = x.status, app = x.needs_approval !== false;
+    const stages = [];
+    if (st === "PROPOSED") stages.push(["PROPOSED", t("planApprovalH")]);
+    stages.push(["PLANNED", tr("Planlandı")], ["IN_PROGRESS", tr("Devam ediyor")]);
+    if (app) stages.push(["WAITING_APPROVAL", tr("Onay bekliyor")]);
+    stages.push(["DONE", tr("Tamamlandı")]);
+    const keys = stages.map(s => s[0]);
+    const cur = (st === "ON_HOLD" || st === "SUSPENDED") ? keys.indexOf("IN_PROGRESS")
+      : st === "CANCELLED" ? -1 : keys.indexOf(st);
+    const items = [];
+    stages.forEach(([k, lbl], i) => {
+      if (i > 0) items.push(h("span", { class: "tf-arr", text: "›" }));
+      if (st === "CANCELLED") items.push(h("span", { class: "tf-step", text: lbl }));
+      else if (i < cur || (st === "DONE" && i === cur)) items.push(h("span", { class: "tf-step tf-done", text: "✓ " + lbl }));
+      else if (i === cur) {
+        const active = (st === "ON_HOLD" || st === "SUSPENDED") ? tr(x.status_name) : lbl;
+        const tone = x.overdue ? "danger" : (st === "PROPOSED" || st === "ON_HOLD" || st === "SUSPENDED" || st === "WAITING_APPROVAL") ? "warning" : "primary";
+        items.push(h("span", { class: "tf-step tf-cur " + tone, text: "● " + active }));
+      } else items.push(h("span", { class: "tf-step", text: lbl }));
+    });
+    return h("div", { class: "tflow" }, ...items);
+  };
   function draw() {
     const c = x.can;
     const due = day(x.plan_end) + (x.revisions ? ` (${fill("nRev", { n: x.revisions })})` : "");
@@ -897,7 +920,7 @@ async function taskCard(id) {
         ["party", t("hParty"), inp("text", "", { maxlength: 120, placeholder: t("qParty") })], ["follow_up", t("iFollow"), inp("date", later(2), { min: today })]],
         t("aHold"), { check: v => longEnough(v.note) ? null : t("needReason") });
       if (v) await run("task_hold", v); });
-    add("resume", "aResume", "play", "", async () => { const v = await actionDialog(t("aResume"), t("qResume"), { note: t("qResumeNote"), required: 1, ok: t("aResume") });
+    add("resume", "aResume", "play", "primary", async () => { const v = await actionDialog(t("aResume"), t("qResume"), { note: t("qResumeNote"), required: 1, ok: t("aResume") });
       if (v) await run("task_resume", { note: v.note }); });
     add("delay", "aDelay", "alert", "", async () => {
       const v = await formDialog(t("aDelay"), t("qDelay") + " " + (c.edit ? t("qDelayMgr") : t("qDelayStaff")), [
@@ -977,6 +1000,7 @@ async function taskCard(id) {
         h("div", { class: "muted small", text: [x.department, x.place, x.machine, x.category ? tr(x.category) : "", `${t("opener")} ${x.created_by} · ${dt(x.created_at)}`].filter(Boolean).join(" · ") })),
         x.priority !== "NORMAL" ? pill(x.priority_label, PRIO_TONE[x.priority]) : null,
         x.overdue && x.status_name !== x.status_label ? pill(x.status_name, "warning") : null, pill(x.status_label, toneOf(x))),
+      flowBar(),
       prog(x.progress, x.overdue ? "danger" : x.status === "DONE" ? "success" : "primary"),
       h("div", { class: "tc" }, sidePanel(), h("div", { class: "tc-main" }, alert_, tabs, h("div", { class: "tabbody" }, pane))),
       acts.length ? h("div", { class: "bar wrap" }, ...acts) : null);

@@ -309,6 +309,9 @@ class _Table(QTableWidget):
             sel = sorted({i.row() for i in self.selectedIndexes()})
             if sel:
                 return self._copy(sel)
+        if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.currentRow() >= 0:
+            self.doubleClicked.emit(self.model().index(self.currentRow(), max(0, self.currentColumn())))
+            return
         super().keyPressEvent(e)
 
     def cell_value(self, r: int, c: int) -> str:

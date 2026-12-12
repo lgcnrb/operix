@@ -50,7 +50,11 @@ def admin_correction(task_id):
 def make_engine(url: str | None = None):
     url = url or DEFAULT_DB_URL
     if url.startswith("sqlite:///") and ":memory:" not in url:
-        Path(url.replace("sqlite:///", "", 1)).parent.mkdir(parents=True, exist_ok=True)
+        db_path = Path(url.replace("sqlite:///", "", 1))
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        from . import paths
+        if db_path.parent == DATA_DIR / paths.DB_SUBDIR:
+            paths.harden_data_dir(DATA_DIR)
     is_sqlite = url.startswith("sqlite")
     engine = create_engine(url, connect_args={"timeout": 15} if is_sqlite else {})
     if is_sqlite:
@@ -64,7 +68,14 @@ def make_engine(url: str | None = None):
             conn.create_function("operix_correction_for", 1, lambda tid: tid == _corrected_task.get())
             cur = conn.cursor()
             cur.execute("PRAGMA foreign_keys=ON")
+            cur.execute("PRAGMA busy_timeout=15000")
             cur.execute(f"PRAGMA journal_mode={journal}")
+            # WAL + NORMAL is crash-safe and significantly faster; network/DELETE keeps FULL durability.
+            cur.execute("PRAGMA synchronous=NORMAL" if journal == "WAL" else "PRAGMA synchronous=FULL")
+            cur.execute("PRAGMA temp_store=MEMORY")
+            cur.execute("PRAGMA cache_size=-32000")
+            if journal == "WAL":
+                cur.execute("PRAGMA wal_autocheckpoint=1000")
             cur.close()
 
         open_tx = threading.local()
@@ -139,10 +150,22 @@ def _add_missing_columns(engine, *, backup: bool = True):
             c.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
         c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_dept_status ON task(department_id, status)")
         c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_owner_status ON task(owner_id, status)")
+        c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_status_plan_end ON task(status, plan_end)")
+        c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_updated_at ON task(updated_at)")
+        c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_log_task_ts ON task_log(task_id, ts)")
+        c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_comment_task_ts ON task_comment(task_id, ts)")
+        c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_delay_task ON task_delay(task_id, resolved_at)")
+        c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_hold_task ON task_hold(task_id, ended_at)")
+        c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_request_task_status ON task_request(task_id, status)")
+        c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_file_task ON task_file(task_id, removed)")
+        c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_risk_task ON task_risk(task_id, status)")
+        c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_action_task ON task_action(task_id, status)")
+        c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_audit_log_ts ON audit_log(ts)")
         c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_notification_user_read ON notification(user_id, read_at)")
         c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_notification_task ON notification(task_id, read_at)")
         if any(r[1] == "import_ref" for r in c.exec_driver_sql("PRAGMA table_info(task)")):
             c.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_task_import_ref ON task(import_ref)")
+        c.exec_driver_sql("PRAGMA optimize")
 
 
 # ---------------- database-level guards ----------------
@@ -553,6 +576,8 @@ def backup_database(engine, dest_dir: str | Path) -> Path:
         with closing(sqlite3.connect(staged)) as b:
             if b.execute("PRAGMA quick_check").fetchone() != ("ok",):
                 raise ValueError("Yedek bütünlük kontrolünden geçemedi")
+            if b.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                raise ValueError("Yedek ilişki bütünlüğü kontrolünden geçemedi")
         staged.replace(dest)
     finally:
         staged.unlink(missing_ok=True)
