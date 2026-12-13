@@ -16,10 +16,12 @@ tablets and other computers. The user interface is available in **Turkish and En
 
 Grab the latest zero-data build from [GitHub Releases](https://github.com/lgcnrb/operix/releases/latest):
 
-- **`OPERIX-Setup-0.1.0.exe`** — Windows 10/11 installer (x64), Turkish & English wizard.
-- **`OPERIX-Portable-0.1.0.zip`** — portable archive, no installation required.
+- **`OPERIX-Setup-0.1.1.exe`** — Windows 10/11 installer (x64), Turkish & English wizard.
+- **`OPERIX-Portable-0.1.1.zip`** — portable archive, no installation required.
 
-Both packages ship with **zero data** and guide you to create the initial administrator account on first launch.
+Both packages ship with **zero data**. New installations prompt you to create an administrator account.
+The public builds use shared development keys for the history and audit seals. Anyone with the source can
+recompute those seals. Deployments with private seal keys need a build using their original keys.
 
 ## Highlights
 
@@ -58,7 +60,9 @@ python run.py               # empty database; the administrator account is creat
 python run.py --selftest    # installation check (does not touch real data)
 ```
 
-Data folder: `%USERPROFILE%\.operix` (override with `OPERIX_HOME`). Sample accounts: `admin`,
+New installations store data in `data` beside the app, or in `%LOCALAPPDATA%\OPERIX\data` when the app folder is
+read-only. The app checks those folders and then `%USERPROFILE%\.operix` for an existing database and opens it in
+place. `OPERIX_HOME` selects a specific data folder. New database files go in its `db` subfolder. Sample accounts: `admin`,
 `bakim.mudur` (maintenance manager), `wet.lider` … (team leaders), `ali.k` … (see `operix/services/demo.py`).
 
 ## Tests

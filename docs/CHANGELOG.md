@@ -2,6 +2,17 @@
 
 Newest first. "Schema N" means the database is upgraded to version N automatically on the first start, after a backup.
 
+## 0.1.1 (2026-12-14)
+
+- Upgrades reopen existing databases in place, including custom installer names and older flat layouts.
+  Attachments and backups stay with the selected data folder.
+- New databases use the hidden `data/db` folder on Windows. SQLite queries use additional indexes,
+  and backups check foreign-key integrity before publication.
+- Desktop and web task cards show progress through the approval workflow.
+- The demo ignores the host's `OPERIX_DB` setting to keep its sample data separate.
+- Public Windows packages use shared development seal keys, as in 0.1.0. Installations with private
+  keys require a build with the original keys to verify existing history.
+
 ## 0.1.0 (2026-12-08)
 
 - **Windows 11 Fluent UI & DPI scaling:** follows Windows 11 system font, Accessibility text size and fractional high-DPI scaling (`PassThrough`), with a compact layout across desktop and web UI.

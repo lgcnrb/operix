@@ -21,6 +21,7 @@ if __name__ == "__main__":
     home = base / "veri"
     home.mkdir(parents=True, exist_ok=True)
     os.environ["OPERIX_HOME"] = str(home)                    # before operix is imported: every path goes here
+    os.environ.pop("OPERIX_DB", None)                        # never open a production database from the environment
     os.environ["OPERIX_SETTINGS_ORG"] = "OPERIX_Demo"
     os.environ["OPERIX_INSTANCE"] = "OPERIX_Demo"
     os.environ["OPERIX_SEAL_KEY_FILE"] = str(home / "anahtar_yok")   # never a real key: the development keys

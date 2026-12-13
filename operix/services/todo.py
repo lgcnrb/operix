@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..config import can
+from ..config import BACKUP_DIR, can
 from ..models import Department, Notification, Task, TaskAction, TaskDecision, User
 from . import tasks
 
@@ -165,9 +165,9 @@ def setup(s: Session) -> list[dict]:
 
 def last_backup() -> datetime | None:
     """The time of the newest backup file in the data folder (None = never)."""
-    from ..paths import BACKUPS, backup_files, data_home
+    from ..paths import backup_files
     try:
-        files = backup_files(data_home() / BACKUPS, recursive=True)
+        files = backup_files(BACKUP_DIR, recursive=True)
     except OSError:
         return None
     return max((datetime.fromtimestamp(f.stat().st_mtime) for f in files), default=None)

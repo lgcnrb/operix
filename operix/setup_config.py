@@ -5,7 +5,7 @@
 
     [Setup]
     Company=ABC Makina A.Ş.        shown in the app (sidebar, window title); can be changed later in Settings
-    Database=operix                database file name → <data folder>\\operix.db
+    Database=operix                database file name → <data folder>\\db\\operix.db
     Language=tr                    installer language (tr / en): the app's language until one is chosen in Settings
 
 - Only an installed copy has this file; development runs and the portable zip use the defaults.
@@ -67,13 +67,13 @@ def read(path: Path | None = None) -> dict:
     return out
 
 
-def database_file(home: Path, path: Path | None = None) -> Path | None:
-    """The database file chosen in the installer, or None for the default (db/operix.db)."""
-    from .paths import DB_SUBDIR
+def database_filename(path: Path | None = None) -> str:
+    """Return the file name selected in the installer, using the default if unspecified."""
+    from .paths import DB_NAME
     name = read(path)["database"]
     if not name or name.lower() == DEFAULT_DB:
-        return None
-    return home / DB_SUBDIR / f"{name}.db"
+        return DB_NAME
+    return f"{name}.db"
 
 
 def apply_company(engine, path: Path | None = None) -> str:

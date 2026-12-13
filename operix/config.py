@@ -7,7 +7,7 @@ import os
 APP_NAME = "OPERIX"
 APP_TAGLINE = "Dijital Operasyon Yönetim Platformu"
 APP_ORG = os.environ.get("OPERIX_SETTINGS_ORG", "OPERIX")   # tests use a separate settings key
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 # this installation's name for Windows: the single-instance lock, the start-up entry, the taskbar id. The demo
 # build (tools/demo_entry.py) uses its own, so it never takes over or replaces a real installation's
 INSTANCE = os.environ.get("OPERIX_INSTANCE", "OPERIX")
@@ -16,9 +16,10 @@ AUTHOR_URL = "https://github.com/lgcnrb"
 
 from . import paths, setup_config  # noqa: E402
 
-DATA_DIR = paths.data_home()          # %USERPROFILE%\.operix
+_db_filename = setup_config.database_filename()
+DATA_DIR = paths.data_home(_db_filename)
 # database: OPERIX_DB (e.g. a network database) > the name chosen in the installer (setup.ini) > operix.db
-_db_file = setup_config.database_file(DATA_DIR) or paths.default_db(DATA_DIR)
+_db_file = paths.default_db(DATA_DIR, _db_filename)
 DEFAULT_DB_URL = os.environ.get("OPERIX_DB") or f"sqlite:///{_db_file.as_posix()}"
 BACKUP_DIR = DATA_DIR / paths.BACKUPS
 FILES_DIR = DATA_DIR / paths.FILES

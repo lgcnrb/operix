@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit, QMain
                              QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 from .. import i18n
-from ..config import APP_NAME, APP_ORG, APP_TAGLINE
+from ..config import APP_NAME, APP_ORG, APP_TAGLINE, DATA_DIR
 from ..navigation import NAV, SECTION_OF, SECTIONS
 from . import icons
 from .base import Context
@@ -355,12 +355,11 @@ class MainWindow(QMainWindow):
             return
         from ..help import manual_html
         from ..i18n import LANG
-        from ..paths import data_home
         html = manual_html()
         try:
             from PyQt6.QtCore import QUrl
             from PyQt6.QtGui import QDesktopServices
-            folder = data_home() / "guide"
+            folder = DATA_DIR / "guide"
             folder.mkdir(parents=True, exist_ok=True)
             path = folder / f"OPERIX_Kullanim_Kilavuzu_{LANG}.html"
             path.write_text(html, encoding="utf-8")

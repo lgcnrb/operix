@@ -54,9 +54,8 @@ def fallback_home() -> Path:
 def _is_writable_dir(folder: Path) -> bool:
     try:
         folder.mkdir(parents=True, exist_ok=True)
-        probe = folder / f".operix_probe_{os.getpid()}"
-        probe.write_bytes(b"")
-        probe.unlink(missing_ok=True)
+        with tempfile.NamedTemporaryFile(dir=folder, prefix=".operix-probe-"):
+            pass
         return True
     except OSError:
         return False
@@ -84,15 +83,6 @@ def harden_data_dir(home: Path) -> Path:
     return home
 
 
-def app_data_dir() -> Path:
-    """Preferred in-app data folder (<app>/data), automatically falling back to %LOCALAPPDATA%\\OPERIX\\data if read-only."""
-    candidate = app_root() / "data"
-    return candidate if _is_writable_dir(candidate) else fallback_home()
-
-
-DEFAULT_HOME = app_data_dir()
-
-
 @contextmanager
 def staged_output(path: str | Path):
     """Publish a finished export in one rename. A failed writer leaves the previous file intact."""
@@ -108,17 +98,26 @@ def staged_output(path: str | Path):
         staged.unlink(missing_ok=True)
 
 
-def data_home() -> Path:
+def data_home(filename: str = DB_NAME) -> Path:
+    """Keep an existing database with its files, backups and local settings."""
     env = os.environ.get("OPERIX_HOME")
-    return Path(env) if env else app_data_dir()
+    if env:
+        return Path(env)
+    candidate = app_root() / "data"
+    fallback = fallback_home()
+    for folder in (candidate, fallback, Path.home() / ".operix"):
+        if default_db(folder, filename).is_file():
+            return folder
+    return candidate if _is_writable_dir(candidate) else fallback
 
 
-def resolve_db(url: str) -> str:
-    return url
-
-
-def default_db(home: Path) -> Path:
-    return home / DB_SUBDIR / DB_NAME
+def default_db(home: Path, filename: str = DB_NAME) -> Path:
+    """Use the current layout, or open an existing flat database in place."""
+    current = home / DB_SUBDIR / filename
+    previous = home / filename
+    if not current.is_file() and previous.is_file():
+        return previous
+    return current
 
 
 def backup_files(folder: Path, recursive: bool = False) -> list[Path]:

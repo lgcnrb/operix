@@ -22,7 +22,7 @@ if __name__ == "__main__":
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
     ap = argparse.ArgumentParser(description="OPERIX")
-    ap.add_argument("--db", help="örn. sqlite:///operix.db (varsayılan: ~/.operix/operix.db)")
+    ap.add_argument("--db", help="veritabanı adresi, örn. sqlite:///C:/veri/operix.db")
     ap.add_argument("--demo", action="store_true", help="veritabanı boşsa örnek veri yükle")
     ap.add_argument("--selftest", action="store_true", help="kurulumu doğrula; sonuç selftest.txt")
     ap.add_argument("--report", help="--selftest sonuç dosyası")

@@ -17,6 +17,7 @@ def test_app_code_never_reads_module_file_unguarded():
     """__file__ may only be used in development-only branches (see operix/help.py, operix/autostart.py)."""
     root = Path(__file__).resolve().parents[1] / "operix"
     allowed = {"help.py", "autostart.py", "seal.py",       # seal.py: the key file of development / build only
+               "paths.py",                                 # paths.app_root uses the executable in a frozen build
                "server.py"}                                # web/server.py static_dir: only when there is no _MEIPASS
     hits = [p.name for p in root.rglob("*.py") if "__file__" in p.read_text(encoding="utf-8") and p.name not in allowed]
     assert hits == []
